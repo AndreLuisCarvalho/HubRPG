@@ -271,6 +271,10 @@ function Carta({
               value={p.iniciativa ?? ''}
               onChange={(e) => onIniciativa(e.target.value === '' ? null : Number(e.target.value))}
               aria-label={`Iniciativa de ${ver.nome}`}
+              // Agente que rola no físico: a iniciativa vem da tela do jogador (o mestre ainda pode digitar)
+              placeholder={p.aguardaFisico ? '⌛' : undefined}
+              title={p.aguardaFisico ? 'Aguardando o jogador rolar nos dados físicos' : undefined}
+              data-aguarda={p.aguardaFisico || undefined}
             />
           </label>
         )}

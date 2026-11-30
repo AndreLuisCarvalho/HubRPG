@@ -1650,3 +1650,46 @@ $sangue: #b3261c;
 }
 
 @keyframes cruzarSuave { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+// "Começar!" com iniciativa física pendente: quem falta e as opções do mestre
+.pendentes {
+  display: grid;
+  gap: 10px;
+
+  p { margin: 0; font-size: 0.9rem; }
+  ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  li { font-weight: 700; small { margin-left: 6px; font-weight: 400; color: var(--texto-suave); } }
+}
+
+.pendentesDica { font-size: 0.8rem !important; color: var(--texto-suave); }
+
+.pendentesBotoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+
+  button {
+    padding: 8px 14px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: none;
+    color: var(--texto-suave);
+    @include fonte-ficha;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+
+  .pendentesPrimario { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 26%, transparent); color: var(--texto); font-weight: 700; }
+}
+
+// Combate nos dados físicos (depois que começa): só um selo no topo
+.seloFisico {
+  padding: 3px 10px;
+  border: 1px solid #e0a33a;
+  border-radius: 999px;
+  color: #f0c77a;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useRolagem } from '../../../../components/Dados/rolagem';
-import { lerFormula, rolarTeste } from '../../../../components/Dados/formula';
+import { lerFormula } from '../../../../components/Dados/formula';
+import { DadosDoAtor, useDadosDoAtor } from './DadosFisicos';
 import { baseDe, formulaDeResistencia } from './acoesCombate';
 import { nomeDaPericia } from './resistenciaDoMestre';
 import styles from './PedidoDeResistencia.module.scss';
@@ -11,7 +12,12 @@ import styles from './PedidoDeResistencia.module.scss';
  * O jogador recebe só Resistiu/Falhou e segue para o dano.
  * pedido: { id, autor, nome, fonte, pericia, dt, efeito, alvos, respostas }
  */
-export default function PedidoDeResistencia({ pedido, participantes, fichas, livro, onResponder, onDescartar }) {
+export default function PedidoDeResistencia({ fisico = false, ...props }) {
+  // Combate nos dados físicos: o "Rolar" abre a caixa para digitar os dados da ameaça
+  return <DadosDoAtor fisico={fisico}><Pedido {...props} /></DadosDoAtor>;
+}
+
+function Pedido({ pedido, participantes, fichas, livro, onResponder, onDescartar }) {
   const autor = participantes.find((p) => p.id === pedido.autor);
   const faltam = pedido.alvos
     .map((id) => participantes.find((p) => p.id === id))
@@ -49,10 +55,12 @@ export default function PedidoDeResistencia({ pedido, participantes, fichas, liv
 
 function LinhaDoAlvo({ p, pedido, formula, onResponder }) {
   const { rolar } = useRolagem();
+  const dadosDoAtor = useDadosDoAtor();
   const [valor, setValor] = useState('');
 
-  function rolarAgora() {
-    const teste = rolarTeste(lerFormula(formula) ?? lerFormula('1d20'));
+  async function rolarAgora() {
+    const teste = await dadosDoAtor.teste(lerFormula(formula) ? formula : '1d20', { titulo: `Resistência de ${p.ver.nome} (DT ${pedido.dt})` });
+    if (!teste) return;
     const passou = teste.total >= pedido.dt;
     rolar({
       titulo: `Resistência de ${p.ver.nome}`,

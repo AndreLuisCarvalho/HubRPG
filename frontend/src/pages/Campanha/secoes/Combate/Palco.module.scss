@@ -464,6 +464,9 @@ $ouro: #d9a54a;
 
   span { font-size: 0.6rem; font-weight: 700; letter-spacing: 0.1em; color: #e9e2d0; }
 
+  // Esperando o jogador rolar nos dados físicos: borda âmbar piscando devagar
+  input[data-aguarda] { border-color: #e0a33a; animation: aguardaIni 1.6s ease-in-out infinite; }
+
   input {
     width: 46px;
     padding: 2px 4px;
@@ -539,3 +542,6 @@ $ouro: #d9a54a;
   .face, .golpe, .dicaMira, .naMira, .setas path, .barra b { animation: none !important; }
   .carta { transition: none; }
 }
+
+@keyframes aguardaIni { 50% { box-shadow: 0 0 0 3px rgba(224, 163, 58, 0.35); } }
+@media (prefers-reduced-motion: reduce) { .ini input[data-aguarda] { animation: none; } }

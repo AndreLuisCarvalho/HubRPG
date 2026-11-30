@@ -50,6 +50,33 @@ function sortear(lados) {
   return (n[0] % lados) + 1;
 }
 
+/*
+ * Dados físicos: as mesmas contas (maior d20, crítico, dano) com os valores que o jogador tirou na
+ * mesa de verdade. "tirar" é de onde sai cada dado: o sorteio, ou uma fila de valores digitados.
+ *   quaisDados(() => rolarTeste(f))          → [20, 20, 6]: os dados que a rolagem usa, na ordem
+ *   comValores([17, 9, 4], () => rolarTeste(f)) → o resultado com esses valores
+ * (o d100 é um dado só, de 1 a 100)
+ */
+let tirar = sortear;
+
+function comTirar(fonte, fn) {
+  const antes = tirar;
+  tirar = fonte;
+  try { return fn(); } finally { tirar = antes; }
+}
+
+export function quaisDados(fn) {
+  const lista = [];
+  comTirar((lados) => { lista.push(lados); return 1; }, fn);
+  return lista;
+}
+
+export function comValores(valores, fn) {
+  const fila = [...valores];
+  const resultado = comTirar((lados) => Math.min(lados, Math.max(1, Number(fila.shift()) || 1)), fn);
+  return { ...resultado, fisico: true };
+}
+
 // Como cada dado entra na mesa: quantas voltas dá e de onde vem
 const aoAcaso = (min, max) => min + Math.random() * (max - min);
 const sinal = () => (Math.random() < 0.5 ? -1 : 1);
@@ -70,8 +97,10 @@ export function comLancamento(dados) {
  * "valor" é o que está escrito na face; "soma" é quanto o dado vale na conta.
  */
 function rolarD100(extra) {
-  const dezena = sortear(10) - 1;
-  const unidade = sortear(10) - 1;
+  // Um valor de 1 a 100 (o mesmo que sortear as dezenas e as unidades): 100 = 00 + 0
+  const v = tirar(100);
+  const dezena = Math.floor((v % 100) / 10);
+  const unidade = v % 10;
   return [
     { lados: 100, numeracao: 'dezenas', valor: dezena * 10, soma: dezena === 0 && unidade === 0 ? 100 : dezena * 10, ...extra },
     { lados: 10, numeracao: 'unidades', valor: unidade, soma: unidade, ...extra },
@@ -80,7 +109,7 @@ function rolarD100(extra) {
 
 const repetir = (qtd, lados, extra = {}) =>
   Array.from({ length: Math.min(qtd, MAX_DADOS) })
-    .flatMap(() => (lados === 100 ? rolarD100(extra) : [{ lados, valor: sortear(lados), ...extra }]));
+    .flatMap(() => (lados === 100 ? rolarD100(extra) : [{ lados, valor: tirar(lados), ...extra }]));
 
 /** Quanto um dado vale na conta (com sinal) */
 export const pontos = (d) => (d.negativo ? -1 : 1) * (d.soma ?? d.valor);
