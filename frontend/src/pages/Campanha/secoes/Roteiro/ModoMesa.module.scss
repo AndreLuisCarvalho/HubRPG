@@ -41,6 +41,70 @@ $ouro: #d9a54a;
 
 .combate { border-color: #c8423a; color: #f0a39b; }
 
+.encerrar {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border: 1px solid var(--cor);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--cor) 22%, transparent);
+  color: var(--texto);
+  @include fonte-ficha;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@include celular {
+  .topo { flex-wrap: wrap; }
+}
+
+// Modal "Encerrar sessão": o rascunho para revisar antes de salvar
+.encerrarForm {
+  display: grid;
+  gap: 12px;
+
+  label { display: grid; gap: 4px; }
+  label > span { @include rotulo-campo; small { text-transform: none; letter-spacing: normal; font-weight: 400; } }
+
+  input, textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.25);
+    color: var(--texto);
+    font: inherit;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    resize: vertical;
+
+    &:focus { border-color: var(--cor); outline: none; }
+  }
+}
+
+.dicaEncerrar { margin: 0; font-size: 0.84rem; color: var(--texto-suave); }
+
+.encerrarBotoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+
+  button {
+    padding: 8px 14px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: none;
+    color: var(--texto-suave);
+    @include fonte-ficha;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+
+  .salvarSessao { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 26%, transparent); color: var(--texto); font-weight: 700; }
+  button:disabled { opacity: 0.5; cursor: default; }
+}
+
 .placar {
   flex: 0 0 auto;
   padding: 3px 10px;
