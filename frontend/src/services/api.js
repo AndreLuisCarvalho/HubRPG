@@ -74,6 +74,8 @@ export const api = {
   criarCampanha: (dados) => requisicao('/campanhas', { method: 'POST', body: dados }),
   entrarNaCampanha: (codigo) => requisicao('/campanhas/entrar', { method: 'POST', body: { codigo } }),
   atualizarCampanha: (id, dados) => requisicao(`/campanhas/${id}`, { method: 'PUT', body: dados }),
+  // Só o mestre: apaga a campanha e tudo dela
+  excluirCampanha: (id) => requisicao(`/campanhas/${id}`, { method: 'DELETE' }),
   // Fundo da campanha no menu: { fundo } (data URL; '' = sem fundo). Para trocar: atualizarCampanha(id, { mapa })
   fundoDaCampanha: (id) => requisicao(`/campanhas/${id}/fundo`),
   listarMembros: (id) => requisicao(`/campanhas/${id}/membros`),

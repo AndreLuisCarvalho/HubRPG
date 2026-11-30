@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { StatusBadge } from '../../../../components';
+import ExcluirCampanha from '../../../../components/ExcluirCampanha/ExcluirCampanha';
 import EscolherFundo from '../../../../components/EscolherFundo/EscolherFundo';
 import { AjusteEnquadre, ENQUADRE_PADRAO, ImagemEnquadrada } from '../../../../components/Enquadre/Enquadre';
 import { api } from '../../../../services/api';
@@ -107,6 +108,8 @@ function EditarCampanha({ campanha, onFechar, onAtualizar }) {
   });
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
+  const [excluindo, setExcluindo] = useState(false);
+  const navigate = useNavigate();
   const mudar = (campo, valor) => setRascunho((r) => ({ ...r, [campo]: valor }));
   // Enquadramento do banner e do fundo (arrastar + zoom nas prévias)
   const [enquadre, setEnquadre] = useState({
@@ -160,6 +163,7 @@ function EditarCampanha({ campanha, onFechar, onAtualizar }) {
   }
 
   return (
+    <>
     <form className={styles.edicao} onSubmit={salvar}>
       {/* Prévia do banner no tamanho de verdade: arrastar enquadra, o botão troca a imagem */}
       <AjusteEnquadre
@@ -228,7 +232,19 @@ function EditarCampanha({ campanha, onFechar, onAtualizar }) {
           {salvando ? 'Salvando…' : 'Salvar'}
         </button>
       </div>
+
+      {/* Zona de perigo: excluir a campanha (pede o nome digitado) */}
+      <div className={styles.perigo}>
+        <div>
+          <b>Excluir campanha</b>
+          <small>Apaga tudo, para todos, sem volta.</small>
+        </div>
+        <button type="button" onClick={() => setExcluindo(true)}>🗑 Excluir</button>
+      </div>
     </form>
+    {/* Fora do <form> de editar (a janela tem o próprio formulário) */}
+    <ExcluirCampanha campanha={campanha} aberto={excluindo} onFechar={() => setExcluindo(false)} onExcluida={() => navigate('/')} />
+    </>
   );
 }
 

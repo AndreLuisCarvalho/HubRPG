@@ -1,0 +1,48 @@
+@use '../../styles/mixins' as *;
+
+.form {
+  display: grid;
+  gap: 14px;
+
+  p { font-size: 0.9rem; line-height: 1.5; color: var(--texto-suave); }
+  b { color: var(--texto); }
+
+  label { display: grid; gap: 6px; }
+  label > span { @include rotulo-campo; }
+
+  input {
+    padding: 9px 10px;
+    border: 1px solid var(--borda);
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.3);
+    color: var(--texto);
+    font: inherit;
+
+    &:focus { border-color: #e76e6e; outline: none; }
+  }
+}
+
+.botoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+
+  button {
+    padding: 9px 16px;
+    border: 1px solid var(--borda);
+    border-radius: 4px;
+    background: none;
+    color: var(--texto);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .perigo {
+    border-color: #c0392b;
+    background: #8f1f17;
+    color: #fff;
+
+    &:disabled { opacity: 0.4; cursor: default; }
+  }
+}
