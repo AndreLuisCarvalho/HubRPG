@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { codigoLivre, db } from '../db.js';
-import { exigirMestre, normalizarCodigo } from '../auth.js';
+import { codigoLivre, db, gerarEndereco } from '../db.js';
+import { exigirMestre, normalizarCodigo, papelNa } from '../auth.js';
 
 const router = Router();
 
@@ -74,6 +74,18 @@ router.post('/entrar', async (req, res) => {
   res.json(await buscarCampanha(campanha.id, membro.papel));
 });
 
+/*
+ * A campanha pelo endereço da URL (/campanha/<md5>): só o endereço exato abre, e só para quem
+ * participa. (O resto da API continua pelo id, que vem junto na resposta.)
+ */
+router.get('/endereco/:endereco', async (req, res) => {
+  const endereco = String(req.params.endereco ?? '').toLowerCase();
+  const linha = /^[0-9a-f]{32}$/.test(endereco) && await db.get('SELECT id FROM campanhas WHERE endereco = ?', endereco);
+  const papel = linha && await papelNa(linha.id, req.usuario.id);
+  if (!papel) return res.status(404).json({ erro: 'Campanha não encontrada' });
+  res.json(await buscarCampanha(linha.id, papel));
+});
+
 router.get('/:id', async (req, res) => {
   const campanha = await buscarCampanha(req.params.id, req.papel);
   if (!campanha) return res.status(404).json({ erro: 'Campanha não encontrada' });
@@ -103,6 +115,7 @@ router.post('/', async (req, res) => {
     nome.trim(), sistema, sistema_id, descricao, imagem, mapa, cor, tema, limparEnquadre(enquadre), await codigoLivre(),
   );
   const id = resultado.lastInsertRowid;
+  await db.run('UPDATE campanhas SET endereco = ? WHERE id = ?', gerarEndereco(id, nome.trim()), id);
   await db.run("INSERT INTO membros (campanha_id, usuario_id, papel) VALUES (?, ?, 'mestre')", id, req.usuario.id);
   res.status(201).json(await buscarCampanha(id, 'mestre'));
 });

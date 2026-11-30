@@ -24,7 +24,7 @@ export default function MenuCampanhas() {
   // Campanha nova (criada ou entrou pelo código): entra direto nela
   function abrirNova(campanha) {
     setJanela(null);
-    navigate(`/campanha/${campanha.id}`);
+    navigate(`/campanha/${campanha.endereco}`);
   }
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export default function MenuCampanhas() {
     if (entrando || !campanha) return;
     setSelecionada(indice);
     setEntrando(true);
-    setTimeout(() => navigate(`/campanha/${campanha.id}`), DURACAO_MERGULHO);
+    setTimeout(() => navigate(`/campanha/${campanha.endereco}`), DURACAO_MERGULHO);
   }
 
   // Teclado: ↑ ↓ escolhem, Enter entra

@@ -29,7 +29,7 @@ export default function MapaAtual({ campanha, agentes }) {
 
   if (!mapa) return null;
   const { dados } = mapa;
-  const link = `/campanha/${campanha.id}/mapas?mapa=${mapa.id}`;
+  const link = `/campanha/${campanha.endereco}/mapas?mapa=${mapa.id}`;
   const tokens = (dados.tokens ?? []).flatMap((t) => {
     const ficha = agentes?.find((a) => a.id === t.fichaId);
     return ficha ? [{ id: t.fichaId, x: t.x, y: t.y, nome: ficha.nome, foto: ficha.imagem }] : [];

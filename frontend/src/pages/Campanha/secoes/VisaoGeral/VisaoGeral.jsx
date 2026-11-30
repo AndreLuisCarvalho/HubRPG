@@ -236,7 +236,7 @@ function EditarCampanha({ campanha, onFechar, onAtualizar }) {
 /* Sessões: próxima em destaque, resumo da última e as anteriores   */
 /* ---------------------------------------------------------------- */
 function Sessoes({ campanha, sessoes }) {
-  const linkSessoes = `/campanha/${campanha.id}/sessoes`;
+  const linkSessoes = `/campanha/${campanha.endereco}/sessoes`;
 
   if (!sessoes) return <Bloco titulo="Sessões"><p className={styles.aviso}>Carregando…</p></Bloco>;
 

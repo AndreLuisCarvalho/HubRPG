@@ -327,7 +327,7 @@ export default function Mapas({ campanha }) {
   }
 
   /* ---------- Links dos pinos ---------- */
-  const base = `/campanha/${campanha.id}`;
+  const base = `/campanha/${campanha.endereco}`;
   function linkDe(pino) {
     const { tipo, id } = pino.link ?? {};
     if (tipo === 'mapa') {

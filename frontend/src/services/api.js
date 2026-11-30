@@ -69,6 +69,8 @@ export const api = {
   // Campanhas (cada uma vem com "papel": 'mestre' | 'jogador'; o "codigo" só para o mestre)
   listarCampanhas: () => requisicao('/campanhas'),
   buscarCampanha: (id) => requisicao(`/campanhas/${id}`),
+  // A campanha pelo endereço da URL (/campanha/<md5>)
+  campanhaPorEndereco: (endereco) => requisicao(`/campanhas/endereco/${encodeURIComponent(endereco)}`),
   criarCampanha: (dados) => requisicao('/campanhas', { method: 'POST', body: dados }),
   entrarNaCampanha: (codigo) => requisicao('/campanhas/entrar', { method: 'POST', body: { codigo } }),
   atualizarCampanha: (id, dados) => requisicao(`/campanhas/${id}`, { method: 'PUT', body: dados }),

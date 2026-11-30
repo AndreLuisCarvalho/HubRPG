@@ -57,7 +57,7 @@ export default function ListaFichas({ campanha, tipo, titulo }) {
     await carregarParentes();
   }
 
-  const abrir = (ficha) => navigate(`/campanha/${campanha.id}/fichas/${ficha.id}`);
+  const abrir = (ficha) => navigate(`/campanha/${campanha.endereco}/fichas/${ficha.id}`);
 
   async function criar({ nome, imagem, opcoes }) {
     try {

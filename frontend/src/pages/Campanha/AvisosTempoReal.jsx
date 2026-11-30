@@ -50,7 +50,7 @@ export default function AvisosTempoReal({ campanha, onAtualizar }) {
       {avisos.map((a) => (
         <Link
           key={a.chave}
-          to={`/campanha/${campanha.id}/${a.link(a.id)}`}
+          to={`/campanha/${campanha.endereco}/${a.link(a.id)}`}
           className={styles.aviso}
           style={{ '--duracao': `${DURACAO}ms` }}
           onClick={() => setAvisos((lista) => lista.filter((x) => x.chave !== a.chave))}
