@@ -22,6 +22,7 @@ import OrdemLateral from './OrdemLateral';
 import Palco from './Palco';
 import RelatorioCombate from './RelatorioCombate';
 import RolagemIniciativa from './RolagemIniciativa';
+import { ChaveDosDados } from './DadosFisicos';
 import Timeline from './Timeline';
 import { montarRelatorio, relatorioPara, textoDaQueda } from './relatorio';
 import { baseDe, carregarLivros, cartasDaMao, miraDaCarta } from './acoesCombate';
@@ -789,6 +790,8 @@ export default function Arena({
               </div>
               <button type="button" onClick={fecharAcao} aria-label="Recolher carta">✕</button>
             </header>
+            {/* Agente: rolar no app ou nos dados físicos (fica salvo na ficha; o mestre vê a escolha) */}
+            <ChaveDosDados ator={ator} fichas={fichas} onMudarFicha={onMudarFicha} />
             {mira && <p className={estilo.bandejaDica}>{mira === 'varios' ? 'Clique nas cartas dos alvos no campo.' : 'Clique na carta do alvo no campo.'}</p>}
             <PainelAcao
               key={`${ator.id}-${carta.id}`}

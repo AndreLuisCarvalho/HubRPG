@@ -1,0 +1,97 @@
+@use '../../../../styles/mixins' as *;
+
+.caixa { display: grid; gap: 12px; }
+
+.dica { margin: 0; font-size: 0.86rem; color: var(--texto-suave); }
+
+.grupo {
+  margin: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+
+  legend { padding: 0 4px; @include rotulo-campo; }
+}
+
+.dados { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.dado {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+
+  small { @include fonte-ficha; font-size: 0.66rem; color: var(--texto-suave); }
+
+  input {
+    width: 3.2rem;
+    height: 3rem;
+    padding: 0;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.3);
+    color: var(--texto);
+    @include fonte-ficha;
+    font-size: 1.35rem;
+    font-weight: 700;
+    text-align: center;
+
+    &:focus { border-color: var(--cor); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor) 25%, transparent); }
+    &[data-erro] { border-color: #e2675d; }
+  }
+}
+
+.conta {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--cor) 12%, transparent);
+  font-size: 0.95rem;
+  text-align: center;
+
+  b { font-size: 1.05rem; }
+  strong { font-size: 1.5rem; @include fonte-ficha; }
+  span { color: var(--texto-suave); font-size: 0.85rem; }
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+
+  button {
+    padding: 8px 14px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: none;
+    color: var(--texto-suave);
+    @include fonte-ficha;
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    &:disabled { opacity: 0.45; cursor: default; }
+  }
+
+  .confirmar { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 26%, transparent); color: var(--texto); font-weight: 700; }
+}
+
+// Chave "Virtual / Físico" no topo da carta em jogo
+.chave {
+  display: inline-flex;
+  justify-self: start;
+  flex: 0 0 auto;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  overflow: hidden;
+
+  button {
+    padding: 3px 9px;
+    border: 0;
+    background: none;
+    color: var(--texto-suave);
+    font-size: 0.72rem;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &[aria-checked='true'] { background: color-mix(in srgb, var(--cor) 24%, transparent); color: var(--texto); font-weight: 700; }
+  }
+}

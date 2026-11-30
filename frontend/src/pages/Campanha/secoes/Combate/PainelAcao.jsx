@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Seletor from '../../../../components/Seletor/Seletor';
 import { useRolagem } from '../../../../components/Dados/rolagem';
-import { lerFormula, rolarDanos, rolarTeste } from '../../../../components/Dados/formula';
+import { lerFormula, rolarTeste } from '../../../../components/Dados/formula';
 import { lerDanos, nomeDoTipo, partesParaRolar } from '../../../../sistemas/ordemParanormal/danos';
 import { ELEMENTOS } from '../../../../sistemas/ordemParanormal/modelo';
 import { custoParanormal } from '../../../../sistemas/ordemParanormal/regras';
@@ -16,6 +16,7 @@ import { novoId } from './regrasCombate';
 import { FOLGA_DA_REACAO, SEGUNDOS_DE_REACAO, useContagem } from './reacao';
 import { custoDaExecucao } from './economia';
 import { resistePeloMestre, semPedido, useResistenciaDoMestre } from './resistenciaDoMestre';
+import { DadosDoAtor, useDadosDoAtor } from './DadosFisicos';
 import styles from './PainelAcao.module.scss';
 
 /**
@@ -27,13 +28,16 @@ export default function PainelAcao(props) {
   const { ator, livro, aba } = props;
   const base = baseDe(ator, props.fichas, livro);
   return (
-    <div className={styles.painel}>
-      {!livro && ator.catalogo && <p className={styles.ajuda}>Abrindo o bestiário…</p>}
-      {aba === 'atacar' && <AbaAtaque {...props} base={base} />}
-      {aba === 'ritual' && <AbaRitual {...props} base={base} />}
-      {aba === 'teste' && <AbaTeste {...props} base={base} />}
-      {aba === 'outros' && <AbaOutros {...props} base={base} />}
-    </div>
+    // As rolagens de quem age passam pelos dados do agente (virtuais ou físicos)
+    <DadosDoAtor ator={ator} fichas={props.fichas}>
+      <div className={styles.painel}>
+        {!livro && ator.catalogo && <p className={styles.ajuda}>Abrindo o bestiário…</p>}
+        {aba === 'atacar' && <AbaAtaque {...props} base={base} />}
+        {aba === 'ritual' && <AbaRitual {...props} base={base} />}
+        {aba === 'teste' && <AbaTeste {...props} base={base} />}
+        {aba === 'outros' && <AbaOutros {...props} base={base} />}
+      </div>
+    </DadosDoAtor>
   );
 }
 
@@ -84,6 +88,7 @@ function AbaItem({
   itemUid, pedidoResistencia,
 }) {
   const { rolar } = useRolagem();
+  const dadosDoAtor = useDadosDoAtor();
   const itens = base.tipo === 'agente' ? itensUsaveis(base.dados) : [];
   // Carta de um item (aba Curas): ele já vem escolhido e o leque de itens não aparece
   const [uid, setUid] = useState(itemUid ?? itens[0]?.uid ?? '');
@@ -136,7 +141,14 @@ function AbaItem({
   }
 
   // respostas: as resistências que o mestre rolou ({ [id]: { total, passou } }); pedidoId: o pedido a tirar
-  function usarComEfeito(respostas = null, pedidoId = null) {
+  async function usarComEfeito(respostas = null, pedidoId = null) {
+    // A rolagem do item (uma só para todos os alvos, como numa explosão): virtual ou nos dados físicos
+    const partes = efeito.rolar ? [{ formula: efeito.rolar, rotulo: efeito.tipoDano ? nomeDoTipo(efeito.tipoDano) : 'cura' }] : [];
+    const rolagem = partes.length
+      ? await dadosDoAtor.danos(partes, 1, { titulo: item.nome, podeCancelar: !respostas })
+      : null;
+    if (partes.length && !rolagem) return;   // desistiu de digitar os dados: nada é gasto
+
     const emQuem = alvosOuEu.filter((p) => p.id !== ator.id).map((p) => (p.oculto && !mestre ? 'alguém' : p.ver.nome));
     const abertura = `${ator.ver.nome} usou ${item.nome}${emQuem.length ? ` em ${emQuem.join(', ')}` : ''}.`;
     const entradas = [[abertura, ator.oculto ? null : abertura, 'acao']];
@@ -144,9 +156,6 @@ function AbaItem({
     const condicoes = {};   // id do alvo → condição nova
     const linhas = [];
 
-    // A rolagem do item (uma só para todos os alvos, como numa explosão)
-    const partes = efeito.rolar ? [{ formula: efeito.rolar, rotulo: efeito.tipoDano ? nomeDoTipo(efeito.tipoDano) : 'cura' }] : [];
-    const rolagem = partes.length ? rolarDanos(partes, 1) : null;
     if (rolagem) {
       rolar({
         titulo: item.nome,
@@ -548,6 +557,7 @@ function AbaAtaque({
   pedidoReacao,
 }) {
   const { rolar } = useRolagem();
+  const dadosDoAtor = useDadosDoAtor();
   const ataques = ataquesDe(base);
   const outros = participantes.filter((p) => p.id !== ator.id);
   const [ataqueId, setAtaqueId] = useState(escolha ?? ataques[0]?.id ?? '');
@@ -625,7 +635,7 @@ function AbaAtaque({
    * tipo: a reação escolhida (senão, a marcada no painel); doPedido: fecha o pedido aberto;
    * semResposta: o tempo acabou e o jogador não respondeu
    */
-  function rolarAtaque(tipo = reacao, doPedido = false, semResposta = false) {
+  async function rolarAtaque(tipo = reacao, doPedido = false, semResposta = false) {
     if (!ataque || !alvo) return;
     if (doPedido) {
       if (!esperando) return;
@@ -634,7 +644,9 @@ function AbaAtaque({
     }
     const reacao = tipo;
     const formula = comAjuste(ataque.formula, Number(ajuste) || 0);
-    const teste = rolarTeste(lerFormula(formula));
+    // Depois da reação do alvo não dá para desistir (o pedido já se fechou)
+    const teste = await dadosDoAtor.teste(formula, { titulo: `${ataque.nome} → ${alvo.ver.nome}`, podeCancelar: !doPedido });
+    if (!teste) return;
     const esquiva = reacao === 'esquiva' && reacoes.esquiva ? reacoes.esquiva.bonus : 0;
     const defesa = Number(alvo.ver.defesa) + esquiva;
     const acertou = teste.total >= defesa;
@@ -682,9 +694,10 @@ function AbaAtaque({
     aplicar({ semGasto: true, mudarDados: ({ pedidoReacao: _pedido, ...d }) => d });
   }
 
-  function rolarDano() {
+  async function rolarDano() {
     const mult = resultado.critico ? ataque.critico?.mult ?? 2 : 1;
-    const rolagem = rolarDanos(ataque.partes, mult);
+    const rolagem = await dadosDoAtor.danos(ataque.partes, mult, { titulo: `Dano de ${ataque.nome}` });
+    if (!rolagem) return;
     const calculo = calcularDano(rolagem.partes, defesasContraDano(baseAlvo), {
       rdExtra: reacao === 'bloqueio' && reacoes.bloqueio && ataque.corpo !== false ? reacoes.bloqueio.rd : 0,
       temSan: temSan(alvo),
@@ -874,6 +887,7 @@ function AbaRitual({
   pedidoResistencia,
 }) {
   const { rolar } = useRolagem();
+  const dadosDoAtor = useDadosDoAtor();
   const rituais = rituaisDe(base, livro);
   const [ritualId, setRitualId] = useState(escolha ?? rituais[0]?.id ?? '');
   const ritual = rituais.find((r) => r.id === ritualId) ?? rituais[0];
@@ -985,8 +999,9 @@ function AbaRitual({
 
   const partes = partesParaRolar(lerDanos(danoTexto, ritual?.elemento));
 
-  function rolarDano() {
-    const rolagem = rolarDanos(partes);
+  async function rolarDano() {
+    const rolagem = await dadosDoAtor.danos(partes, 1, { titulo: `Dano de ${ritual.nome}` });
+    if (!rolagem) return;
     rolar({
       titulo: ritual.nome,
       subtitulo: 'Dano do ritual',
@@ -1161,6 +1176,7 @@ function AbaRitual({
 /* ---------- Teste de perícia ---------- */
 function AbaTeste({ ator, base, aplicar }) {
   const { rolar } = useRolagem();
+  const dadosDoAtor = useDadosDoAtor();
   const pericias = periciasDe(base);
   const [periciaId, setPericiaId] = useState(pericias[0]?.id ?? '');
   const [dt, setDt] = useState('');
@@ -1170,9 +1186,10 @@ function AbaTeste({ ator, base, aplicar }) {
 
   if (!pericias.length) return <p className={styles.vazio}>Sem perícias para rolar.</p>;
 
-  function rolarTesteDaPericia() {
+  async function rolarTesteDaPericia() {
     const formula = comAjuste(pericia.formula, Number(ajuste) || 0);
-    const teste = rolarTeste(lerFormula(formula) ?? lerFormula('1d20'));
+    const teste = await dadosDoAtor.teste(lerFormula(formula) ? formula : '1d20', { titulo: `${pericia.nome} de ${ator.ver.nome}` });
+    if (!teste) return;
     const temDt = dt !== '' && dt != null;
     const passou = temDt ? teste.total >= Number(dt) : null;
     setUltimo({ total: teste.total, passou });
