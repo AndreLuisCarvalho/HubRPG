@@ -11,6 +11,8 @@ import {
 import { ETAPAS_CAMPANHA } from './campanhaRoteiro';
 import RoteiroCampanha from './RoteiroCampanha';
 import ModoMesa from './ModoMesa';
+import { LISTA_MODELOS, missaoDoModelo } from './modelos';
+import { sortear } from './ideias';
 import styles from './Roteiro.module.scss';
 
 /**
@@ -25,6 +27,7 @@ export default function Roteiro({ campanha }) {
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useSearchParams();
   const [nova, setNova] = useState('');
+  const [modelo, setModelo] = useState(null);   // null = em branco
 
   useEffect(() => {
     if (!mestre) return undefined;
@@ -58,9 +61,10 @@ export default function Roteiro({ campanha }) {
     const nome = nova.trim();
     if (!nome) return;
     try {
-      const m = await api.criarMissao(campanha.id, { nome, dados: dadosCompletos() });
+      const m = await api.criarMissao(campanha.id, { nome, dados: missaoDoModelo(modelo) });
       setMissoes((l) => [...l, m]);
       setNova('');
+      setModelo(null);
       abrir(m.id);
     } catch (falha) {
       setErro(falha.message);
@@ -83,8 +87,10 @@ export default function Roteiro({ campanha }) {
         {erro && <p className="erro">{erro}</p>}
         <ModoMesa
           key={aberta.id}
+          campanhaId={campanha.id}
           missao={aberta}
           fichas={apoio.fichas}
+          onSessaoCriada={(s) => setApoio((a) => ({ ...a, sessoes: [...a.sessoes, s] }))}
           onSalva={trocar}
           onSair={() => setBusca({ missao: String(aberta.id) }, { replace: true })}
           onErro={setErro}
@@ -120,6 +126,22 @@ export default function Roteiro({ campanha }) {
           <form className={styles.nova} onSubmit={criar}>
             <input value={nova} onChange={(e) => setNova(e.target.value)} placeholder="Nome da nova missão" maxLength={80} aria-label="Nome da nova missão" />
             <button type="submit" disabled={!nova.trim()}>+ Missão</button>
+            {/* Começar em branco ou de um modelo (cenas, revelações e pistas já ligadas) */}
+            <div className={styles.modelo} role="radiogroup" aria-label="Começar a missão">
+              {[{ id: null, nome: 'Em branco', dica: 'Começar do zero' }, ...LISTA_MODELOS].map((m) => (
+                <button
+                  key={m.id ?? 'branco'}
+                  type="button"
+                  role="radio"
+                  aria-checked={modelo === m.id}
+                  title={m.dica}
+                  onClick={() => setModelo(m.id)}
+                >
+                  {m.nome}
+                </button>
+              ))}
+            </div>
+            {modelo && <small className={styles.dicaModelo}>{LISTA_MODELOS.find((m) => m.id === modelo)?.dica} · cenas, revelações e pistas de exemplo para trocar</small>}
           </form>
           {missoes.length === 0 && <p className={styles.vazio}>Nenhuma missão ainda. Dê um nome e comece pelo gancho.</p>}
           <ul>
@@ -223,14 +245,17 @@ function EditorDaMissao({ campanha, missao, apoio, etapa, onEtapa, onSalva, onFe
         <button type="button" className={styles.voltar} onClick={onFechar} aria-label="Voltar para a lista">←</button>
         <div className={styles.nomes}>
           <input className={styles.nome} value={nome} onChange={(e) => renomear(e.target.value)} aria-label="Nome da missão" maxLength={80} />
-          <input
-            className={styles.resumo}
-            value={d.resumo}
-            onChange={(e) => mudar((x) => ({ ...x, resumo: e.target.value }))}
-            placeholder="Em uma frase: do que se trata a missão"
-            aria-label="Resumo da missão"
-            maxLength={160}
-          />
+          <div className={styles.resumoLinha}>
+            <input
+              className={styles.resumo}
+              value={d.resumo}
+              onChange={(e) => mudar((x) => ({ ...x, resumo: e.target.value }))}
+              placeholder="Em uma frase: do que se trata a missão"
+              aria-label="Resumo da missão"
+              maxLength={160}
+            />
+            <Sortear tabela="resumo" atual={d.resumo} onSortear={(v) => mudar((x) => ({ ...x, resumo: v }))} />
+          </div>
         </div>
         <button type="button" className={styles.jogar} onClick={() => { gravar(); onSalva({ ...missao, nome: nome.trim() || missao.nome, dados: d }); onJogar(); }} title="Abrir o modo mesa para jogar esta missão">▶ Jogar</button>
         <button type="button" className={styles.apagar} onClick={onExcluir}>Apagar</button>
@@ -312,15 +337,15 @@ function EtapaGancho({ d, mudar }) {
   return (
     <div className={styles.campos}>
       <label className={styles.campo}>
-        <span>Briefing <small>(o texto que você lê na mesa)</small></span>
+        <span>Briefing <small>(o texto que você lê na mesa)</small><Sortear tabela="briefing" atual={g.texto} onSortear={(v) => campo('texto', v)} /></span>
         <textarea rows={6} value={g.texto} onChange={(e) => campo('texto', e.target.value)} placeholder="Agentes, a Ordo Realitas detectou…" />
       </label>
       <label className={styles.campo}>
-        <span>Objetivo da missão</span>
+        <span>Objetivo da missão<Sortear tabela="objetivo" atual={g.objetivo} onSortear={(v) => campo('objetivo', v)} /></span>
         <input value={g.objetivo} onChange={(e) => campo('objetivo', e.target.value)} placeholder="Ex.: descobrir o que causa os desaparecimentos e conter a criatura" />
       </label>
       <label className={styles.campo}>
-        <span>Notas do mestre <small>(o que está por trás, que os agentes não sabem)</small></span>
+        <span>Notas do mestre <small>(o que está por trás, que os agentes não sabem)</small><Sortear tabela="notas" atual={g.notas} onSortear={(v) => campo('notas', v)} /></span>
         <textarea rows={4} value={g.notas} onChange={(e) => campo('notas', e.target.value)} />
       </label>
     </div>
@@ -342,6 +367,12 @@ function EtapaCenas({ d, mudar, mapas, fichas }) {
         <div key={c.id} className={styles.cartaoEtapa}>
           <header>
             <b>Cena {n + 1}</b>
+            <Sortear
+              tabela="cena"
+              atual={[c.nome, c.descricao]}
+              titulo="Sortear um lugar (nome e descrição)"
+              onSortear={([nome, descricao]) => mudar((x) => ({ ...x, cenas: x.cenas.map((y) => (y.id === c.id ? { ...y, nome, descricao } : y)) }))}
+            />
             <button type="button" onClick={() => tirar(c.id)} aria-label="Tirar cena">✕</button>
           </header>
           <input value={c.nome} onChange={(e) => mudarCena(c.id, 'nome', e.target.value)} placeholder="Nome do lugar (ex.: Biblioteca da cidade)" aria-label="Nome da cena" />
@@ -402,6 +433,7 @@ function EtapaPistas({ d, mudar }) {
             {Array.from({ length: PISTAS_POR_REVELACAO }, (_, k) => <i key={k} data-tem={k < conta[r.id] || undefined} />)}
             {conta[r.id]}/{PISTAS_POR_REVELACAO}
           </span>
+          <Sortear tabela="revelacao" atual={r.texto} onSortear={(v) => mudarRev(r.id, v)} />
           <button type="button" className={styles.miniBotao} onClick={() => novaPista(r.id)}>+ pista</button>
           <button type="button" onClick={() => tirarRev(r.id)} aria-label="Tirar revelação">✕</button>
         </div>
@@ -413,6 +445,7 @@ function EtapaPistas({ d, mudar }) {
         <div key={p.id} className={styles.cartaoEtapa}>
           <header>
             <b>Pista {n + 1}</b>
+            <Sortear tabela="pista" atual={p.texto} onSortear={(v) => mudarPista(p.id, 'texto', v)} />
             <button type="button" onClick={() => tirarPista(p.id)} aria-label="Tirar pista">✕</button>
           </header>
           <textarea rows={2} value={p.texto} onChange={(e) => mudarPista(p.id, 'texto', e.target.value)} placeholder="O que é a pista (ex.: diário rasgado com símbolos de Sangue)" aria-label="Pista" />
@@ -459,13 +492,13 @@ function EtapaNpcs({ d, mudar, fichas }) {
               <b>{f?.nome ?? 'Ficha apagada'}</b>
               <button type="button" onClick={() => tirar(n.id)} aria-label="Tirar NPC">✕</button>
             </header>
-            <label className={styles.campo}><span>O que sabe</span>
+            <label className={styles.campo}><span>O que sabe<Sortear tabela="sabe" atual={n.sabe} onSortear={(v) => mudarNpc(n.id, 'sabe', v)} /></span>
               <textarea rows={2} value={n.sabe} onChange={(e) => mudarNpc(n.id, 'sabe', e.target.value)} />
             </label>
-            <label className={styles.campo}><span>O que esconde</span>
+            <label className={styles.campo}><span>O que esconde<Sortear tabela="esconde" atual={n.esconde} onSortear={(v) => mudarNpc(n.id, 'esconde', v)} /></span>
               <textarea rows={2} value={n.esconde} onChange={(e) => mudarNpc(n.id, 'esconde', e.target.value)} />
             </label>
-            <label className={styles.campo}><span>Como reage aos agentes</span>
+            <label className={styles.campo}><span>Como reage aos agentes<Sortear tabela="reacao" atual={n.reacao} onSortear={(v) => mudarNpc(n.id, 'reacao', v)} /></span>
               <input value={n.reacao} onChange={(e) => mudarNpc(n.id, 'reacao', e.target.value)} placeholder="Ex.: desconfiado; fala se ameaçado" />
             </label>
           </div>
@@ -520,11 +553,11 @@ function EtapaConfronto({ d, mudar, campanha, fichas, jogadores, nomeMissao, onE
   return (
     <div className={styles.campos}>
       <label className={styles.campo}>
-        <span>Nome do confronto</span>
+        <span>Nome do confronto<Sortear tabela="confronto" atual={c.nome} onSortear={(v) => campo('nome', v)} /></span>
         <input value={c.nome} onChange={(e) => campo('nome', e.target.value)} placeholder="Ex.: Emboscada na capela" />
       </label>
       <label className={styles.campo}>
-        <span>Tática da ameaça <small>(como ela luta, quando foge)</small></span>
+        <span>Tática da ameaça <small>(como ela luta, quando foge)</small><Sortear tabela="tatica" atual={c.tatica} onSortear={(v) => campo('tatica', v)} /></span>
         <textarea rows={3} value={c.tatica} onChange={(e) => campo('tatica', e.target.value)} />
       </label>
       <EscolherFichas rotulo="Ameaças das fichas (NPCs e monstros)" fichas={fichas} escolhidas={c.fichas} onMudar={(ids) => campo('fichas', ids)} />
@@ -575,24 +608,39 @@ function EtapaClimax({ d, mudar }) {
   return (
     <div className={styles.campos}>
       <label className={styles.campo}>
-        <span>O clímax</span>
+        <span>O clímax<Sortear tabela="climax" atual={c.texto} onSortear={(v) => campo('texto', v)} /></span>
         <textarea rows={4} value={c.texto} onChange={(e) => campo('texto', e.target.value)} placeholder="O momento final: onde, o que está em jogo, o que acontece" />
       </label>
       <div className={styles.duas}>
         <label className={styles.campo}>
-          <span>Se os agentes vencem</span>
+          <span>Se os agentes vencem<Sortear tabela="sucesso" atual={c.sucesso} onSortear={(v) => campo('sucesso', v)} /></span>
           <textarea rows={3} value={c.sucesso} onChange={(e) => campo('sucesso', e.target.value)} />
         </label>
         <label className={styles.campo}>
-          <span>Se falham</span>
+          <span>Se falham<Sortear tabela="fracasso" atual={c.fracasso} onSortear={(v) => campo('fracasso', v)} /></span>
           <textarea rows={3} value={c.fracasso} onChange={(e) => campo('fracasso', e.target.value)} />
         </label>
       </div>
       <label className={styles.campo}>
-        <span>Recompensas <small>(NEX, itens, Prestígio)</small></span>
+        <span>Recompensas <small>(NEX, itens, Prestígio)</small><Sortear tabela="recompensas" atual={c.recompensas} onSortear={(v) => campo('recompensas', v)} /></span>
         <input value={c.recompensas} onChange={(e) => campo('recompensas', e.target.value)} placeholder="Ex.: +5% NEX, 1 item de categoria II, +10 de Prestígio" />
       </label>
     </div>
+  );
+}
+
+/* ---------- ⚄ Sortear uma ideia para o campo ---------- */
+function Sortear({ tabela, atual, onSortear, titulo = 'Sortear uma ideia' }) {
+  return (
+    <button
+      type="button"
+      className={styles.sortear}
+      title={titulo}
+      aria-label={titulo}
+      onClick={(e) => { e.preventDefault(); onSortear(sortear(tabela, atual)); }}
+    >
+      ⚄
+    </button>
   );
 }
 

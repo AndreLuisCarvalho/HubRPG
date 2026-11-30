@@ -59,9 +59,33 @@ $ouro: #d9a54a;
 
 .nova {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 
-  input {
+  // Começar em branco ou de um modelo: pílulas (sem lista suspensa, que a coluna cortaria)
+  .modelo {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    gap: 4px;
+
+    button {
+      padding: 3px 9px;
+      border: 1px solid var(--borda);
+      border-radius: 999px;
+      background: none;
+      color: var(--texto-suave);
+      font-size: 0.72rem;
+      cursor: pointer;
+
+      &:hover { color: var(--texto); }
+      &[aria-checked='true'] { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 18%, transparent); color: var(--texto); }
+    }
+  }
+
+  .dicaModelo { flex: 1 0 100%; font-size: 0.72rem; color: var(--texto-suave); }
+
+  > input {
     flex: 1;
     min-width: 0;
     padding: 8px 10px;
@@ -73,7 +97,7 @@ $ouro: #d9a54a;
     font-size: 0.85rem;
   }
 
-  button {
+  > button {
     padding: 8px 12px;
     border: 1px solid var(--cor);
     border-radius: 3px;
@@ -180,6 +204,30 @@ $ouro: #d9a54a;
 
 .nome { @include fonte-titulo; font-size: 1.5rem; }
 .resumo { font: inherit; font-size: 0.86rem; color: var(--texto-suave); }
+.resumoLinha { display: flex; align-items: center; gap: 4px; min-width: 0; }
+
+// ⚄ ao lado do campo: sorteia uma ideia (dá para sortear de novo)
+.editor .sortear {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  margin-left: 6px;
+  padding: 0;
+  border: 1px solid var(--borda);
+  border-radius: 4px;
+  background: none;
+  color: var(--texto-suave);
+  font-size: 1rem;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, transform 0.2s;
+
+  &:hover { color: var(--texto); border-color: var(--cor); }
+  &:active { transform: rotate(90deg); }
+}
 
 .jogar {
   padding: 6px 14px;

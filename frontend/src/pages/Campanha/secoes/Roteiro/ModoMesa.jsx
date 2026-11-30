@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../../../services/api';
 import { PERICIAS } from '../../../../sistemas/ordemParanormal/modelo';
+import Modal from '../../../../components/Modal/Modal';
 import { dadosCompletos, novoId } from './missao';
+import { agoraLocal, rascunhoDaSessao } from './resumoDaMesa';
 import styles from './ModoMesa.module.scss';
 
 const NOME_PERICIA = Object.fromEntries(PERICIAS.map((p) => [p.id, p.nome]));
@@ -13,12 +15,14 @@ const NOME_PERICIA = Object.fromEntries(PERICIAS.map((p) => [p.id, p.nome]));
  * direita as notas rápidas. O que é marcado fica em missao.dados.mesa = { cenaAtual, encontradas, notas }
  * — as pistas encontradas aparecem para os jogadores no quadro de Investigação.
  */
-export default function ModoMesa({ missao, fichas, onSalva, onSair, onErro }) {
+export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, onErro, onSessaoCriada }) {
   const [d, setD] = useState(() => {
     const base = dadosCompletos(missao.dados);
-    return { ...base, mesa: { cenaAtual: base.cenas[0]?.id ?? null, encontradas: [], notas: [], ...base.mesa } };
+    return { ...base, mesa: { cenaAtual: base.cenas[0]?.id ?? null, encontradas: [], notas: [], jaAchadas: [], ...base.mesa } };
   });
   const [nota, setNota] = useState('');
+  const [encerrando, setEncerrando] = useState(null);   // o rascunho da sessão (o modal aberto)
+  const [salvandoSessao, setSalvandoSessao] = useState(false);
   const temporizador = useRef(null);
   const pendente = useRef(null);
 
@@ -61,6 +65,38 @@ export default function ModoMesa({ missao, fichas, onSalva, onSair, onErro }) {
     setNota('');
   }
 
+  // Encerrar sessão: grava a sessão em Sessões, liga à missão e zera as notas (as pistas achadas
+  // continuam marcadas — o mural dos jogadores não perde nada —, mas não entram no próximo resumo)
+  async function salvarSessao(e) {
+    e.preventDefault();
+    setSalvandoSessao(true);
+    try {
+      const sessao = await api.criarSessao(campanhaId, {
+        titulo: encerrando.titulo.trim(),
+        data: agoraLocal(),
+        resumo: encerrando.resumo.trim(),
+        notas_mestre: encerrando.notas_mestre.trim(),
+      });
+      setD((atual) => {
+        const novo = {
+          ...atual,
+          sessoes: atual.sessoes.includes(sessao.id) ? atual.sessoes : [...atual.sessoes, sessao.id],
+          mesa: { ...atual.mesa, notas: [], jaAchadas: [...atual.mesa.encontradas] },
+        };
+        pendente.current = novo;
+        clearTimeout(temporizador.current);
+        temporizador.current = setTimeout(gravar, 0);
+        return novo;
+      });
+      onSessaoCriada?.(sessao);
+      setEncerrando(null);
+    } catch (falha) {
+      onErro(`Não foi possível salvar a sessão: ${falha.message}`);
+    } finally {
+      setSalvandoSessao(false);
+    }
+  }
+
   const pista = (p) => (
     <li key={p.id} data-achada={encontradas.has(p.id) || undefined}>
       <label>
@@ -86,7 +122,39 @@ export default function ModoMesa({ missao, fichas, onSalva, onSair, onErro }) {
         {d.confronto.combateId && (
           <Link to={`../combate?abrir=${d.confronto.combateId}`} className={styles.combate}>✸ Combate</Link>
         )}
+        <button type="button" className={styles.encerrar} onClick={() => setEncerrando(rascunhoDaSessao(missao, d))} title="Gerar o resumo da sessão e salvar em Sessões">
+          ■ Encerrar sessão
+        </button>
       </header>
+
+      <Modal aberto={Boolean(encerrando)} onFechar={() => setEncerrando(null)} sobretitulo="Encerrar sessão" titulo="Resumo da sessão" largura="680px">
+        {encerrando && (
+          <form className={styles.encerrarForm} onSubmit={salvarSessao}>
+            <p className={styles.dicaEncerrar}>
+              {encerrando.novas === 1 ? '1 pista nova' : `${encerrando.novas} pistas novas`} nesta sessão. Revise o texto: ele vira uma sessão nova em Sessões.
+              As notas da mesa zeram; as pistas continuam marcadas no mural.
+            </p>
+            <label>
+              <span>Título</span>
+              <input value={encerrando.titulo} onChange={(e) => setEncerrando((x) => ({ ...x, titulo: e.target.value }))} maxLength={80} />
+            </label>
+            <label>
+              <span>Resumo <small>(os jogadores leem)</small></span>
+              <textarea rows={7} value={encerrando.resumo} onChange={(e) => setEncerrando((x) => ({ ...x, resumo: e.target.value }))} />
+            </label>
+            <label>
+              <span>Notas do mestre <small>(só você vê)</small></span>
+              <textarea rows={8} value={encerrando.notas_mestre} onChange={(e) => setEncerrando((x) => ({ ...x, notas_mestre: e.target.value }))} />
+            </label>
+            <div className={styles.encerrarBotoes}>
+              <button type="button" onClick={() => setEncerrando(null)}>Continuar jogando</button>
+              <button type="submit" className={styles.salvarSessao} disabled={salvandoSessao}>
+                {salvandoSessao ? 'Salvando…' : 'Salvar em Sessões'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       <div className={styles.grade}>
         {/* Cenas */}
