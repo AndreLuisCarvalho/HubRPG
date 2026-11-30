@@ -57,6 +57,7 @@ function oQueMudou(req) {
   if (a === 'campanhas' && /^\d+$/.test(b ?? '')) {
     if (!c) return { tabela: 'campanhas', id: Number(b) };
     if (c === 'membros') return { tabela: 'membros', id: Number(d) || null };
+    if (c === 'pistas-do-grupo') return { tabela: 'pistas-do-grupo', id: Number(d) || null };
     if (!d && TABELAS.includes(c)) return { tabela: c, id: null };
     return null;
   }

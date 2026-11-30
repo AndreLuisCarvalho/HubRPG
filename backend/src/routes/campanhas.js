@@ -123,11 +123,6 @@ router.put('/:id', exigirMestre, async (req, res) => {
   res.json(await buscarCampanha(atual.id, 'mestre'));
 });
 
-// Gerar outro código (o antigo para de funcionar; quem já entrou continua)
-router.post('/:id/codigo', exigirMestre, async (req, res) => {
-  await db.run('UPDATE campanhas SET codigo = ? WHERE id = ?', await codigoLivre(), Number(req.params.id));
-  res.json(await buscarCampanha(req.params.id, 'mestre'));
-});
 
 // Quem participa da campanha
 router.get('/:id/membros', async (req, res) => {
@@ -159,7 +154,7 @@ router.delete('/:id', exigirMestre, async (req, res) => {
     // Imagens dos dados das fichas e o fundo dos combates (guardados à parte), antes das fichas e combates
     ['DELETE FROM imagens_dado WHERE ficha_id IN (SELECT id FROM fichas WHERE campanha_id = ?)', id],
     ['DELETE FROM fundos_combate WHERE combate_id IN (SELECT id FROM combates WHERE campanha_id = ?)', id],
-    ...['sessoes', 'personagens', 'notas', 'fichas', 'itens', 'arquivos', 'mapas', 'combates', 'parentes', 'membros', 'missoes', 'roteiros_campanha']
+    ...['sessoes', 'personagens', 'notas', 'fichas', 'itens', 'arquivos', 'mapas', 'combates', 'parentes', 'membros', 'missoes', 'roteiros_campanha', 'pistas_do_grupo']
       .map((tabela) => [`DELETE FROM ${tabela} WHERE campanha_id = ?`, id]),
     ['DELETE FROM campanhas WHERE id = ?', id],
   ]);

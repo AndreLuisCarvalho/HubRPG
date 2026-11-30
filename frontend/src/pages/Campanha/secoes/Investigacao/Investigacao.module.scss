@@ -1,13 +1,16 @@
 @use '../../../../styles/mixins' as *;
 
 .pagina {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   flex: 1;
   min-height: 0;
 
-  @include celular { grid-template-rows: none; flex: none; }
+  // O mural (ou o vazio) pega o resto da altura e rola por dentro
+  > .mural, > .vazio { flex: 1; min-height: 0; }
+
+  @include celular { flex: none; > .mural, > .vazio { flex: none; } }
 }
 
 .topo {
@@ -16,6 +19,46 @@
 }
 
 .carregando { color: var(--texto-suave); }
+
+// Prender uma nota: campo + missão + botão (no celular, um embaixo do outro)
+.prender {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+
+  > input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 12px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: var(--superficie);
+    color: var(--texto);
+    font: inherit;
+    font-size: 0.9rem;
+
+    &:focus { border-color: var(--cor); outline: none; }
+  }
+
+  > button {
+    padding: 8px 14px;
+    border: 1px solid var(--cor);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--cor) 24%, transparent);
+    color: var(--texto);
+    @include fonte-ficha;
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:disabled { opacity: 0.45; cursor: default; }
+  }
+
+  @include celular { flex-wrap: wrap; > input { flex-basis: 100%; } }
+}
+
+.onde { width: 220px; @include celular { flex: 1; width: auto; } }
 
 .vazio {
   display: grid;
@@ -100,6 +143,33 @@
   background: radial-gradient(circle at 35% 35%, #ff6b5e, #a3181b 70%);
   box-shadow: 0 3px 5px rgba(0, 0, 0, 0.5);
   translate: -50% 0;
+}
+
+// Nota do grupo: papel amarelo, tachinha azul, com quem anotou (a do mestre fica mais clara)
+.missao li.notaGrupo {
+  padding-right: 26px;
+  background: #f3d76b;
+
+  small { color: #5b4510; }
+  .tacha { background: radial-gradient(circle at 35% 35%, #7fb4ff, #1f4fa3 70%); }
+
+  &[data-mestre] { background: #e9e2f7; small { color: #4b3a78; } }
+}
+
+.tirar {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: rgba(42, 34, 26, 0.55);
+  font-size: 0.8rem;
+  cursor: pointer;
+
+  &:hover { background: rgba(0, 0, 0, 0.1); color: #2a221a; }
 }
 
 @keyframes pregar { from { opacity: 0; transform: translateY(-8px) rotate(var(--giro)); } }

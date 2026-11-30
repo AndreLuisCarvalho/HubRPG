@@ -2,6 +2,7 @@ import { useState } from 'react';
 import EscolherFundo from '../../components/EscolherFundo/EscolherFundo';
 import { api } from '../../services/api';
 import styles from './MenuCampanhas.module.scss';
+import CodigoEmCaixas, { codigoCompleto } from './CodigoEmCaixas';
 
 // O que o site sabe montar hoje (ficha, livro, combate); "outro" vira uma campanha sem sistema
 const SISTEMAS = [
@@ -115,21 +116,12 @@ export function FormEntrar({ onEntrou }) {
 
   return (
     <form className={styles.form} onSubmit={entrar}>
-      <label>
+      <div className={styles.campoCodigo}>
         <span>Código que o mestre passou</span>
-        <input
-          className={styles.codigo}
-          value={codigo}
-          onChange={(e) => setCodigo(e.target.value.toUpperCase())}
-          placeholder="K7Q-2MX"
-          maxLength={9}
-          autoFocus
-          autoComplete="off"
-          spellCheck={false}
-        />
-      </label>
+        <CodigoEmCaixas valor={codigo} onMudar={(v) => { setCodigo(v); setErro(''); }} autoFocus />
+      </div>
       {erro && <p className="erro">{erro}</p>}
-      <button type="submit" className={styles.principal} disabled={codigo.replace(/[^A-Z0-9]/gi, '').length !== 6 || enviando}>
+      <button type="submit" className={styles.principal} disabled={!codigoCompleto(codigo) || enviando}>
         {enviando ? 'Entrando…' : 'Entrar como jogador'}
       </button>
     </form>
