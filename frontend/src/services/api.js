@@ -64,6 +64,9 @@ export const api = {
   listarContas: () => requisicao('/contas'),
   bloquearConta: (id) => requisicao(`/contas/${id}/bloquear`, { method: 'POST' }),
   desbloquearConta: (id) => requisicao(`/contas/${id}/desbloquear`, { method: 'POST' }),
+  // Dono do site: todas as campanhas, e excluir qualquer uma
+  todasAsCampanhas: () => requisicao('/contas/campanhas'),
+  excluirQualquerCampanha: (id) => requisicao(`/contas/campanhas/${id}`, { method: 'DELETE' }),
   tirarDaCampanha: (id, campanhaId) => requisicao(`/contas/${id}/campanhas/${campanhaId}`, { method: 'DELETE' }),
 
   // Campanhas (cada uma vem com "papel": 'mestre' | 'jogador'; o "codigo" só para o mestre)

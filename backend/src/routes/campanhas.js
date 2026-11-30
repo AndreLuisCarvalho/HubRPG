@@ -159,10 +159,17 @@ router.delete('/:id/membros/:usuarioId', async (req, res) => {
   res.status(204).end();
 });
 
-// Apaga a campanha e tudo dela numa transação.
-// (Não dá para confiar no "ON DELETE CASCADE": no Turso as chaves estrangeiras vêm desligadas)
+// Apaga a campanha e tudo dela (o mestre, aqui; o dono do site, na tela de Contas)
 router.delete('/:id', exigirMestre, async (req, res) => {
-  const id = Number(req.params.id);
+  await apagarCampanha(Number(req.params.id));
+  res.status(204).end();
+});
+
+/**
+ * Apaga a campanha e tudo dela numa transação.
+ * (Não dá para confiar no "ON DELETE CASCADE": no Turso as chaves estrangeiras vêm desligadas)
+ */
+export async function apagarCampanha(id) {
   await db.lote([
     // Imagens dos dados das fichas e o fundo dos combates (guardados à parte), antes das fichas e combates
     ['DELETE FROM imagens_dado WHERE ficha_id IN (SELECT id FROM fichas WHERE campanha_id = ?)', id],
@@ -171,7 +178,6 @@ router.delete('/:id', exigirMestre, async (req, res) => {
       .map((tabela) => [`DELETE FROM ${tabela} WHERE campanha_id = ?`, id]),
     ['DELETE FROM campanhas WHERE id = ?', id],
   ]);
-  res.status(204).end();
-});
+}
 
 export default router;

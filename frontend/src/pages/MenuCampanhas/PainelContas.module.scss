@@ -181,6 +181,38 @@ $perigo: #ff6b6b;
   color: $perigo !important;
 }
 
+/* Abas: Contas | Campanhas */
+.abas {
+  display: flex;
+  border-bottom: 1px solid var(--borda);
+
+  button {
+    padding: 8px 14px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--texto-suave);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+
+    &[aria-selected='true'] { border-bottom-color: var(--cor); color: var(--texto); }
+  }
+}
+
+/* Uma campanha do site: faixa da cor dela, nome, mestre e números, e o Excluir */
+.campanha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--borda);
+  border-left: 4px solid var(--cor);
+  border-radius: 6px;
+  background: var(--superficie);
+}
+
 .teste {
   summary {
     margin-bottom: 10px;

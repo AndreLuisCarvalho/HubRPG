@@ -24,7 +24,7 @@ function ably() {
   return cliente;
 }
 
-async function publicar(campanhaId, evento) {
+export async function publicar(campanhaId, evento) {
   if (!chave()) return;
   try {
     await Promise.race([
