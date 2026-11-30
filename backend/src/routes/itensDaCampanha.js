@@ -78,8 +78,10 @@ export function criarRotasDeItens({ tabela, campos, obrigatorio, ordem = 'id', p
       `UPDATE ${tabela} SET ${atribuicoes} WHERE id = ?`,
       ...nomesCampos.map((campo) => item[campo] ?? campos[campo]), atual.id,
     );
- 
-    res.json(await buscarItem(atual.id));
+
+    // O jogador recebe de volta só o que ele pode ver
+    const salvo = await buscarItem(atual.id);
+    res.json(ehMestre(req) ? salvo : ((await filtrar([salvo], req)) ?? [])[0] ?? {});
   });
  
   // Excluir item

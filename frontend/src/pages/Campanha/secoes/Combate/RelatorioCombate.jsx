@@ -9,7 +9,8 @@ import styles from './Relatorio.module.scss';
  * "relatorio" já vem filtrado para quem está vendo (relatorioPara). compacto: dentro da sessão
  * (uma coluna só).
  */
-export default function RelatorioCombate({ relatorio, mestre, nome, sessao, compacto = false }) {
+export default function RelatorioCombate({ relatorio, mestre, nome, sessao, compacto = false, novoEspolio = null, onTirarEspolio = null }) {
+  const espolio = relatorio.espolio ?? [];
   const [aba, setAba] = useState('resumo');
   const agentes = relatorio.participantes.filter((p) => p.lado === 'agentes');
   const ameacas = relatorio.participantes.filter((p) => p.lado === 'ameacas');
@@ -77,6 +78,28 @@ export default function RelatorioCombate({ relatorio, mestre, nome, sessao, comp
               </div>
             ))}
           </div>
+        )}
+
+        {/* Espólio: os itens que os agentes ganharam (o mestre entrega aqui; vão para a ficha) */}
+        {(espolio.length > 0 || novoEspolio) && (
+          <section className={styles.espolio}>
+            <h3>Itens ganhos</h3>
+            {espolio.length > 0 ? (
+              <ul>
+                {espolio.map((e) => (
+                  <li key={e.id}>
+                    <span aria-hidden="true">◆</span>
+                    <b>{e.nome}</b>
+                    <small>com {e.agente || 'um agente'}</small>
+                    {onTirarEspolio && (
+                      <button type="button" onClick={() => onTirarEspolio(e)} aria-label={`Tirar ${e.nome} do relatório`} title="Tirar do relatório (o item continua com o agente)">✕</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className={styles.semEspolio}>Nenhum item ganho ainda.</p>}
+            {novoEspolio}
+          </section>
         )}
       </div>
 

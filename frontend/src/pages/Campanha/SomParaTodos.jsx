@@ -31,13 +31,14 @@ export default function SomParaTodos({ campanha }) {
     setTocando(false);
   }
 
-  function tocar({ arquivoId, titulo, conteudo }) {
+  function tocar({ arquivoId, titulo, conteudo, loop = false }) {
     audio.current?.pause();
     const a = new Audio(conteudo);
+    a.loop = loop;   // em loop, repete até o mestre parar (ou a pessoa silenciar)
     audio.current = a;
     a.onended = () => { if (audio.current === a) parar(); };
     a.onplay = () => setTocando(true);
-    setSom({ arquivoId, titulo });
+    setSom({ arquivoId, titulo, loop });
     a.play().then(() => setBarrado(false)).catch(() => setBarrado(true));
   }
 
@@ -68,7 +69,7 @@ export default function SomParaTodos({ campanha }) {
       <span className={styles.ondas} aria-hidden="true"><i /><i /><i /></span>
       <span className={styles.texto}>
         <small>{campanha.papel === 'mestre' ? 'Tocando para todos' : 'O mestre está tocando'}</small>
-        <b>{som.titulo || 'um som'}</b>
+        <b>{som.loop && <span title="Em loop">🔁 </span>}{som.titulo || 'um som'}</b>
       </span>
       {barrado ? (
         <button type="button" className={styles.ouvir} onClick={() => audio.current?.play().then(() => setBarrado(false)).catch(() => {})}>▶ Ouvir</button>

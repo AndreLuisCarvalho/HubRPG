@@ -13,7 +13,7 @@ import parentesRouter from './routes/parentes.js';
 import fundosCombateRouter from './routes/fundosCombate.js';
 import imagensDadoRouter from './routes/imagensDado.js';
 import roteiroCampanhaRouter from './routes/roteiroCampanha.js';
-import { combateDoJogador } from './permissoes.js';
+import { combateDoJogador, combatesParaJogador } from './permissoes.js';
 import dadosDaContaRouter from './routes/dadosDaConta.js';
 
 const app = express();
@@ -110,7 +110,8 @@ app.use('/api', criarRotasDeItens({
   campos: { nome: '', sessao_id: null, dados: '{}' },
   obrigatorio: 'nome',
   ordem: 'id DESC',
-  jogador: { ler: true, editar: true, limpar: combateDoJogador },
+  // O jogador recebe o combate sem os ocultos e sem as linhas do mestre (permissoes.js)
+  jogador: { ler: (combates, req) => combatesParaJogador(combates, req.campanhaId), editar: true, limpar: combateDoJogador },
 }));
 
 // Roteiro: as missões que o mestre monta (gancho, cenas, pistas…). Só o mestre vê e mexe

@@ -145,18 +145,18 @@ rotasTempoReal.put('/campanhas/:campanhaId/som', async (req, res) => {
     const arquivo = await db.get('SELECT dados FROM arquivos WHERE id = ? AND campanha_id = ?', arquivoId, req.campanhaId);
     if (!arquivo || lerDados(arquivo.dados).tipo !== 'audio') return res.status(400).json({ erro: 'Escolha um arquivo de áudio' });
   }
-  await db.run('UPDATE campanhas SET som_tocando = ? WHERE id = ?', arquivoId, req.campanhaId);
+  await db.run('UPDATE campanhas SET som_tocando = ?, som_loop = ? WHERE id = ?', arquivoId, arquivoId && req.body?.loop ? 1 : 0, req.campanhaId);
   await publicar(req.campanhaId, { tabela: 'som', id: arquivoId, acao: arquivoId ? 'tocar' : 'parar', origem: req.get('x-origem') ?? null });
   res.status(204).end();
 });
 
 rotasTempoReal.get('/campanhas/:campanhaId/som', async (req, res) => {
-  const c = await db.get('SELECT som_tocando FROM campanhas WHERE id = ?', req.campanhaId);
+  const c = await db.get('SELECT som_tocando, som_loop FROM campanhas WHERE id = ?', req.campanhaId);
   const arquivo = c?.som_tocando && await db.get('SELECT id, titulo, dados, conteudo FROM arquivos WHERE id = ? AND campanha_id = ?', c.som_tocando, req.campanhaId);
   if (!arquivo) return res.json({ arquivoId: null });
   const d = lerDados(arquivo.dados);
   const vePeloNome = req.papel === 'mestre' || (d.liberado && !(d.senha && !d.destrancado));
-  res.json({ arquivoId: arquivo.id, titulo: vePeloNome ? arquivo.titulo : '', conteudo: arquivo.conteudo });
+  res.json({ arquivoId: arquivo.id, titulo: vePeloNome ? arquivo.titulo : '', conteudo: arquivo.conteudo, loop: Boolean(c.som_loop) });
 });
 
 rotasTempoReal.get('/campanhas/:campanhaId/tempo-real', async (req, res) => {
