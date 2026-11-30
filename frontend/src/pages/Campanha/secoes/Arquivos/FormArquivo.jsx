@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import Seletor from '../../../../components/Seletor/Seletor';
 import { reduzirDocumento } from '../../../../services/imagem';
-import { lerPdf, TIPOS } from './regras';
+import { lerAudio, lerPdf, TIPOS } from './regras';
 import styles from './Arquivos.module.scss';
 
 /** Criar / editar um arquivo. "inicial" já vem com o conteúdo (texto, imagem ou PDF). */
@@ -28,7 +28,8 @@ export default function FormArquivo({ inicial, casos = [], sessoes = [], onSalva
     if (!escolhido) return;
     try {
       setErro('');
-      const conteudo = dados.tipo === 'pdf' ? await lerPdf(escolhido) : await reduzirDocumento(escolhido);
+      const ler = { pdf: lerPdf, audio: lerAudio }[dados.tipo] ?? reduzirDocumento;
+      const conteudo = await ler(escolhido);
       mudarConteudo(conteudo, { nomeArquivo: escolhido.name });
     } catch (falha) {
       setErro(falha.message);
@@ -107,17 +108,18 @@ export default function FormArquivo({ inicial, casos = [], sessoes = [], onSalva
         </label>
       )}
 
-      {(dados.tipo === 'imagem' || dados.tipo === 'pdf') && (
+      {['imagem', 'pdf', 'audio'].includes(dados.tipo) && (
         <div className={styles.campo}>
-          <span>{dados.tipo === 'pdf' ? 'PDF (até 2 MB)' : 'Imagem'}</span>
+          <span>{{ pdf: 'PDF (até 2 MB)', audio: 'Áudio (MP3, OGG, WAV ou M4A, até 3 MB)' }[dados.tipo] ?? 'Imagem'}</span>
           <div className={styles.arquivoEscolhido}>
             {dados.tipo === 'imagem' && arquivo.conteudo && <img src={arquivo.conteudo} alt="" />}
             <small>{arquivo.conteudo ? (dados.nomeArquivo || 'Arquivo escolhido') : 'Nenhum arquivo escolhido'}</small>
             <label className={styles.secundario}>
               {arquivo.conteudo ? 'Trocar' : 'Escolher'}
-              <input type="file" accept={dados.tipo === 'pdf' ? 'application/pdf' : 'image/*'} onChange={escolher} hidden />
+              <input type="file" accept={{ pdf: 'application/pdf', audio: 'audio/*' }[dados.tipo] ?? 'image/*'} onChange={escolher} hidden />
             </label>
           </div>
+          {dados.tipo === 'audio' && arquivo.conteudo && <audio className={styles.previaAudio} src={arquivo.conteudo} controls />}
         </div>
       )}
 

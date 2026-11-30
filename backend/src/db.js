@@ -229,6 +229,8 @@ async function iniciar() {
     texto       TEXT NOT NULL DEFAULT '',
     criado_em   TEXT DEFAULT CURRENT_TIMESTAMP
   )`);
+  // privada = 1: só quem anotou vê (nem o mestre). As antigas eram todas do grupo (0)
+  await adicionarColuna('pistas_do_grupo', 'privada', 'INTEGER NOT NULL DEFAULT 0');
   // Roteiro da campanha (o quadro geral do mestre): um por campanha
   await db.run(`CREATE TABLE IF NOT EXISTS roteiros_campanha (
     campanha_id INTEGER PRIMARY KEY,
@@ -241,6 +243,14 @@ async function iniciar() {
     imagem    TEXT NOT NULL,
     criado_em TEXT DEFAULT CURRENT_TIMESTAMP
   )`);
+
+  // O som que o mestre está tocando para todos (id de um arquivo de áudio; null = nenhum)
+  await adicionarColuna('campanhas', 'som_tocando', 'INTEGER');
+  // Kits de dados da CONTA ({ kits, ativo, kit }): valem em todas as campanhas; os agentes da conta
+  // levam uma cópia do kit em uso (ficha.dados.dado.kit), que é o que as outras telas leem
+  await adicionarColuna('usuarios', 'dado', "TEXT DEFAULT ''");
+  // Imagem própria da conta (as antigas são de uma ficha; as da conta ficam com ficha_id = 0)
+  await adicionarColuna('imagens_dado', 'usuario_id', 'INTEGER');
 
   // Dados iniciais, só se o banco estiver vazio
   const { total } = await db.get('SELECT COUNT(*) AS total FROM campanhas');

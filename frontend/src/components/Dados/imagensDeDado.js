@@ -1,5 +1,6 @@
 /*
- * Imagens próprias dos dados (fundo das faces). A peça do kit guarda só { imagem: id, ficha: id };
+ * Imagens próprias dos dados (fundo das faces). A peça do kit guarda só { imagem: id, ficha: id }
+ * (ficha: 'conta' = imagem da conta, a de hoje; um número = a antiga, de uma ficha);
  * a imagem vem do servidor uma vez e fica guardada aqui (decodificada, pronta para o canvas).
  * Enquanto carrega, o dado sai com a cor; quando chega, quem usa useVersaoDasImagens() redesenha.
  */

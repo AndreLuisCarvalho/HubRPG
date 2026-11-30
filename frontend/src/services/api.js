@@ -157,6 +157,10 @@ export const api = {
   listarMissoes: async (campanhaId) => (await requisicao(`/campanhas/${campanhaId}/missoes`)).map(lerItem),
   pistasDoGrupo: (campanhaId) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo`),
   criarPistaDoGrupo: (campanhaId, pista) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo`, { method: 'POST', body: pista }),
+  // Som para todos: o mestre toca um arquivo de áudio na tela de cada um (null = parar)
+  tocarParaTodos: (campanhaId, arquivoId) => requisicao(`/campanhas/${campanhaId}/som`, { method: 'PUT', body: { arquivoId } }),
+  somTocando: (campanhaId) => requisicao(`/campanhas/${campanhaId}/som`),
+  mudarPistaDoGrupo: (campanhaId, id, mudancas) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo/${id}`, { method: 'PUT', body: mudancas }),
   apagarPistaDoGrupo: (campanhaId, id) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo/${id}`, { method: 'DELETE' }),
   criarMissao: async (campanhaId, missao) =>
     lerItem(await requisicao(`/campanhas/${campanhaId}/missoes`, { method: 'POST', body: escreverMissao(missao) })),
@@ -172,7 +176,13 @@ export const api = {
 
   // Imagens próprias dos dados de uma ficha (fundo das faces)
   listarImagensDado: (fichaId) => requisicao(`/fichas/${fichaId}/imagens-dado`),
-  imagemDado: (fichaId, id) => requisicao(`/fichas/${fichaId}/imagens-dado/${id}`),
+  // Imagem da conta (peça com ficha: 'conta') ou a antiga, de uma ficha
+  imagemDado: (fichaId, id) => requisicao(fichaId === 'conta' ? `/imagens-dado/${id}` : `/fichas/${fichaId}/imagens-dado/${id}`),
+  // Kits de dados da conta (valem em todas as campanhas)
+  meuDado: () => requisicao('/conta/dado'),
+  salvarMeuDado: (dado) => requisicao('/conta/dado', { method: 'PUT', body: { dado } }),
+  enviarMinhaImagemDado: (imagem) => requisicao('/conta/imagens-dado', { method: 'POST', body: { imagem } }),
+  apagarMinhaImagemDado: (id) => requisicao(`/conta/imagens-dado/${id}`, { method: 'DELETE' }),
   enviarImagemDado: (fichaId, imagem) => requisicao(`/fichas/${fichaId}/imagens-dado`, { method: 'POST', body: { imagem } }),
   apagarImagemDado: (fichaId, id) => requisicao(`/fichas/${fichaId}/imagens-dado/${id}`, { method: 'DELETE' }),
 };

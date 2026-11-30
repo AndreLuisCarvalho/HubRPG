@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db.js';
 import { ehMestre, fichaBasica, fichaDaLuta, fichasEmCombate, soDadosDeCombate } from '../permissoes.js';
+import { sincronizarKit } from './dadosDaConta.js';
 
 const router = Router();
 const TIPOS = ['jogador', 'npc', 'monstro'];
@@ -90,6 +91,8 @@ router.post('/campanhas/:campanhaId/fichas', async (req, res) => {
     campanhaId, tipo, nome, imagem, JSON.stringify(dados), donoId,
   );
 
+  // O agente já nasce com o kit de dados da conta do dono
+  if (tipo === 'jogador' && donoId) await sincronizarKit(Number(donoId));
   res.status(201).json(await buscarFicha(resultado.lastInsertRowid));
 });
 
@@ -109,6 +112,11 @@ router.put('/fichas/:id', async (req, res) => {
     corpo = resto;
   }
 
+  // O kit de dados de um agente com dono vem da conta dele (Dados): ninguém troca pela ficha
+  if (atual.dono_id && corpo.dados?.dado !== undefined) {
+    const { dado: _dado, ...semDado } = corpo.dados;
+    corpo = { ...corpo, dados: semDado };
+  }
   const ficha = {
     ...atual,
     ...corpo,
@@ -122,6 +130,10 @@ router.put('/fichas/:id', async (req, res) => {
      WHERE id = ?`,
     ficha.tipo, ficha.nome, ficha.imagem, JSON.stringify(ficha.dados), ficha.dono_id ?? null, atual.id,
   );
+  // Ganhou dono (ou virou agente): passa a usar o kit da conta dele
+  if (ficha.dono_id && ficha.tipo === 'jogador' && (ficha.dono_id !== atual.dono_id || atual.tipo !== 'jogador')) {
+    await sincronizarKit(Number(ficha.dono_id));
+  }
 
   res.json(await buscarFicha(atual.id));
 });
