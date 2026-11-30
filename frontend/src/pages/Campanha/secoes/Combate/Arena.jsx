@@ -22,7 +22,7 @@ import OrdemLateral from './OrdemLateral';
 import Palco from './Palco';
 import RelatorioCombate from './RelatorioCombate';
 import RolagemIniciativa from './RolagemIniciativa';
-import { ChaveDosDados } from './DadosFisicos';
+import { ChaveDosDados, ehFisico } from './DadosFisicos';
 import Timeline from './Timeline';
 import { montarRelatorio, relatorioPara, textoDaQueda } from './relatorio';
 import { baseDe, carregarLivros, cartasDaMao, miraDaCarta } from './acoesCombate';
@@ -59,6 +59,7 @@ export default function Arena({
   const [dadosIniciativa, setDadosIniciativa] = useState(null);   // jogadores: dados rolando na abertura
   const [alvoIds, setAlvoIds] = useState([]);       // alvos da ação (o palco também escolhe)
   const [encerrando, setEncerrando] = useState(false);
+  const [esperandoFisicos, setEsperandoFisicos] = useState(false);   // "Começar!" com jogador sem iniciativa física
   const [verPalco, setVerPalco] = useState(false);  // combate encerrado: relatório (padrão) ou o palco
   const [livro, setLivro] = useState(null);         // bestiário e rituais (chegam depois)
   // Último golpe de cada participante (anima o número saltando e a tremida)
@@ -67,6 +68,7 @@ export default function Arena({
   const dados = combate.dados;
   const { participantes, estado } = dados;
   const preparando = estado === 'preparando';
+  const fisico = ehFisico(dados);   // escolhido ao criar o combate: todos rolam na mesa de verdade
   const andamento = estado === 'andamento';
   const encerrado = estado === 'encerrado';
 
@@ -76,7 +78,14 @@ export default function Arena({
     return () => { vivo.ok = false; };
   }, []);
 
-  const vistos = participantes.map((p) => ({ ...p, ver: verParticipante(p, fichas) }));
+  const vistos = participantes.map((p) => ({
+    ...p,
+    ver: verParticipante(p, fichas),
+    // Na preparação, o agente que rola no físico espera o jogador digitar a iniciativa
+    // (combate nos dados físicos: agentes esperam o jogador; ameaças, o mestre digitar no campo INI)
+    aguardaFisico: preparando && fisico && p.iniciativa == null,
+  }));
+  const faltamFisicos = vistos.filter((p) => p.aguardaFisico);
   const visiveis = mestre ? vistos : vistos.filter((p) => !p.oculto);
   const daVez = vistos.find((p) => p.id === dados.vez);
   const aba = carta?.aba ?? null;
@@ -289,12 +298,36 @@ export default function Arena({
   }
 
   /* ---------- Turnos ---------- */
-  function iniciar() {
-    const semIniciativa = participantes.filter((p) => p.iniciativa == null);
+  // base: o combate a começar; virtuais: as iniciativas que o mestre mandou rolar no lugar dos jogadores
+  function iniciar(base = dados, virtuais = null) {
+    // Algum jogador que rola no físico ainda não digitou: o mestre escolhe (esperar, rolar por ele ou digitar)
+    if (!virtuais && faltamFisicos.length) {
+      setEsperandoFisicos(true);
+      return;
+    }
+    const semIniciativa = base.participantes.filter((p) => p.iniciativa == null);
     if (semIniciativa.length && !window.confirm(`${semIniciativa.length} participante(s) sem iniciativa vão para o fim da ordem. Começar mesmo assim?`)) return;
-    const novo = comecar(dados);
+    const novo = comecar(base);
     const primeiro = vistos.find((p) => p.id === novo.vez);
-    salvar(comLog(novo, ['O combate começou.', 'O combate começou.', 'sistema'], textoDeTurno(primeiro)));
+    salvar(comLog(novo, virtuais, ['O combate começou.', 'O combate começou.', 'sistema'], textoDeTurno(primeiro)));
+  }
+
+  // Virtual ↔ físico (só na preparação). Passando para o físico, quem ainda não começou fica como está
+  const trocarFisico = (v) => salvar(comLog({ ...dados, dadosFisicos: v }, [`Dados do combate: ${v ? 'físicos' : 'virtuais'}.`, `Dados do combate: ${v ? 'físicos' : 'virtuais'}.`, 'sistema']));
+
+  // "Rolar no virtual por eles": quem não digitou recebe a iniciativa rolada pelo app, e o combate começa
+  function rolarFisicosEComecar() {
+    setEsperandoFisicos(false);
+    const rolados = {};
+    const lista = participantes.map((p) => {
+      if (!faltamFisicos.some((f) => f.id === p.id)) return p;
+      rolados[p.id] = rolarIniciativaCompleta(verParticipante(p, fichas).formula);
+      return { ...p, ...rolados[p.id] };
+    });
+    const texto = faltamFisicos
+      .map((p) => `${p.ver.nome} ${rolados[p.id].iniciativa} (${rolados[p.id].iniRolagem.formula}, d20 ${rolados[p.id].iniRolagem.natural})`)
+      .join(' · ');
+    iniciar({ ...dados, participantes: ordenarPorIniciativa(lista) }, [`Iniciativa rolada pelo mestre no virtual: ${texto}.`, null, 'sistema']);
   }
 
   function passar(passo) {
@@ -381,7 +414,9 @@ export default function Arena({
   function adicionar(entrando) {
     setAdicionando(false);
     if (!entrando.length) return;
-    const novos = entrando.map((n) => comIniciativa(n, fichas));
+    // Combate nos dados físicos, na preparação: ninguém rola sozinho (o jogador digita o do agente na
+    // tela dele; o mestre, o das ameaças no campo INI)
+    const novos = entrando.map((n) => (preparando && fisico ? { ...n, iniciativa: null } : comIniciativa(n, fichas)));
     const lista = andamento ? inserirNaOrdem(participantes, novos) : ordenarPorIniciativa([...participantes, ...novos]);
     const nomes = novos.map((n) => verParticipante(n, fichas).nome).join(', ');
     const visiveisNovos = novos.filter((n) => !n.oculto).map((n) => verParticipante(n, fichas).nome).join(', ');
@@ -389,6 +424,7 @@ export default function Arena({
     const paraJogadores = andamento && visiveisNovos ? `Entrou na luta: ${visiveisNovos}.` : null;
     const rolagens = novos.map((n) => {
       const r = n.iniRolagem;
+      if (n.iniciativa == null) return `${verParticipante(n, fichas).nome} ⌛ (dados físicos)`;
       return `${verParticipante(n, fichas).nome} ${n.iniciativa}${r ? ` (${r.formula}, d20 ${r.natural})` : ''}`;
     }).join(' · ');
     salvar(comLog(
@@ -402,8 +438,10 @@ export default function Arena({
     salvar({ ...dados, participantes: participantes.map((p) => (p.id === id ? { ...p, ...mudancas } : p)) });
 
   // Rola para quem ficou sem iniciativa (combates antigos) e arruma a ordem
+  // (os agentes de um combate nos dados físicos continuam esperando o jogador)
   function rolarQuemFalta() {
-    salvar({ ...dados, participantes: ordenarPorIniciativa(participantes.map((p) => comIniciativa(p, fichas))) });
+    const esperam = new Set(faltamFisicos.filter((p) => p.lado === 'agentes').map((p) => p.id));
+    salvar({ ...dados, participantes: ordenarPorIniciativa(participantes.map((p) => (esperam.has(p.id) ? p : comIniciativa(p, fichas)))) });
   }
 
   // Valor digitado pelo mestre: substitui o rolado (o bônus continua valendo no desempate)
@@ -663,6 +701,10 @@ export default function Arena({
           onEscolher={(p) => setInspecionado((atual) => (atual === p.id ? null : p.id))}
         />
         <div className={estilo.topoAcoes}>
+          {/* Virtual ou físico: o mestre ainda troca enquanto prepara; depois todos veem como ficou */}
+          {mestre && preparando ? (
+            <ChaveDosDados fisico={fisico} onMudar={trocarFisico} />
+          ) : fisico && <span className={estilo.seloFisico} title="Neste combate todos rolam nos dados físicos">✋ Físico</span>}
           {chaveVisao}
           <button
             type="button"
@@ -790,8 +832,6 @@ export default function Arena({
               </div>
               <button type="button" onClick={fecharAcao} aria-label="Recolher carta">✕</button>
             </header>
-            {/* Agente: rolar no app ou nos dados físicos (fica salvo na ficha; o mestre vê a escolha) */}
-            <ChaveDosDados ator={ator} fichas={fichas} onMudarFicha={onMudarFicha} />
             {mira && <p className={estilo.bandejaDica}>{mira === 'varios' ? 'Clique nas cartas dos alvos no campo.' : 'Clique na carta do alvo no campo.'}</p>}
             <PainelAcao
               key={`${ator.id}-${carta.id}`}
@@ -802,6 +842,7 @@ export default function Arena({
               pedidoResistencia={dados.pedidoResistencia}
               ator={ator}
               mestre={mestre}
+              fisico={fisico}
               // Jogadores não miram em quem está oculto
               participantes={mestre ? vistos : visiveis}
               fichas={fichas}
@@ -843,7 +884,7 @@ export default function Arena({
           podeRolarAmeacas={participantes.some((p) => p.iniciativa == null)}
           onRolarAmeacas={rolarQuemFalta}
           onOrdenar={() => salvar({ ...dados, participantes: ordenarPorIniciativa(participantes) })}
-          onComecar={iniciar}
+          onComecar={() => iniciar()}
           podeComecar={participantes.length > 0}
         />
       )}
@@ -910,6 +951,7 @@ export default function Arena({
       {mestre && andamento && dados.pedidoResistencia && (
         <PedidoDeResistencia
           key={dados.pedidoResistencia.id}
+          fisico={fisico}
           pedido={dados.pedidoResistencia}
           participantes={vistos}
           fichas={fichas}
@@ -928,6 +970,29 @@ export default function Arena({
           onResponder={responderReacao}
         />
       )}
+
+      {/* Começar! com jogador que rola no físico e ainda não digitou a iniciativa */}
+      <Modal aberto={esperandoFisicos && preparando} onFechar={() => setEsperandoFisicos(false)} largura="460px" sobretitulo="Dados físicos" titulo="Iniciativa pendente">
+        {esperandoFisicos && (
+          <div className={estilo.pendentes}>
+            {faltamFisicos.length ? (
+              <>
+                <p>Ainda não rolaram a iniciativa:</p>
+                <ul>{faltamFisicos.map((p) => <li key={p.id}>⌛ {p.ver.nome} <small>{p.ver.formula}</small></li>)}</ul>
+                <p className={estilo.pendentesDica}>Você também pode digitar o valor no campo INI da carta.</p>
+              </>
+            ) : <p>✓ Todos rolaram. Pode começar.</p>}
+            <div className={estilo.pendentesBotoes}>
+              <button type="button" onClick={() => setEsperandoFisicos(false)}>Esperar</button>
+              {faltamFisicos.length ? (
+                <button type="button" className={estilo.pendentesPrimario} onClick={rolarFisicosEComecar}>Rolar no virtual por {faltamFisicos.length > 1 ? 'eles' : 'ele'} e começar</button>
+              ) : (
+                <button type="button" className={estilo.pendentesPrimario} onClick={() => { setEsperandoFisicos(false); iniciar(); }}>Começar!</button>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal aberto={adicionando} onFechar={() => setAdicionando(false)} largura="720px" titulo="Participantes" classeCaixa={styles.caixa}>
         {adicionando && (

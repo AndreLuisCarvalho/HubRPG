@@ -74,7 +74,13 @@
   .confirmar { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 26%, transparent); color: var(--texto); font-weight: 700; }
 }
 
-// Chave "Virtual / Físico" no topo da carta em jogo
+// No formulário de novo combate: maior, ocupando a linha
+.chave.chaveGrande {
+  display: flex;
+  button { flex: 1; padding: 8px 12px; font-size: 0.85rem; }
+}
+
+// Chave "Virtual / Físico" do combate
 .chave {
   display: inline-flex;
   justify-self: start;

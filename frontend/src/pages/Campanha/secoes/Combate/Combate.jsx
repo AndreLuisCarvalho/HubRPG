@@ -6,7 +6,8 @@ import { useConta } from '../../../../conta/conta';
 import { useAoMudar } from '../../../../services/tempoReal';
 import { pedidoDeAbrir, useVisao } from '../../visao';
 import Arena from './Arena';
-import { COMBATE_NOVO } from './regrasCombate';
+import { COMBATE_NOVO, novoId, ordenarPorIniciativa, verParticipante } from './regrasCombate';
+import { CaixaDeDados, ChaveDosDados, ehFisico, pedidoDeTeste } from './DadosFisicos';
 import styles from './Combate.module.scss';
 
 /**
@@ -87,8 +88,8 @@ export default function Combate({ campanha }) {
       .catch((e) => setErro(`Não foi possível salvar a ficha: ${e.message}`));
   }
 
-  async function criar(nome, sessaoId) {
-    const novo = await api.criarCombate(campanha.id, { nome, sessao_id: sessaoId, dados: COMBATE_NOVO });
+  async function criar(nome, sessaoId, fisico) {
+    const novo = await api.criarCombate(campanha.id, { nome, sessao_id: sessaoId, dados: { ...COMBATE_NOVO, dadosFisicos: fisico } });
     setCombates((lista) => [novo, ...lista]);
     setCriando(false);
     setAbertoId(novo.id);
@@ -104,6 +105,50 @@ export default function Combate({ campanha }) {
       setErro(e.message);
     }
   }
+
+  /*
+   * Iniciativa nos dados físicos: o agente deste jogador entrou num combate em preparação e rola na mesa
+   * de verdade. A caixa abre aqui (na lista ou na arena); "Cancelar" adia, e o aviso fica para reabrir.
+   * (Na tela da mesa — o mestre na visão Jogadores —, vale para qualquer agente.)
+   */
+  const [adiadas, setAdiadas] = useState([]);   // as que o jogador deixou para depois (chaves)
+  const pendentes = visao === 'mestre' ? [] : (combates ?? [])
+    .filter((c) => c.dados.estado === 'preparando')
+    .flatMap((c) => (c.dados.participantes ?? [])
+      .filter((p) => p.lado === 'agentes' && p.iniciativa == null && ehFisico(c.dados)
+        && (podeTrocarVisao || fichas[p.fichaId]?.dono_id === usuario.id))
+      .map((p) => ({ combate: c, p, ver: verParticipante(p, fichas), chave: `${c.id}-${p.id}` })));
+  const pendente = pendentes.find((x) => !adiadas.includes(x.chave)) ?? null;
+
+  function enviarIniciativa({ combate, p, ver }, teste) {
+    const iniRolagem = { formula: ver.formula, natural: teste.natural, bonus: teste.total - teste.natural, sorte: Math.random(), fisico: true };
+    const d = combate.dados;
+    const texto = `${ver.nome} rolou a iniciativa nos dados físicos: ${teste.total} (${ver.formula}, d20 ${teste.natural}).`;
+    salvarCombate(combate.id, {
+      dados: {
+        ...d,
+        participantes: ordenarPorIniciativa(d.participantes.map((x) => (x.id === p.id ? { ...x, iniciativa: teste.total, iniRolagem } : x))),
+        log: [...(d.log ?? []), { id: novoId(), rodada: d.rodada, tipo: 'sistema', texto, textoJogadores: null, carimbo: null }],
+      },
+    });
+  }
+
+  const caixaIniciativa = pendente && (
+    <CaixaDeDados
+      key={pendente.chave}
+      pedido={pedidoDeTeste(pendente.ver.formula, {
+        titulo: `Iniciativa de ${pendente.ver.nome}`,
+        sobretitulo: pendente.combate.nome,
+      })}
+      onPronto={(r) => (r ? enviarIniciativa(pendente, r) : setAdiadas((l) => [...l, pendente.chave]))}
+    />
+  );
+  // Adiou: um aviso para reabrir a caixa
+  const avisoIniciativa = !pendente && pendentes.length > 0 && (
+    <button type="button" className={styles.avisoIniciativa} onClick={() => setAdiadas([])}>
+      ✋ Role a iniciativa de {pendentes.length > 1 ? `${pendentes.length} agentes` : pendentes[0].ver.nome} nos dados físicos
+    </button>
+  );
 
   // O jogador não tem a chave: fica sempre na visão dos jogadores
   const chaveVisao = podeTrocarVisao && (
@@ -124,6 +169,9 @@ export default function Combate({ campanha }) {
 
   if (aberto) {
     return (
+      <>
+      {caixaIniciativa}
+      {avisoIniciativa}
       <Arena
         key={aberto.id}
         combate={aberto}
@@ -139,6 +187,7 @@ export default function Combate({ campanha }) {
         onVoltar={() => setAbertoId(null)}
         onExcluir={() => excluir(aberto)}
       />
+      </>
     );
   }
 
@@ -180,6 +229,8 @@ export default function Combate({ campanha }) {
       </p>
 
       {erro && <p className="erro">{erro}</p>}
+      {caixaIniciativa}
+      {avisoIniciativa}
       {!combates && !erro && <p className={styles.dica}>Carregando…</p>}
       {combates?.length === 0 && <p className={styles.vazio}>Nenhum combate ainda. Crie o primeiro quando a ação começar.</p>}
 
@@ -202,6 +253,7 @@ function FormCombate({ sessoes, onCriar, onCancelar }) {
   const ultima = [...sessoes].sort((a, b) => (b.numero ?? 0) - (a.numero ?? 0))[0];
   const [nome, setNome] = useState('');
   const [sessaoId, setSessaoId] = useState(ultima ? String(ultima.id) : '');
+  const [fisico, setFisico] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -210,7 +262,7 @@ function FormCombate({ sessoes, onCriar, onCancelar }) {
     if (!nome.trim()) return setErro('Dê um nome ao combate.');
     try {
       setSalvando(true);
-      await onCriar(nome.trim(), sessaoId ? Number(sessaoId) : null);
+      await onCriar(nome.trim(), sessaoId ? Number(sessaoId) : null, fisico);
     } catch (falha) {
       setErro(falha.message);
       setSalvando(false);
@@ -235,6 +287,15 @@ function FormCombate({ sessoes, onCriar, onCancelar }) {
           ]}
           onMudar={setSessaoId}
         />
+      </div>
+      <div className={styles.campo}>
+        <span>Dados</span>
+        <ChaveDosDados fisico={fisico} onMudar={setFisico} grande />
+        <small className={styles.dicaCampo}>
+          {fisico
+            ? 'Todos rolam na mesa de verdade (mestre também) e digitam cada dado; o app faz as contas.'
+            : 'O app rola os dados de todos.'}
+        </small>
       </div>
       {erro && <p className="erro">{erro}</p>}
       <div className={styles.botoes}>

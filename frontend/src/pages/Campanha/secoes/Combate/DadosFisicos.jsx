@@ -4,8 +4,8 @@ import { comValores, lerFormula, qtdDeD20, quaisDados, rolarDanos, rolarTeste } 
 import styles from './DadosFisicos.module.scss';
 
 /*
- * Dados físicos: o jogador escolhe na ficha (dados.dadosFisicos) se rola na mesa de verdade.
- * Quem age no combate pede as rolagens por aqui:
+ * Dados físicos: o mestre escolhe ao criar o combate (combate.dados.dadosFisicos) se TODOS rolam na
+ * mesa de verdade — agentes e ameaças. Quem age no combate pede as rolagens por aqui:
  *   const dados = useDadosDoAtor();
  *   const teste = await dados.teste('3d20+5', { titulo: 'Machete' });     // null = desistiu
  *   const dano = await dados.danos(partes, mult, { titulo: 'Machete' });
@@ -14,14 +14,14 @@ import styles from './DadosFisicos.module.scss';
  */
 const Contexto = createContext(null);
 
-export const ehFisico = (ator, fichas) => Boolean(ator?.fichaId && fichas?.[ator.fichaId]?.dados?.dadosFisicos);
+/** O combate é nos dados físicos? (dados do combate) */
+export const ehFisico = (dadosDoCombate) => Boolean(dadosDoCombate?.dadosFisicos);
 
 export function useDadosDoAtor() {
   return useContext(Contexto);
 }
 
-export function DadosDoAtor({ ator, fichas, children }) {
-  const fisico = ehFisico(ator, fichas);
+export function DadosDoAtor({ fisico, children }) {
   const [pedido, setPedido] = useState(null);
   const resolver = useRef(null);
 
@@ -34,18 +34,9 @@ export function DadosDoAtor({ ator, fichas, children }) {
     return {
       fisico,
       teste(formula, info = {}) {
-        const lida = lerFormula(formula) ?? lerFormula('1d20');
-        const rolar = () => rolarTeste(lida);
-        if (!fisico) return Promise.resolve(rolar());
-        const lista = quaisDados(rolar);
-        const d20 = qtdDeD20(lida);
-        // Atributo zero (0d20) ou "↓": vale o menor
-        const pior = lida.pior || lida.grupos.find((g) => g.lados === 20 && !g.negativo)?.qtd === 0;
-        return perguntar(
-          { ...info, formula, tipo: 'teste', pior },
-          lista.map((lados, i) => ({ lados, rotulo: i < d20 ? 'd20' : `d${lados}` })),
-          rolar,
-        );
+        if (!fisico) return Promise.resolve(rolarTeste(lerFormula(formula) ?? lerFormula('1d20')));
+        const p = pedidoDeTeste(formula, info);
+        return perguntar(p, p.dados, p.rolar);
       },
       danos(partes, mult = 1, info = {}) {
         const rolar = () => rolarDanos(partes, mult);
@@ -73,8 +64,25 @@ export function DadosDoAtor({ ator, fichas, children }) {
   );
 }
 
-/* A caixa: um campo por dado, com a conta ao vivo */
-function CaixaDeDados({ pedido, onPronto }) {
+/** O pedido de um teste para a caixa: os dados a digitar (d20 primeiro) e a rolagem que usa os valores */
+export function pedidoDeTeste(formula, info = {}) {
+  const lida = lerFormula(formula) ?? lerFormula('1d20');
+  const rolar = () => rolarTeste(lida);
+  const d20 = qtdDeD20(lida);
+  // Atributo zero (0d20) ou "↓": vale o menor
+  const pior = lida.pior || lida.grupos.find((g) => g.lados === 20 && !g.negativo)?.qtd === 0;
+  return {
+    ...info,
+    formula,
+    tipo: 'teste',
+    pior,
+    dados: quaisDados(rolar).map((lados, i) => ({ lados, rotulo: i < d20 ? 'd20' : `d${lados}` })),
+    rolar,
+  };
+}
+
+/* A caixa: um campo por dado, com a conta ao vivo (onPronto: o resultado, ou null = desistiu) */
+export function CaixaDeDados({ pedido, onPronto }) {
   const [valores, setValores] = useState(() => pedido.dados.map(() => ''));
   const validos = valores.every((v, i) => {
     const n = Number(v);
@@ -103,7 +111,7 @@ function CaixaDeDados({ pedido, onPronto }) {
       aberto
       // Fechar (Esc/✕) desiste; quando não dá para desistir (o alvo já reagiu), rola no virtual
       onFechar={() => onPronto(podeCancelar ? null : pedido.rolar())}
-      sobretitulo="Dados físicos"
+      sobretitulo={pedido.sobretitulo ? `Dados físicos · ${pedido.sobretitulo}` : 'Dados físicos'}
       titulo={pedido.titulo ?? 'Rolagem'}
       largura="460px"
     >
@@ -153,15 +161,12 @@ function CaixaDeDados({ pedido, onPronto }) {
   );
 }
 
-/* Chave "Dados: Virtual / Físico" de um agente (fica salva na ficha) */
-export function ChaveDosDados({ ator, fichas, onMudarFicha }) {
-  if (!ator?.fichaId || ator.lado !== 'agentes' || !fichas?.[ator.fichaId]) return null;
-  const fisico = ehFisico(ator, fichas);
-  const trocar = (v) => onMudarFicha(ator.fichaId, { dadosFisicos: v });
+/* Chave "Virtual / Físico" do combate (ao criar e no topo, enquanto prepara) */
+export function ChaveDosDados({ fisico, onMudar, grande = false }) {
   return (
-    <div className={styles.chave} role="radiogroup" aria-label={`Dados de ${ator.ver.nome}`} title="Como este agente rola os dados">
-      <button type="button" role="radio" aria-checked={!fisico} onClick={() => trocar(false)}>🎲 Virtual</button>
-      <button type="button" role="radio" aria-checked={fisico} onClick={() => trocar(true)}>✋ Físico</button>
+    <div className={`${styles.chave} ${grande ? styles.chaveGrande : ''}`} role="radiogroup" aria-label="Dados do combate" title="Como todos rolam os dados neste combate">
+      <button type="button" role="radio" aria-checked={!fisico} onClick={() => onMudar(false)}>🎲 Virtual</button>
+      <button type="button" role="radio" aria-checked={fisico} onClick={() => onMudar(true)}>✋ Físico</button>
     </div>
   );
 }

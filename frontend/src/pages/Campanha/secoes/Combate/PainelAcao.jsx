@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Seletor from '../../../../components/Seletor/Seletor';
 import { useRolagem } from '../../../../components/Dados/rolagem';
-import { lerFormula, rolarTeste } from '../../../../components/Dados/formula';
+import { lerFormula } from '../../../../components/Dados/formula';
 import { lerDanos, nomeDoTipo, partesParaRolar } from '../../../../sistemas/ordemParanormal/danos';
 import { ELEMENTOS } from '../../../../sistemas/ordemParanormal/modelo';
 import { custoParanormal } from '../../../../sistemas/ordemParanormal/regras';
@@ -29,7 +29,7 @@ export default function PainelAcao(props) {
   const base = baseDe(ator, props.fichas, livro);
   return (
     // As rolagens de quem age passam pelos dados do agente (virtuais ou físicos)
-    <DadosDoAtor ator={ator} fichas={props.fichas}>
+    <DadosDoAtor fisico={props.fisico}>
       <div className={styles.painel}>
         {!livro && ator.catalogo && <p className={styles.ajuda}>Abrindo o bestiário…</p>}
         {aba === 'atacar' && <AbaAtaque {...props} base={base} />}
@@ -176,9 +176,10 @@ function AbaItem({
         passou = respostas[alvo.id].passou;
       } else if (efeito.resiste) {
         const formula = formulaDeResistencia(baseDe(alvo, fichas, livro), efeito.resiste.pericia);
-        const teste = rolarTeste(lerFormula(formula));
-        passou = teste.total >= dt;
         const pericia = efeito.resiste.pericia.charAt(0).toUpperCase() + efeito.resiste.pericia.slice(1);
+        // Dados físicos: a resistência de cada alvo também é digitada (o dano já foi rolado: não dá para desistir)
+        const teste = await dadosDoAtor.teste(formula, { titulo: `Resistência de ${nome} (${pericia}, DT ${dt})`, podeCancelar: false });
+        passou = teste.total >= dt;
         const texto = `${nome} rolou ${pericia}: ${teste.total} contra DT ${dt} — ${passou ? 'passou' : 'falhou'}.`;
         entradas.push([texto, alvo.oculto ? null : `${nome} ${passou ? 'resistiu' : 'não resistiu'} (${pericia}).`, 'acao', passou ? 'sucesso' : 'fracasso']);
       }
@@ -937,14 +938,16 @@ function AbaRitual({
     setErro('');
   }
 
-  function rolarResistencias() {
+  async function rolarResistencias() {
     const resistencias = {};
     const entradas = [];
     // Jogador contra ameaça: quem rola é o mestre (o teste dela é segredo); os outros rolam aqui
     const doMestre = listaAlvos.filter((p) => resistePeloMestre(p, mestre));
     for (const alvo of listaAlvos.filter((p) => !doMestre.includes(p))) {
       const formula = formulaDeResistencia(baseDe(alvo, fichas, livro), resistencia.pericia);
-      const teste = rolarTeste(lerFormula(formula));
+      // Dados físicos: digita a resistência de cada alvo (desistir no meio cancela as resistências)
+      const teste = await dadosDoAtor.teste(formula, { titulo: `Resistência de ${alvo.ver.nome} (${resistencia.texto}, DT ${ritual.dt})` });
+      if (!teste) return;
       const passou = teste.total >= ritual.dt;
       resistencias[alvo.id] = { total: teste.total, passou, teste, formula };
       const nomePericia = resistencia.pericia.charAt(0).toUpperCase() + resistencia.pericia.slice(1);
