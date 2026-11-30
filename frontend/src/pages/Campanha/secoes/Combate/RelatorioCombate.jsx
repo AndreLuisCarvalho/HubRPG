@@ -1,13 +1,16 @@
+import { useState } from 'react';
 import { destaquesDo, duracao, resumirMomentos, textoDaQueda } from './relatorio';
 import styles from './Relatorio.module.scss';
 
 /**
  * Relatório de missão (folha de dossiê). Na tela larga, em duas colunas: à esquerda o resumo
  * (título, carimbo, saldo e destaques), à direita os detalhes (agentes, ameaças e momentos).
+ * No celular, em 3 abas fixas embaixo (Resumo · Luta · Momentos), e as tabelas viram cartões.
  * "relatorio" já vem filtrado para quem está vendo (relatorioPara). compacto: dentro da sessão
  * (uma coluna só).
  */
 export default function RelatorioCombate({ relatorio, mestre, nome, sessao, compacto = false }) {
+  const [aba, setAba] = useState('resumo');
   const agentes = relatorio.participantes.filter((p) => p.lado === 'agentes');
   const ameacas = relatorio.participantes.filter((p) => p.lado === 'ameacas');
   const derrotadas = ameacas.filter((p) => p.situacao === 'Derrotado').length;
@@ -24,9 +27,9 @@ export default function RelatorioCombate({ relatorio, mestre, nome, sessao, comp
   };
 
   return (
-    <article className={`${styles.relatorio} ${compacto ? styles.compacto : ''}`} aria-label={`Relatório de missão: ${nome}`}>
+    <article className={`${styles.relatorio} ${compacto ? styles.compacto : ''}`} data-aba={aba} aria-label={`Relatório de missão: ${nome}`}>
       {/* Resumo */}
-      <div className={styles.resumo}>
+      <div className={styles.resumo} data-parte="resumo">
         <header className={styles.cabeca}>
           <span className={styles.sobre}>Relatório de missão</span>
           <h2>{nome}</h2>
@@ -80,8 +83,22 @@ export default function RelatorioCombate({ relatorio, mestre, nome, sessao, comp
       {/* Detalhes */}
       <div className={styles.detalhes}>
         {agentes.length > 0 && (
-          <section>
+          <section data-parte="luta">
             <h3>Agentes</h3>
+            {/* Celular: um cartão por agente (a tabela some) */}
+            <ul className={styles.cartoes}>
+              {agentes.map((p) => (
+                <li key={p.id}>
+                  <header><b>{p.nome}</b><em data-situacao={p.situacao}>{p.situacao}</em></header>
+                  <dl>
+                    <div><dt>Acertos</dt><dd>{p.acertos}<small>/{p.acertos + p.erros}</small></dd></div>
+                    <div><dt>Críticos</dt><dd>{p.criticos}</dd></div>
+                    {mestre && <div><dt>Dano causado</dt><dd>{p.danoCausado}</dd></div>}
+                    <div><dt>Dano sofrido</dt><dd>{p.danoSofrido}</dd></div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
             <div className={styles.rolavel}>
             <table className={styles.tabela}>
               <thead>
@@ -113,8 +130,20 @@ export default function RelatorioCombate({ relatorio, mestre, nome, sessao, comp
 
         {/* Ameaças: a mesma tabela dos agentes (derrotadas riscadas) */}
         {ameacas.length > 0 && (
-          <section>
+          <section data-parte="luta">
             <h3>Ameaças</h3>
+            <ul className={styles.cartoes}>
+              {ameacas.map((p) => (
+                <li key={p.id} data-derrotado={p.situacao === 'Derrotado' || undefined}>
+                  <header><b>{p.nome}{mestre && p.oculto ? ' (oculto)' : ''}</b><em data-situacao={p.situacao}>{p.situacao}</em></header>
+                  <dl>
+                    {mestre && <div><dt>PV</dt><dd>{p.pv ? <>{p.pv.atual}<small>/{p.pv.maximo}</small></> : '—'}</dd></div>}
+                    <div><dt>Acertos</dt><dd>{p.acertos}<small>/{p.acertos + p.erros}</small></dd></div>
+                    {mestre && <div><dt>Dano sofrido</dt><dd>{p.danoSofrido}</dd></div>}
+                  </dl>
+                </li>
+              ))}
+            </ul>
             <div className={styles.rolavel}>
             <table className={styles.tabela}>
               <thead>
@@ -143,7 +172,7 @@ export default function RelatorioCombate({ relatorio, mestre, nome, sessao, comp
         )}
 
         {momentos.length > 0 && (
-          <section className={styles.secMomentos}>
+          <section className={styles.secMomentos} data-parte="momentos">
             <h3>Momentos marcantes</h3>
             <ol className={styles.momentos}>
               {momentos.map((m) => (
@@ -156,6 +185,20 @@ export default function RelatorioCombate({ relatorio, mestre, nome, sessao, comp
           </section>
         )}
       </div>
+
+      {/* Celular: as abas, fixas embaixo (no PC ficam escondidas e tudo aparece junto) */}
+      <nav className={styles.abas} role="tablist" aria-label="Partes do relatório">
+        {[
+          { id: 'resumo', rotulo: 'Resumo', icone: '◈' },
+          (agentes.length + ameacas.length > 0) && { id: 'luta', rotulo: 'Luta', icone: '⚔' },
+          momentos.length > 0 && { id: 'momentos', rotulo: 'Momentos', icone: '☰' },
+        ].filter(Boolean).map((a) => (
+          <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => setAba(a.id)}>
+            <span aria-hidden="true">{a.icone}</span>
+            {a.rotulo}
+          </button>
+        ))}
+      </nav>
     </article>
   );
 }

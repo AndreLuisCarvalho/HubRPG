@@ -379,3 +379,103 @@
 @media (prefers-reduced-motion: reduce) {
   .relatorio, .carimbo { animation: none; }
 }
+
+/* ---------- Celular: 3 abas fixas embaixo e cartões no lugar das tabelas ---------- */
+// No PC as abas e os cartões ficam escondidos (tudo aparece junto, como antes)
+.abas, .cartoes { display: none; }
+
+@include celular {
+  .relatorio {
+    // Só a parte da aba escolhida aparece
+    &[data-aba='resumo'] [data-parte]:not([data-parte='resumo']),
+    &[data-aba='luta'] [data-parte]:not([data-parte='luta']),
+    &[data-aba='momentos'] [data-parte]:not([data-parte='momentos']) { display: none; }
+    &[data-aba='resumo'] .detalhes { display: none; }
+
+    // A folha enche a área do relatório e as abas ficam no pé dela (embaixo da tela), mesmo com
+    // pouco conteúdo; com muito, o conteúdo rola e as abas continuam presas embaixo
+    box-sizing: border-box;
+    min-height: 100%;
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-content: stretch;
+    padding-bottom: 0;
+  }
+
+  .rolavel { display: none; }
+
+  .abas {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    margin: 4px -16px 0;
+    border-top: 1px solid rgba(35, 29, 22, 0.25);
+    background: #e2d9c4;
+    box-shadow: 0 -6px 14px rgba(0, 0, 0, 0.12);
+
+    button {
+      display: grid;
+      justify-items: center;
+      gap: 2px;
+      min-height: 52px;
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+      border: 0;
+      border-top: 3px solid transparent;
+      background: none;
+      color: #6b604d;
+      @include fonte-ficha;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+
+      span { font-size: 1.05rem; line-height: 1; }
+
+      &[aria-selected='true'] { border-top-color: #8f1f17; background: rgba(255, 255, 255, 0.35); color: #8f1f17; }
+    }
+  }
+
+  // Um cartão por participante: nome e situação em cima, os números em linha embaixo
+  .cartoes {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: grid;
+      gap: 6px;
+      padding: 8px 10px;
+      border: 1px solid rgba(35, 29, 22, 0.2);
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+
+      b { font-size: 0.95rem; }
+      em { font-size: 0.78rem; font-style: normal; font-weight: 700; color: #5d5240; white-space: nowrap; }
+      em[data-situacao='Morto'], em[data-situacao='Insano'], em[data-situacao='Morrendo'], em[data-situacao='Derrotado'] { color: #8f1f17; }
+    }
+
+    li[data-derrotado] header b { text-decoration: line-through; text-decoration-color: #8f1f17; text-decoration-thickness: 2px; }
+
+    dl {
+      display: grid;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      gap: 6px;
+      margin: 0;
+    }
+
+    dl div { display: grid; justify-items: center; }
+    dt { @include fonte-ficha; font-size: 0.6rem; letter-spacing: 0.06em; color: #6b604d; text-align: center; }
+    dd { margin: 0; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; small { font-weight: 400; color: #8a7d64; } }
+  }
+}
