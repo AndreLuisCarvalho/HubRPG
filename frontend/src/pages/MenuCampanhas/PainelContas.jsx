@@ -1,6 +1,54 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../services/api';
+import ExcluirCampanha from '../../components/ExcluirCampanha/ExcluirCampanha';
 import styles from './PainelContas.module.scss';
+
+/**
+ * Todas as campanhas do site (só o dono): mestre, jogadores e fichas de cada uma, e Excluir em
+ * qualquer uma (mesmo sem participar), pedindo o nome digitado.
+ */
+function TodasAsCampanhas({ onCampanhaExcluida }) {
+  const [lista, setLista] = useState(null);
+  const [erro, setErro] = useState('');
+  const [excluindo, setExcluindo] = useState(null);
+
+  useEffect(() => {
+    api.todasAsCampanhas().then(setLista).catch((e) => setErro(e.message));
+  }, []);
+
+  if (!lista) return <p className={styles.aviso}>{erro || 'Carregando…'}</p>;
+
+  return (
+    <>
+      <p className={styles.datas}>{lista.length} campanha{lista.length === 1 ? '' : 's'} no site. Excluir apaga tudo dela, para todos, sem volta.</p>
+      {erro && <p className="erro">{erro}</p>}
+      <ul className={styles.lista}>
+        {lista.map((c) => (
+          <li key={c.id} className={styles.campanha} style={{ '--cor': c.cor || undefined }}>
+            <div className={styles.info}>
+              <p className={styles.nome}><b>{c.nome}</b>{c.sistema && <span className={styles.datas}>{c.sistema}</span>}</p>
+              <p className={styles.datas}>
+                Mestre: {c.mestre ?? 'sem mestre'} · {c.jogadores} jogador{c.jogadores === 1 ? '' : 'es'} · {c.fichas} ficha{c.fichas === 1 ? '' : 's'}
+              </p>
+            </div>
+            <button type="button" className={`${styles.acao} ${styles.perigo}`} onClick={() => setExcluindo(c)}>🗑 Excluir</button>
+          </li>
+        ))}
+      </ul>
+      <ExcluirCampanha
+        campanha={excluindo}
+        aberto={Boolean(excluindo)}
+        onFechar={() => setExcluindo(null)}
+        excluir={(id) => api.excluirQualquerCampanha(id)}
+        onExcluida={(c) => {
+          setExcluindo(null);
+          setLista((l) => l.filter((x) => x.id !== c.id));
+          onCampanhaExcluida?.(c);
+        }}
+      />
+    </>
+  );
+}
 
 // O banco guarda a hora em UTC ("2026-11-25 14:03:00")
 function quando(texto, comHora = false) {
@@ -12,7 +60,8 @@ function quando(texto, comHora = false) {
 }
 
 /** Tela de Contas (só o dono do site): vagas, quem tem conta, bloquear e tirar de campanha */
-export default function PainelContas({ meuId }) {
+export default function PainelContas({ meuId, onCampanhaExcluida }) {
+  const [aba, setAba] = useState('contas');   // 'contas' | 'campanhas'
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
   const [confirmando, setConfirmando] = useState(null);   // id da conta a bloquear
@@ -123,8 +172,25 @@ export default function PainelContas({ meuId }) {
     );
   }
 
+  const abas = (
+    <div className={styles.abas} role="tablist" aria-label="Contas ou campanhas">
+      <button type="button" role="tab" aria-selected={aba === 'contas'} onClick={() => setAba('contas')}>Contas</button>
+      <button type="button" role="tab" aria-selected={aba === 'campanhas'} onClick={() => setAba('campanhas')}>Campanhas</button>
+    </div>
+  );
+
+  if (aba === 'campanhas') {
+    return (
+      <div className={styles.painel}>
+        {abas}
+        <TodasAsCampanhas onCampanhaExcluida={(c) => { onCampanhaExcluida?.(c); carregar(); }} />
+      </div>
+    );
+  }
+
   return (
     <div className={styles.painel}>
+      {abas}
       <div className={styles.vagas}>
         <p>
           <b>{dados.usadas}</b> de {dados.limite} vagas ocupadas

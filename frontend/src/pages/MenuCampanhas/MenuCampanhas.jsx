@@ -152,7 +152,17 @@ export default function MenuCampanhas() {
       />
       {usuario.dono && (
         <Modal aberto={janela === 'contas'} onFechar={() => setJanela(null)} titulo="Contas do site" sobretitulo="Só você vê" largura="680px">
-          {janela === 'contas' && <PainelContas meuId={usuario.id} />}
+          {janela === 'contas' && (
+            <PainelContas
+              meuId={usuario.id}
+              // Se a campanha apagada estava na lista do menu, sai dela também
+              onCampanhaExcluida={(apagada) => {
+                setCampanhas((lista) => lista.filter((c) => c.id !== apagada.id));
+                setAnterior(null);
+                setSelecionada(0);
+              }}
+            />
+          )}
         </Modal>
       )}
     </main>

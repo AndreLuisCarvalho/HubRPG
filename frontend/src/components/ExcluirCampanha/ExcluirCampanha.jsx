@@ -8,7 +8,8 @@ import styles from './ExcluirCampanha.module.scss';
  * só libera depois de digitar o nome exato da campanha. Usado no menu inicial e no Editar da
  * Visão geral. onExcluida: depois que o servidor apagou.
  */
-export default function ExcluirCampanha({ campanha, aberto, onFechar, onExcluida }) {
+// excluir: quem apaga (padrão: a rota do mestre; o dono do site usa a dele, que vale para qualquer campanha)
+export default function ExcluirCampanha({ campanha, aberto, onFechar, onExcluida, excluir: apagar = (id) => api.excluirCampanha(id) }) {
   const [digitado, setDigitado] = useState('');
   const [apagando, setApagando] = useState(false);
   const [erro, setErro] = useState('');
@@ -34,7 +35,7 @@ export default function ExcluirCampanha({ campanha, aberto, onFechar, onExcluida
     setApagando(true);
     setErro('');
     try {
-      await api.excluirCampanha(campanha.id);
+      await apagar(campanha.id);
       onExcluida(campanha);
     } catch (falha) {
       setErro(falha.message);

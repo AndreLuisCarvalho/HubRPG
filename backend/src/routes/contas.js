@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { db } from '../db.js';
 import { ehDono, exigirDono, LIMITE, vagasUsadas } from '../auth.js';
+import { publicar } from '../tempoReal.js';
+import { apagarCampanha } from './campanhas.js';
 
 /*
  * Tela de Contas (só o dono do site): quem tem conta, em quais campanhas está, bloquear e
@@ -70,6 +72,31 @@ router.post('/contas/:id/desbloquear', async (req, res) => {
     return res.status(400).json({ erro: `As ${LIMITE} vagas estão ocupadas. Bloqueie outra conta antes.` });
   }
   await db.run('UPDATE usuarios SET bloqueado = 0 WHERE id = ?', conta.id);
+  res.status(204).end();
+});
+
+/*
+ * Todas as campanhas do site (o dono vê e pode excluir qualquer uma, mesmo sem participar):
+ * nome, sistema, quem é o mestre e quantos jogadores.
+ */
+router.get('/contas/campanhas', async (req, res) => {
+  res.json(await db.all(`
+    SELECT c.id, c.nome, c.sistema, c.status, c.cor,
+      (SELECT u.nome FROM membros m JOIN usuarios u ON u.id = m.usuario_id
+        WHERE m.campanha_id = c.id AND m.papel = 'mestre' LIMIT 1) AS mestre,
+      (SELECT COUNT(*) FROM membros m WHERE m.campanha_id = c.id AND m.papel = 'jogador') AS jogadores,
+      (SELECT COUNT(*) FROM fichas f WHERE f.campanha_id = c.id) AS fichas
+    FROM campanhas c
+    ORDER BY c.nome
+  `));
+});
+
+// Excluir qualquer campanha (quem estiver nela volta para o menu pelo tempo real)
+router.delete('/contas/campanhas/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!(await db.get('SELECT id FROM campanhas WHERE id = ?', id))) return res.status(404).json({ erro: 'Campanha não encontrada' });
+  await apagarCampanha(id);
+  await publicar(id, { tabela: 'campanhas', id, acao: 'apagou', origem: req.get('x-origem') ?? null });
   res.status(204).end();
 });
 
