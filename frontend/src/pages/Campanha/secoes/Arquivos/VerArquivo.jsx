@@ -3,12 +3,13 @@ import { api } from '../../../../services/api';
 import { estadoDo, trechosDoTexto, TIPOS } from './regras';
 import styles from './Arquivos.module.scss';
 
-// data URL → endereço blob: (o PDF abre melhor assim do que direto do data URL)
+// data URL → endereço blob: (o PDF abre melhor assim do que direto do data URL).
+// O tipo é sempre PDF, nunca o que vem escrito no arquivo: um "PDF" que fosse na verdade uma página
+// HTML rodaria dentro do site (e leria o login de quem abriu).
 function blobDe(dataUrl) {
-  const [cabeca, base64] = dataUrl.split(',');
-  const tipo = cabeca.match(/data:([^;]+)/)?.[1] ?? 'application/octet-stream';
+  const base64 = dataUrl.split(',')[1] ?? '';
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-  return URL.createObjectURL(new Blob([bytes], { type: tipo }));
+  return URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
 }
 
 const ehAudio = (url) => /\.(mp3|ogg|wav|m4a)(\?|$)/i.test(url);

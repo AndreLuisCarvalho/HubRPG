@@ -12,6 +12,7 @@ import { ehMestre } from '../permissoes.js';
  * jogador:     o que o JOGADOR pode (o mestre pode tudo):
  *   ler:    false (nada) | true (tudo) | async (itens, req) => itens que ele vê (filtra/limpa)
  *   editar: true = pode editar (PUT) os itens que vê (ex.: combate, para agir na luta)
+ *   limpar: (corpo, atual) => corpo que vale (tira do pedido do jogador o que ele não pode mudar)
  *   Criar e excluir são sempre do mestre.
  */
 export function criarRotasDeItens({ tabela, campos, obrigatorio, ordem = 'id', preparar, jogador = {} }) {
@@ -68,7 +69,9 @@ export function criarRotasDeItens({ tabela, campos, obrigatorio, ordem = 'id', p
     if (!atual) return res.status(404).json({ erro: 'Item não encontrado' });
     if (!ehMestre(req) && !(jogador.editar && (await filtrar([atual], req))?.length)) return proibido(res);
 
-    const item = { ...atual, ...(req.body ?? {}) };
+    // O jogador só muda o que a regra deixa (ex.: no combate, não troca quem está oculto)
+    const corpo = !ehMestre(req) && jogador.limpar ? jogador.limpar(req.body ?? {}, atual) : (req.body ?? {});
+    const item = { ...atual, ...corpo };
     const atribuicoes = nomesCampos.map((campo) => `${campo} = ?`).join(', ');
  
     await db.run(
