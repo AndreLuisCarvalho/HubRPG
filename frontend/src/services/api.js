@@ -158,7 +158,7 @@ export const api = {
   pistasDoGrupo: (campanhaId) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo`),
   criarPistaDoGrupo: (campanhaId, pista) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo`, { method: 'POST', body: pista }),
   // Som para todos: o mestre toca um arquivo de áudio na tela de cada um (null = parar)
-  tocarParaTodos: (campanhaId, arquivoId) => requisicao(`/campanhas/${campanhaId}/som`, { method: 'PUT', body: { arquivoId } }),
+  tocarParaTodos: (campanhaId, arquivoId, loop = false) => requisicao(`/campanhas/${campanhaId}/som`, { method: 'PUT', body: { arquivoId, loop } }),
   somTocando: (campanhaId) => requisicao(`/campanhas/${campanhaId}/som`),
   mudarPistaDoGrupo: (campanhaId, id, mudancas) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo/${id}`, { method: 'PUT', body: mudancas }),
   apagarPistaDoGrupo: (campanhaId, id) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo/${id}`, { method: 'DELETE' }),

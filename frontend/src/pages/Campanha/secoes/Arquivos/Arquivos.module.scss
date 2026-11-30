@@ -242,6 +242,7 @@
     cursor: pointer;
 
     &.primario { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 25%, #121315); }
+    &[aria-pressed='true'] { border-color: var(--cor); color: var(--cor); font-weight: 700; }
   }
 }
 

@@ -7,6 +7,11 @@ import styles from './PreviaDado.module.scss';
 
 const FOV = 26;
 const DISTANCIA = 30;
+const TAMANHO = 1.8;            // escala das peças
+const TAMANHO_ESCOLHIDA = 2.55; // a peça escolhida, maior e mais à frente
+// Metade do espaço que as 7 peças ocupam (com uma folga), para a câmera enquadrar
+const MEIA_LARGURA = 6.6 + TAMANHO + 0.7;
+const MEIA_ALTURA = 2.9 + TAMANHO_ESCOLHIDA + 0.6;
 
 // Onde cada peça do kit fica na vitrine (unidades do mundo): d4 a d10 em cima, d12, d20 e d100 embaixo
 const POSICOES = {
@@ -41,8 +46,9 @@ export default function PreviaDado({ estilo, selecionado = 20, className = '' })
       if (!w || !h) return;
       m.renderer.setSize(w, h, false);
       m.camera.aspect = w / h;
-      // Vitrine estreita (mais alta que larga): a câmera recua para as 7 peças caberem de lado
-      m.camera.position.z = DISTANCIA * Math.max(1, 1.4 / m.camera.aspect);
+      // A câmera chega o mais perto possível com as 7 peças ainda cabendo (na largura e na altura)
+      const t = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+      m.camera.position.z = Math.max(MEIA_ALTURA / t, MEIA_LARGURA / (t * m.camera.aspect));
       m.camera.updateProjectionMatrix();
     }
     const observador = new ResizeObserver(medir);
@@ -85,7 +91,7 @@ export default function PreviaDado({ estilo, selecionado = 20, className = '' })
         const pecas = pecasDoDado(lados, lados, ap, lados === 100 ? 'dezenas' : null);
         const malha = new THREE.Mesh(pecas.geometria, materiaisDo(pecas, ap));
         const escolhido = lados === selecionado;
-        malha.scale.setScalar(escolhido ? 2.35 : 1.6);
+        malha.scale.setScalar(escolhido ? TAMANHO_ESCOLHIDA : TAMANHO);
         malha.position.set(x, y, escolhido ? 1.5 : 0);
         m.cena.add(malha);
         criados.push(malha);

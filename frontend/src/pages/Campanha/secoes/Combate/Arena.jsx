@@ -21,6 +21,7 @@ import { pedidoVivo } from './reacao';
 import OrdemLateral from './OrdemLateral';
 import Palco from './Palco';
 import RelatorioCombate from './RelatorioCombate';
+import NovoEspolio from './NovoEspolio';
 import RolagemIniciativa from './RolagemIniciativa';
 import { ChaveDosDados, ehFisico } from './DadosFisicos';
 import Timeline from './Timeline';
@@ -751,7 +752,20 @@ export default function Arena({
         )}
         {verRelatorio ? (
           <div className={estilo.rolagemRelatorio}>
-            <RelatorioCombate relatorio={relatorioPara(dados.relatorio, mestre)} mestre={mestre} nome={combate.nome} sessao={sessao} />
+            <RelatorioCombate
+              relatorio={relatorioPara(dados.relatorio, mestre)}
+              mestre={mestre}
+              nome={combate.nome}
+              sessao={sessao}
+              novoEspolio={mestre && (
+                <NovoEspolio
+                  campanhaId={combate.campanha_id}
+                  agentes={vistos.filter((p) => p.lado === 'agentes' && p.fichaId).map((p) => ({ fichaId: p.fichaId, nome: p.ver.nome }))}
+                  onEntregue={(e) => salvar({ ...dados, relatorio: { ...dados.relatorio, espolio: [...(dados.relatorio.espolio ?? []), e] } })}
+                />
+              )}
+              onTirarEspolio={mestre ? (e) => salvar({ ...dados, relatorio: { ...dados.relatorio, espolio: (dados.relatorio.espolio ?? []).filter((x) => x.id !== e.id) } }) : null}
+            />
           </div>
         ) : (
           <Palco

@@ -5,8 +5,9 @@ import { useRolagem } from '../../../../components/Dados/rolagem';
 import { api } from '../../../../services/api';
 import { useAoMudar } from '../../../../services/tempoReal';
 import {
-  comOItem, ITEM_NOVO, itemDoLivro, semOItem, temDano, TIPOS_DE_ITEM,
+  ITEM_NOVO, itemDoLivro, temDano, TIPOS_DE_ITEM,
 } from '../../../../sistemas/ordemParanormal/itensCampanha';
+import { entregarItem, tirarDoDono } from './entregar';
 import { pedidoDano } from '../../../../sistemas/ordemParanormal/rolagens';
 import CartaItem from './CartaItem';
 import DoLivro from './DoLivro';
@@ -69,24 +70,11 @@ export default function Itens({ campanha }) {
     return salvo;
   }
 
-  // Tira o item da ficha de quem está com ele (se a ficha ainda existir)
-  async function tirarDoDono(dono) {
-    try {
-      const ficha = await api.buscarFicha(dono.fichaId);
-      await api.atualizarFicha(ficha.id, { dados: semOItem(ficha.dados, dono) });
-    } catch {
-      // ficha apagada: nada a tirar
-    }
-  }
-
   async function entregar(item, fichaId) {
     try {
       setErro('');
-      if (item.dados.dono) await tirarDoDono(item.dados.dono);
-      const ficha = await api.buscarFicha(fichaId);
-      const { mudancas, dono } = comOItem(ficha.dados, item, ficha);
-      await api.atualizarFicha(ficha.id, { dados: mudancas });
-      const salvo = await salvar({ ...item, dados: { ...item.dados, dono } });
+      const salvo = await entregarItem(item, fichaId);
+      setItens((lista) => lista.map((i) => (i.id === salvo.id ? salvo : i)));
       setJanela({ modo: 'ver', item: salvo });
     } catch (e) {
       setErro(e.message);
