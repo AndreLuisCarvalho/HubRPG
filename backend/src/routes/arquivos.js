@@ -23,10 +23,10 @@ const lerDados = (a) => {
 };
 const trancado = (d) => Boolean(d.senha) && !d.destrancado;
 
-// Conteúdo: texto comum, ou em data URL só imagem e PDF (nada de "data:text/html", que rodaria no site)
+// Conteúdo: texto comum, ou em data URL só imagem, PDF e áudio (nada de "data:text/html", que rodaria no site)
 const conteudoAceito = (c) => {
   const s = String(c ?? '');
-  return !s.startsWith('data:') || /^data:(image\/[\w.+-]+|application\/pdf)[;,]/i.test(s);
+  return !s.startsWith('data:') || /^data:(image\/[\w.+-]+|application\/pdf|audio\/(mpeg|mp3|ogg|wav|x-wav|wave|mp4|x-m4a|aac|webm))[;,]/i.test(s);
 };
 
 // Como o jogador vê o arquivo (null = não vê)

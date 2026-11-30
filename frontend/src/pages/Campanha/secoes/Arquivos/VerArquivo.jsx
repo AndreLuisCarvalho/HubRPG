@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../../../services/api';
+import { tocarAqui } from '../../SomParaTodos';
 import { estadoDo, trechosDoTexto, TIPOS } from './regras';
 import styles from './Arquivos.module.scss';
 
@@ -13,6 +14,16 @@ function blobDe(dataUrl) {
 }
 
 const ehAudio = (url) => /\.(mp3|ogg|wav|m4a)(\?|$)/i.test(url);
+
+// O mestre toca (ou para) o áudio na tela de todos; nesta aba toca na hora, sem esperar o aviso
+async function tocarParaTodos(arquivo, conteudo) {
+  try {
+    await api.tocarParaTodos(arquivo.campanha_id, conteudo ? arquivo.id : null);
+    tocarAqui(conteudo ? { arquivoId: arquivo.id, titulo: arquivo.titulo, conteudo } : null);
+  } catch (e) {
+    window.alert(`Não foi possível: ${e.message}`);
+  }
+}
 
 /**
  * O arquivo aberto: busca o conteúdo (a lista não traz) e mostra conforme o tipo.
@@ -73,6 +84,19 @@ export default function VerArquivo({ arquivo, sessao, mestre, acoes }) {
         <div className={styles.pdf}>
           <iframe src={pdf} title={arquivo.titulo} />
           <a href={pdf} target="_blank" rel="noreferrer">Abrir o PDF em outra aba ↗</a>
+        </div>
+      )}
+
+      {conteudo && dados.tipo === 'audio' && (
+        <div className={styles.audio}>
+          <span className={styles.disco} aria-hidden="true">♫</span>
+          <audio src={conteudo} controls preload="metadata" />
+          {mestre && (
+            <div className={styles.paraTodos}>
+              <button type="button" className={styles.primario} onClick={() => tocarParaTodos(arquivo, conteudo)}>📢 Tocar para todos</button>
+              <button type="button" onClick={() => tocarParaTodos(arquivo, null)}>■ Parar para todos</button>
+            </div>
+          )}
         </div>
       )}
 

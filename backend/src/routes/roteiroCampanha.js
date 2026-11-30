@@ -49,29 +49,35 @@ router.get('/campanhas/:id/investigacao', async (req, res) => {
 });
 
 /*
- * Pistas do grupo: notas que qualquer um da campanha prende no mural (o jogador anota o que achou ou
- * desconfia). Todos veem, com o nome do agente de quem anotou; só o autor e o mestre apagam.
+ * Notas do mural: cada um prende as suas. Nascem privadas ("Só eu": só o autor vê, nem o mestre) e o
+ * autor escolhe mostrar para a equipe (todos veem, com o nome do agente). Só o autor muda a
+ * visibilidade; apagam o autor e, nas da equipe, o mestre.
  * missaoId: uma das missões que já estão no mural, ou null ("Anotações do grupo").
  */
 router.get('/campanhas/:id/pistas-do-grupo', async (req, res) => {
   const campanhaId = Number(req.params.id);
   const linhas = await db.all(
-    `SELECT p.id, p.missao_id, p.usuario_id, p.texto, p.criado_em, u.nome AS conta,
+    `SELECT p.id, p.missao_id, p.usuario_id, p.texto, p.privada, p.criado_em, u.nome AS conta,
             (SELECT f.nome FROM fichas f WHERE f.campanha_id = p.campanha_id AND f.tipo = 'jogador' AND f.dono_id = p.usuario_id ORDER BY f.id LIMIT 1) AS agente,
             (SELECT m.papel FROM membros m WHERE m.campanha_id = p.campanha_id AND m.usuario_id = p.usuario_id) AS papel
      FROM pistas_do_grupo p LEFT JOIN usuarios u ON u.id = p.usuario_id
-     WHERE p.campanha_id = ? ORDER BY p.id`,
-    campanhaId,
+     WHERE p.campanha_id = ? AND (p.privada = 0 OR p.usuario_id = ?) ORDER BY p.id`,
+    campanhaId, req.usuario.id,
   );
-  res.json(linhas.map((l) => ({
-    id: l.id,
-    missaoId: l.missao_id,
-    texto: l.texto,
-    criadoEm: l.criado_em,
-    autor: l.papel === 'mestre' ? 'Mestre' : (l.agente || l.conta || 'Jogador'),
-    doMestre: l.papel === 'mestre',
-    podeApagar: ehMestre(req) || l.usuario_id === req.usuario.id,
-  })));
+  res.json(linhas.map((l) => {
+    const minha = l.usuario_id === req.usuario.id;
+    return {
+      id: l.id,
+      missaoId: l.missao_id,
+      texto: l.texto,
+      criadoEm: l.criado_em,
+      autor: l.papel === 'mestre' ? 'Mestre' : (l.agente || l.conta || 'Jogador'),
+      doMestre: l.papel === 'mestre',
+      privada: Boolean(l.privada),
+      minha,
+      podeApagar: minha || (ehMestre(req) && !l.privada),
+    };
+  }));
 });
 
 router.post('/campanhas/:id/pistas-do-grupo', async (req, res) => {
@@ -80,16 +86,27 @@ router.post('/campanhas/:id/pistas-do-grupo', async (req, res) => {
   if (!texto) return res.status(400).json({ erro: 'Escreva a pista' });
   let missaoId = Number(req.body?.missaoId) || null;
   if (missaoId && !(await db.get('SELECT id FROM missoes WHERE id = ? AND campanha_id = ?', missaoId, campanhaId))) missaoId = null;
+  // Sem dizer nada, nasce privada
+  const privada = req.body?.privada === false ? 0 : 1;
   const r = await db.run(
-    'INSERT INTO pistas_do_grupo (campanha_id, missao_id, usuario_id, texto) VALUES (?, ?, ?, ?)',
-    campanhaId, missaoId, req.usuario.id, texto,
+    'INSERT INTO pistas_do_grupo (campanha_id, missao_id, usuario_id, texto, privada) VALUES (?, ?, ?, ?, ?)',
+    campanhaId, missaoId, req.usuario.id, texto, privada,
   );
   res.status(201).json({ id: r.lastInsertRowid });
 });
 
-router.delete('/campanhas/:id/pistas-do-grupo/:pistaId', async (req, res) => {
+// Guardar só para mim / mostrar para a equipe (só o autor)
+router.put('/campanhas/:id/pistas-do-grupo/:pistaId', async (req, res) => {
   const pista = await db.get('SELECT usuario_id FROM pistas_do_grupo WHERE id = ? AND campanha_id = ?', Number(req.params.pistaId), Number(req.params.id));
-  if (!pista) return res.status(404).json({ erro: 'Pista não encontrada' });
+  if (!pista || pista.usuario_id !== req.usuario.id) return res.status(404).json({ erro: 'Nota não encontrada' });
+  await db.run('UPDATE pistas_do_grupo SET privada = ? WHERE id = ?', req.body?.privada ? 1 : 0, Number(req.params.pistaId));
+  res.status(204).end();
+});
+
+router.delete('/campanhas/:id/pistas-do-grupo/:pistaId', async (req, res) => {
+  const pista = await db.get('SELECT usuario_id, privada FROM pistas_do_grupo WHERE id = ? AND campanha_id = ?', Number(req.params.pistaId), Number(req.params.id));
+  // A nota privada de outro não existe para quem pede (nem para o mestre)
+  if (!pista || (pista.privada && pista.usuario_id !== req.usuario.id)) return res.status(404).json({ erro: 'Pista não encontrada' });
   if (!ehMestre(req) && pista.usuario_id !== req.usuario.id) return res.status(403).json({ erro: 'Só quem anotou (ou o mestre) apaga' });
   await db.run('DELETE FROM pistas_do_grupo WHERE id = ?', Number(req.params.pistaId));
   res.status(204).end();

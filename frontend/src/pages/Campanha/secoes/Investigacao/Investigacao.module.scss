@@ -7,10 +7,122 @@
   flex: 1;
   min-height: 0;
 
-  // O mural (ou o vazio) pega o resto da altura e rola por dentro
-  > .mural, > .vazio { flex: 1; min-height: 0; }
+  // O mural e o caderno pegam o resto da altura e rolam por dentro
+  > .corpo { flex: 1; min-height: 0; }
 
-  @include celular { flex: none; > .mural, > .vazio { flex: none; } }
+  @include celular { flex: none; > .corpo { flex: none; } }
+}
+
+// Mural à esquerda, o caderno "Só eu" à direita (no celular, o caderno vem antes do mural)
+.corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 14px;
+
+  > .mural, > .vazio { min-height: 0; }
+
+  @include celular {
+    grid-template-columns: minmax(0, 1fr);
+    > .caderno { order: -1; }
+  }
+}
+
+// Quem vê a nota: Só eu / Equipe
+.quem {
+  display: flex;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+  overflow: hidden;
+
+  button {
+    padding: 6px 10px;
+    border: 0;
+    background: var(--superficie);
+    color: var(--texto-suave);
+    font: inherit;
+    font-size: 0.8rem;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &[aria-checked='true'] { background: color-mix(in srgb, var(--cor) 28%, transparent); color: var(--texto); font-weight: 700; }
+    + button { border-left: 1px solid var(--borda); }
+  }
+}
+
+// O caderno "Só eu": folhas pautadas
+.caderno {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 14px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--superficie);
+  overflow-y: auto;
+
+  h2 {
+    @include rotulo-campo;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    small { padding: 0 6px; border-radius: 8px; background: var(--borda); font-size: 0.7rem; }
+  }
+
+  ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+
+  li {
+    display: grid;
+    gap: 6px;
+    padding: 10px 10px 8px;
+    border-left: 3px solid #5d8fd6;
+    border-radius: 2px;
+    background:
+      repeating-linear-gradient(transparent 0 21px, rgba(93, 143, 214, 0.18) 21px 22px),
+      #eef2f8;
+    color: #1f2633;
+
+    p { font-size: 0.86rem; line-height: 22px; white-space: pre-wrap; word-break: break-word; }
+    small { @include fonte-ficha; font-size: 0.64rem; letter-spacing: 0.06em; color: #4b5a73; }
+  }
+}
+
+.dicaCaderno, .semNotas { font-size: 0.78rem; color: var(--texto-suave); }
+
+.acoesNota {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+
+  button {
+    padding: 4px 8px;
+    border: 1px solid #5d8fd6;
+    border-radius: 3px;
+    background: none;
+    color: #234a85;
+    font: inherit;
+    font-size: 0.74rem;
+    cursor: pointer;
+
+    &:hover { background: rgba(93, 143, 214, 0.15); }
+  }
+
+  .apagarNota { margin-left: auto; border-color: transparent; color: #6b7280; }
+}
+
+// A minha nota no mural: voltar a ser só minha
+.guardar {
+  justify-self: start;
+  padding: 2px 6px;
+  border: 1px solid rgba(91, 69, 16, 0.4);
+  border-radius: 3px;
+  background: none;
+  color: #5b4510;
+  font: inherit;
+  font-size: 0.68rem;
+  cursor: pointer;
+
+  &:hover { background: rgba(0, 0, 0, 0.08); }
 }
 
 .topo {
@@ -55,7 +167,7 @@
     &:disabled { opacity: 0.45; cursor: default; }
   }
 
-  @include celular { flex-wrap: wrap; > input { flex-basis: 100%; } }
+  @include celular { flex-wrap: wrap; > input { flex-basis: 100%; } > button { flex: 1; } }
 }
 
 .onde { width: 220px; @include celular { flex: 1; width: auto; } }

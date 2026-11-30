@@ -10,8 +10,23 @@ export const TIPOS = {
   texto: { nome: 'Texto', icone: '¶' },
   imagem: { nome: 'Imagem', icone: '◩' },
   pdf: { nome: 'PDF', icone: '▤' },
+  audio: { nome: 'Áudio', icone: '♫' },
   link: { nome: 'Link', icone: '↗' },
 };
+
+export const AUDIO_MAXIMO = 3 * 1024 * 1024;   // 3 MB (~4 MB em texto, perto do limite de 4,4 MB da requisição)
+
+/** Lê um áudio do PC (MP3, OGG, WAV, M4A) em data URL */
+export function lerAudio(arquivo) {
+  return new Promise((resolver, rejeitar) => {
+    if (!arquivo.type.startsWith('audio/')) return rejeitar(new Error('Escolha um arquivo de áudio (MP3, OGG, WAV ou M4A)'));
+    if (arquivo.size > AUDIO_MAXIMO) return rejeitar(new Error('Áudio grande demais: o limite é 3 MB'));
+    const leitor = new FileReader();
+    leitor.onload = () => resolver(leitor.result);
+    leitor.onerror = () => rejeitar(new Error('Não foi possível ler o áudio'));
+    leitor.readAsDataURL(arquivo);
+  });
+}
 
 export const ARQUIVO_NOVO = {
   titulo: '',

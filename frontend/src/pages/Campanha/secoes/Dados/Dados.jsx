@@ -7,6 +7,7 @@ import { guardarImagemDoDado, imagemDoDado, useVersaoDasImagens } from '../../..
 import Seletor from '../../../../components/Seletor/Seletor';
 import EnviarImagemDoDado from './EnviarImagemDoDado';
 import { api } from '../../../../services/api';
+import { useConta } from '../../../../conta/conta';
 import styles from './Dados.module.scss';
 
 const TIPOS = { jogador: 'Jogador', npc: 'NPC', monstro: 'Monstro' };
@@ -16,67 +17,59 @@ const GRUPOS = [
 ];
 
 /**
- * Kits de dados de cada ficha: d4, d6, d8, d10, d12, d20 e d100, cada peça com a sua cor ou skin.
- * Fica em ficha.dados.dado = { kits: [{ nome, kit }, ×3], ativo, kit }: "kit" é a cópia do kit em
- * uso, o que todas as rolagens leem (as fichas antigas, só com "kit", continuam valendo).
+ * Kits de dados: d4, d6, d8, d10, d12, d20 e d100, cada peça com a sua cor, skin ou imagem própria.
+ * - "Meus dados": os 3 kits da CONTA (do e-mail). Valem em todos os agentes dela, em todas as
+ *   campanhas, e só a própria conta mexe. O servidor copia o kit em uso para cada agente
+ *   (ficha.dados.dado.kit), que é o que as rolagens leem.
+ * - O mestre também monta os kits das fichas sem dono (NPCs, monstros), em ficha.dados.dado.
+ * Formato: { kits: [{ nome, kit }, ×3], ativo, kit } ("kit" é a cópia do kit em uso).
  */
 export default function Dados({ campanha }) {
-  const [fichas, setFichas] = useState(null);
+  const { usuario } = useConta();
+  const mestre = campanha.papel === 'mestre';
+  const [conta, setConta] = useState(null);   // { dado, imagens: [ids] }
+  const [fichas, setFichas] = useState(mestre ? null : []);
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useSearchParams();
   const { rolar } = useRolagem();
-  const salvando = useRef({});   // um temporizador por ficha (salva 350ms depois da última mudança)
+  const salvando = useRef({});   // um temporizador por kit (salva 350ms depois da última mudança)
 
   useEffect(() => {
     const efeito = { ativo: true };
-    // O jogador monta só o kit do próprio agente (os dos outros vêm só no básico)
-    api.listarFichas(campanha.id)
-      .then((f) => efeito.ativo && setFichas(f.filter((x) => !x.basica)))
+    api.meuDado()
+      .then((c) => efeito.ativo && setConta(c))
       .catch((e) => efeito.ativo && setErro(e.message));
+    // O mestre monta também as fichas sem dono (NPCs e monstros; os agentes usam o kit da conta do jogador)
+    if (mestre) {
+      api.listarFichas(campanha.id)
+        .then((f) => efeito.ativo && setFichas(f.filter((x) => !x.basica && !x.dono_id)))
+        .catch((e) => efeito.ativo && setErro(e.message));
+    }
     return () => { efeito.ativo = false; };
-  }, [campanha.id]);
+  }, [campanha.id, mestre]);
+
+  // O que está aberto: 'conta' ou o id de uma ficha sem dono
+  const escolhida = busca.get('ficha');
+  const fichaAberta = escolhida && escolhida !== 'conta' ? (fichas ?? []).find((f) => f.id === Number(escolhida)) : null;
+  const chave = fichaAberta ? fichaAberta.id : 'conta';   // onde ficam as imagens próprias
 
   // Imagens próprias da ficha aberta (só os ids; cada imagem vem do cache de imagensDeDado)
-  const fichaIdAtual = fichas ? (fichas.find((f) => f.id === Number(busca.get('ficha'))) ?? fichas[0])?.id : null;
-  const [imagens, setImagens] = useState({ ficha: null, ids: [] });
+  const [imagensFicha, setImagensFicha] = useState({ ficha: null, ids: [] });
   const [enviando, setEnviando] = useState(false);
   useVersaoDasImagens();   // redesenha as miniaturas quando uma imagem termina de carregar
   useEffect(() => {
-    if (!fichaIdAtual) return undefined;
+    if (!fichaAberta) return undefined;
     const efeito = { ativo: true };
-    api.listarImagensDado(fichaIdAtual)
-      .then((ids) => efeito.ativo && setImagens({ ficha: fichaIdAtual, ids }))
-      .catch(() => efeito.ativo && setImagens({ ficha: fichaIdAtual, ids: [] }));
+    api.listarImagensDado(fichaAberta.id)
+      .then((ids) => efeito.ativo && setImagensFicha({ ficha: fichaAberta.id, ids }))
+      .catch(() => efeito.ativo && setImagensFicha({ ficha: fichaAberta.id, ids: [] }));
     return () => { efeito.ativo = false; };
-  }, [fichaIdAtual]);
+  }, [fichaAberta?.id]);
 
-  if (erro && !fichas) return <p className="erro">{erro}</p>;
-  if (!fichas) return <p className={styles.carregando}>Carregando…</p>;
+  if (erro && (!conta || !fichas)) return <p className="erro">{erro}</p>;
+  if (!conta || !fichas) return <p className={styles.carregando}>Carregando…</p>;
 
-  const topo = (
-    <header className={styles.topo}>
-      <h1>Dados</h1>
-      <p>Cada ficha tem até 3 kits (d4, d6, d8, d10, d12, d20 e d100, cada peça com a sua cor ou skin); o kit em uso vale em todas as rolagens dela.</p>
-    </header>
-  );
-
-  // Sem ficha nenhuma (campanha nova, ou jogador ainda sem agente): só o aviso, nada de kit para ler
-  if (fichas.length === 0) {
-    return (
-      <section className={styles.pagina}>
-        {topo}
-        {erro && <p className="erro">{erro}</p>}
-        <p className={styles.vazio}>
-          {campanha.papel === 'mestre'
-            ? 'Crie uma ficha (jogador, NPC ou monstro) para montar o kit dela.'
-            : 'Crie o seu agente em Jogadores para montar o kit de dados dele.'}
-        </p>
-      </section>
-    );
-  }
-
-  const ficha = fichas.find((f) => f.id === Number(busca.get('ficha'))) ?? fichas[0];
-  const { kits, ativo } = kitsDaFicha(ficha?.dados?.dado);
+  const { kits, ativo } = kitsDaFicha(fichaAberta ? fichaAberta.dados?.dado : conta.dado);
   // O kit que está sendo montado (não precisa ser o que está em uso)
   const editando = [0, 1, 2].includes(Number(busca.get('kit'))) && busca.get('kit') !== null ? Number(busca.get('kit')) : ativo;
   const estilo = { kit: kits[editando].kit };
@@ -90,10 +83,19 @@ export default function Dados({ campanha }) {
     setBusca(proxima, { replace: true });
   };
 
+  const titulo = fichaAberta ? fichaAberta.nome : usuario.nome;
+
   function salvar(novo) {
-    const id = ficha.id;
+    clearTimeout(salvando.current[chave]);
+    if (!fichaAberta) {
+      setConta((c) => ({ ...c, dado: novo }));
+      salvando.current.conta = setTimeout(() => {
+        api.salvarMeuDado(novo).catch((e) => setErro(`Não foi possível salvar: ${e.message}`));
+      }, 350);
+      return;
+    }
+    const id = fichaAberta.id;
     setFichas((lista) => lista.map((f) => (f.id === id ? { ...f, dados: { ...f.dados, dado: novo } } : f)));
-    clearTimeout(salvando.current[id]);
     salvando.current[id] = setTimeout(() => {
       api.atualizarFicha(id, { dados: { dado: novo } }).catch((e) => setErro(`Não foi possível salvar: ${e.message}`));
     }, 350);
@@ -115,28 +117,41 @@ export default function Dados({ campanha }) {
   // que já usavam uma (cada uma mantém a cor da aresta)
   const usarImagem = (id) => mudarKit((k) => {
     const completo = kitAtual();
-    const novo = Object.fromEntries(Object.entries(completo).map(([chave, p]) => (
-      [chave, p?.imagem ? { ...p, imagem: id, ficha: ficha.id } : p]
+    const novo = Object.fromEntries(Object.entries(completo).map(([nomePeca, p]) => (
+      [nomePeca, p?.imagem ? { ...p, imagem: id, ficha: chave } : p]
     )));
-    return { ...k, kit: { ...novo, [`d${peca}`]: { imagem: id, ficha: ficha.id } } };
+    return { ...k, kit: { ...novo, [`d${peca}`]: { imagem: id, ficha: chave } } };
   });
   // A imagem que este kit usa (se usa alguma)
   const imagemDoKit = Object.values(kits[editando].kit).find((p) => p?.imagem)?.imagem ?? null;
-  const idsDaFicha = imagens.ficha === ficha.id ? imagens.ids : [];
+  const idsDaFicha = fichaAberta ? (imagensFicha.ficha === fichaAberta.id ? imagensFicha.ids : []) : conta.imagens;
 
   async function enviarImagem(dataUrl) {
-    const { id } = await api.enviarImagemDado(ficha.id, dataUrl);
-    guardarImagemDoDado(ficha.id, id, dataUrl);
-    setImagens((atual) => ({ ficha: ficha.id, ids: [...(atual.ficha === ficha.id ? atual.ids : []), id] }));
+    if (fichaAberta) {
+      const { id } = await api.enviarImagemDado(fichaAberta.id, dataUrl);
+      guardarImagemDoDado(fichaAberta.id, id, dataUrl);
+      setImagensFicha((atual) => ({ ficha: fichaAberta.id, ids: [...(atual.ficha === fichaAberta.id ? atual.ids : []), id] }));
+      usarImagem(id);
+      return;
+    }
+    const { id } = await api.enviarMinhaImagemDado(dataUrl);
+    guardarImagemDoDado('conta', id, dataUrl);
+    setConta((c) => ({ ...c, imagens: [...c.imagens, id] }));
     usarImagem(id);
   }
 
   async function apagarImagem(id) {
     if (!window.confirm('Apagar esta imagem? As peças que usam ela voltam para a cor.')) return;
     try {
-      await api.apagarImagemDado(ficha.id, id);
-      setImagens((atual) => ({ ...atual, ids: atual.ids.filter((x) => x !== id) }));
-      if (escolha.imagem === id) mudarPeca({ cor: COR_PADRAO });
+      if (fichaAberta) {
+        await api.apagarImagemDado(fichaAberta.id, id);
+        setImagensFicha((atual) => ({ ...atual, ids: atual.ids.filter((x) => x !== id) }));
+        if (escolha.imagem === id) mudarPeca({ cor: COR_PADRAO });
+      } else {
+        // O servidor já tira a imagem de todas as peças dos kits da conta
+        await api.apagarMinhaImagemDado(id);
+        setConta(await api.meuDado());
+      }
     } catch (e) {
       setErro(`Não foi possível apagar: ${e.message}`);
     }
@@ -144,10 +159,10 @@ export default function Dados({ campanha }) {
 
   // Testes: a peça escolhida (o d20 num teste, as outras num dano) e o kit inteiro de uma vez
   const testarPeca = () => rolar(peca === 20
-    ? { titulo: ficha.nome, subtitulo: 'Teste do d20', formula: '3d20', tipo: 'teste', estilo }
-    : { titulo: ficha.nome, subtitulo: `Teste do d${peca}`, partes: [{ formula: `2d${peca}` }], tipo: 'dano', estilo });
+    ? { titulo, subtitulo: 'Teste do d20', formula: '3d20', tipo: 'teste', estilo }
+    : { titulo, subtitulo: `Teste do d${peca}`, partes: [{ formula: `2d${peca}` }], tipo: 'dano', estilo });
   const testarKit = () => rolar({
-    titulo: ficha.nome,
+    titulo,
     subtitulo: 'O kit inteiro',
     partes: [{ formula: KIT.map((l) => `1d${l}`).join('+') }],
     tipo: 'dano',
@@ -156,7 +171,14 @@ export default function Dados({ campanha }) {
 
   return (
     <section className={styles.pagina}>
-      {topo}
+      <header className={styles.topo}>
+        <h1>Dados</h1>
+        <p>
+          {fichaAberta
+            ? `Kits de ${fichaAberta.nome}: até 3 (d4, d6, d8, d10, d12, d20 e d100, cada peça com a sua cor ou skin); o kit em uso vale nas rolagens dela.`
+            : 'Seus kits são da sua conta: só você vê e mexe aqui, e o kit em uso vale em todos os seus agentes, em todas as campanhas. Na mesa, todos veem a skin quando você rola.'}
+        </p>
+      </header>
 
       {erro && <p className="erro">{erro}</p>}
 
@@ -175,25 +197,31 @@ export default function Dados({ campanha }) {
 
             {/* Ficha e kits embaixo da vitrine, lado a lado */}
             <div className={styles.fichaEKits}>
-            <div className={styles.bloco}>
-              <h2>Ficha</h2>
-              <Seletor
-                rotulo="Ficha"
-                valor={ficha.id}
-                opcoes={fichas.map((f) => ({ valor: f.id, rotulo: f.nome, detalhe: TIPOS[f.tipo] }))}
-                onMudar={(id) => {
-                  const proxima = new URLSearchParams(busca);
-                  proxima.set('ficha', String(id));
-                  proxima.delete('kit');   // a outra ficha abre no kit em uso dela
-                  setBusca(proxima, { replace: true });
-                }}
-              />
-            </div>
+            {/* O mestre escolhe entre os próprios dados e os das fichas sem dono */}
+            {mestre && fichas.length > 0 && (
+              <div className={styles.bloco}>
+                <h2>De quem</h2>
+                <Seletor
+                  rotulo="De quem são os dados"
+                  valor={fichaAberta ? fichaAberta.id : 'conta'}
+                  opcoes={[
+                    { valor: 'conta', rotulo: 'Meus dados', detalhe: 'Conta' },
+                    ...fichas.map((f) => ({ valor: f.id, rotulo: f.nome, detalhe: TIPOS[f.tipo] })),
+                  ]}
+                  onMudar={(id) => {
+                    const proxima = new URLSearchParams(busca);
+                    proxima.set('ficha', String(id));
+                    proxima.delete('kit');   // a outra ficha abre no kit em uso dela
+                    setBusca(proxima, { replace: true });
+                  }}
+                />
+              </div>
+            )}
 
-            {/* Três kits por ficha: um em uso nas rolagens, os outros guardados para trocar */}
+            {/* Três kits: um em uso nas rolagens, os outros guardados para trocar */}
             <div className={styles.bloco}>
-              <h2>Kits da ficha</h2>
-              <div className={styles.kits} role="tablist" aria-label="Kits da ficha">
+              <h2>{fichaAberta ? 'Kits da ficha' : 'Meus kits'}</h2>
+              <div className={styles.kits} role="tablist" aria-label={fichaAberta ? 'Kits da ficha' : 'Meus kits'}>
                 {kits.map((k, i) => (
                   <button
                     key={i}
@@ -283,7 +311,7 @@ export default function Dados({ campanha }) {
                 )}
                 <div className={styles.skins}>
                   {idsDaFicha.map((id) => {
-                    const img = imagemDoDado(ficha.id, id);
+                    const img = imagemDoDado(chave, id);
                     return (
                       <div key={id} className={styles.personalizada}>
                         <button
