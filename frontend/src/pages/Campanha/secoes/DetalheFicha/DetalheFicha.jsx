@@ -67,7 +67,7 @@ export default function DetalheFicha({ campanha }) {
 
   const voltar = VOLTAR_PARA[ficha.tipo] ?? VOLTAR_PARA.jogador;
   const linkVoltar = (
-    <Link to={`/campanha/${campanha.id}/${voltar.caminho}`} className={styles.voltar}>
+    <Link to={`/campanha/${campanha.endereco}/${voltar.caminho}`} className={styles.voltar}>
       ← {voltar.rotulo}
     </Link>
   );

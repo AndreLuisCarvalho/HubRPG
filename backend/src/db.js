@@ -1,5 +1,5 @@
 import { createClient } from '@libsql/client';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
  
@@ -195,6 +195,9 @@ async function iniciar() {
   // Código para entrar na campanha como jogador ("K7Q-2MX")
   await adicionarColuna('campanhas', 'codigo', 'TEXT');
   await db.run('CREATE UNIQUE INDEX IF NOT EXISTS campanhas_codigo ON campanhas (codigo)');
+  // Endereço na URL (/campanha/<md5>), no lugar do número
+  await adicionarColuna('campanhas', 'endereco', 'TEXT');
+  await db.run('CREATE UNIQUE INDEX IF NOT EXISTS campanhas_endereco ON campanhas (endereco)');
   // Conta do jogador que usa o agente (null = do mestre)
   await adicionarColuna('fichas', 'dono_id', 'INTEGER');
   // Tela de Contas: conta bloqueada pelo dono do site (não entra e não ocupa vaga) e último acesso
@@ -253,6 +256,21 @@ async function iniciar() {
   for (const { id } of await db.all('SELECT id FROM campanhas WHERE codigo IS NULL')) {
     await db.run('UPDATE campanhas SET codigo = ? WHERE id = ?', await codigoLivre(), id);
   }
+  // Endereço da campanha na URL (/campanha/<md5>): as campanhas antigas ganham o delas agora
+  for (const { id, nome } of await db.all('SELECT id, nome FROM campanhas WHERE endereco IS NULL')) {
+    await db.run('UPDATE campanhas SET endereco = ? WHERE id = ?', gerarEndereco(id, nome), id);
+  }
+}
+
+/*
+ * Endereço da campanha na URL: MD5 do id + nome + o segredo do servidor + um sorteio, gerado UMA vez
+ * (ao criar) e guardado. Renomear não muda o link, dois nomes iguais nunca colidem e ninguém calcula
+ * o endereço de outra campanha a partir do nome.
+ */
+export function gerarEndereco(id, nome) {
+  return createHash('md5')
+    .update(`${id}:${nome}:${process.env.SESSAO_SEGREDO ?? ''}:${randomBytes(16).toString('hex')}`)
+    .digest('hex');
 }
  
 // Promessa que termina quando o banco está pronto (o server.js espera por ela)

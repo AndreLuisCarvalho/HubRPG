@@ -10,7 +10,8 @@ export default function App() {
     <Suspense fallback={null}>
       <Routes>
         <Route path="/" element={<MenuCampanhas />} />
-        <Route path="/campanha/:id/*" element={<Campanha />} />
+        {/* /campanha/<md5>: o endereço fixo da campanha (o número não abre mais) */}
+        <Route path="/campanha/:endereco/*" element={<Campanha />} />
       </Routes>
     </Suspense>
   );

@@ -36,7 +36,7 @@ const GRUPOS = [
 ];
 
 export default function MenuCampanha({ campanha }) {
-  const base = `/campanha/${campanha.id}`;
+  const base = `/campanha/${campanha.endereco}`;
   const mestre = campanha.papel === 'mestre';
   // No celular a lista vira uma gaveta; no PC ela fica sempre à mostra
   const [aberto, setAberto] = useState(false);

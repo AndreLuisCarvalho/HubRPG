@@ -25,18 +25,21 @@ const Roteiro = lazy(() => import('./secoes/Roteiro/Roteiro'));   // só o mestr
 const Investigacao = lazy(() => import('./secoes/Investigacao/Investigacao'));
 
 export default function Campanha() {
-  const { id } = useParams();
+  const { endereco } = useParams();
   const navigate = useNavigate();
   const [campanha, setCampanha] = useState(null);
   const [erro, setErro] = useState('');
 
   useEffect(() => {
-    // O papel (mestre/jogador) fica anotado antes das seções abrirem: elas leem a visão por ele
-    api.buscarCampanha(id).then((c) => {
+    // Pelo endereço da URL (só o exato abre). O papel (mestre/jogador) fica anotado antes das
+    // seções abrirem: elas leem a visão por ele
+    setCampanha(null);
+    setErro('');
+    api.campanhaPorEndereco(endereco).then((c) => {
       definirPapel(c.id, c.papel);
       setCampanha(c);
     }).catch((e) => setErro(e.message));
-  }, [id]);
+  }, [endereco]);
 
     useEffect(() => {
     function aoTeclar(e) {
