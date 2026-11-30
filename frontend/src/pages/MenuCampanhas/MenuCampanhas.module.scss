@@ -159,12 +159,11 @@
 
 .cor input { width: 56px; height: 38px; padding: 2px; }
 
-.codigo {
-  font-size: 1.6rem !important;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  text-align: center;
-  text-transform: uppercase;
+.campoCodigo {
+  display: grid;
+  gap: 8px;
+
+  > span { @include rotulo-campo; }
 }
 
 .lista {

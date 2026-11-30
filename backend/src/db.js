@@ -217,6 +217,15 @@ async function iniciar() {
     dados       TEXT DEFAULT '{}',
     criado_em   TEXT DEFAULT CURRENT_TIMESTAMP
   )`);
+  // Pistas do grupo: notas que os jogadores (e o mestre) prendem no mural de Investigação
+  await db.run(`CREATE TABLE IF NOT EXISTS pistas_do_grupo (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    campanha_id INTEGER NOT NULL,
+    missao_id   INTEGER,
+    usuario_id  INTEGER NOT NULL,
+    texto       TEXT NOT NULL DEFAULT '',
+    criado_em   TEXT DEFAULT CURRENT_TIMESTAMP
+  )`);
   // Roteiro da campanha (o quadro geral do mestre): um por campanha
   await db.run(`CREATE TABLE IF NOT EXISTS roteiros_campanha (
     campanha_id INTEGER PRIMARY KEY,

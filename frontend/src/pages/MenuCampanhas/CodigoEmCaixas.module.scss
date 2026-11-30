@@ -1,0 +1,33 @@
+@use '../../styles/mixins' as *;
+
+.codigo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+// ".codigo .caixa": vence o estilo genérico de input do formulário em volta
+.codigo .caixa {
+  width: 2.6rem;
+  height: 3.1rem;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--texto);
+  @include fonte-ficha;
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  caret-color: var(--cor, #d9a54a);
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &:focus { border-color: var(--cor, #d9a54a); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor, #d9a54a) 25%, transparent); outline: none; }
+
+  @media (max-width: 380px) { width: 2.2rem; height: 2.8rem; font-size: 1.3rem; }
+}
+
+.hifen { font-size: 1.4rem; color: var(--texto-suave); }

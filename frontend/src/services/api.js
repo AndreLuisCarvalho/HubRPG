@@ -74,7 +74,6 @@ export const api = {
   atualizarCampanha: (id, dados) => requisicao(`/campanhas/${id}`, { method: 'PUT', body: dados }),
   // Fundo da campanha no menu: { fundo } (data URL; '' = sem fundo). Para trocar: atualizarCampanha(id, { mapa })
   fundoDaCampanha: (id) => requisicao(`/campanhas/${id}/fundo`),
-  novoCodigo: (id) => requisicao(`/campanhas/${id}/codigo`, { method: 'POST' }),
   listarMembros: (id) => requisicao(`/campanhas/${id}/membros`),
   tirarMembro: (id, usuarioId) => requisicao(`/campanhas/${id}/membros/${usuarioId}`, { method: 'DELETE' }),
   // Tempo real: { ligado, canal, token } (ligado = false quando o servidor não tem o Ably configurado)
@@ -154,6 +153,9 @@ export const api = {
 
   // Roteiro do mestre: missões ("dados" entra e sai como objeto)
   listarMissoes: async (campanhaId) => (await requisicao(`/campanhas/${campanhaId}/missoes`)).map(lerItem),
+  pistasDoGrupo: (campanhaId) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo`),
+  criarPistaDoGrupo: (campanhaId, pista) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo`, { method: 'POST', body: pista }),
+  apagarPistaDoGrupo: (campanhaId, id) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo/${id}`, { method: 'DELETE' }),
   criarMissao: async (campanhaId, missao) =>
     lerItem(await requisicao(`/campanhas/${campanhaId}/missoes`, { method: 'POST', body: escreverMissao(missao) })),
   atualizarMissao: async (id, missao) =>

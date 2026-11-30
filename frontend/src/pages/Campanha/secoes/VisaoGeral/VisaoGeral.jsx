@@ -56,7 +56,7 @@ export default function VisaoGeral({ campanha, onAtualizar }) {
         <Sessoes campanha={campanha} sessoes={sessoes} />
         {/* Coluna da direita: o mapa onde o grupo está (se houver) e o grupo */}
         <div className={styles.coluna}>
-          {campanha.papel === 'mestre' && <Mesa campanha={campanha} onAtualizar={onAtualizar} />}
+          {campanha.papel === 'mestre' && <Mesa campanha={campanha} />}
           <MapaAtual campanha={campanha} agentes={agentes} />
           <Grupo agentes={agentes} />
         </div>
@@ -326,7 +326,7 @@ function Grupo({ agentes }) {
 /* ---------------------------------------------------------------- */
 /* Mesa (só o mestre): o código para os jogadores e quem já entrou  */
 /* ---------------------------------------------------------------- */
-function Mesa({ campanha, onAtualizar }) {
+function Mesa({ campanha }) {
   const [membros, setMembros] = useState(null);
   const [copiado, setCopiado] = useState(false);
   const [erro, setErro] = useState('');
@@ -344,15 +344,6 @@ function Mesa({ campanha, onAtualizar }) {
       setTimeout(() => setCopiado(false), 1500);
     } catch {
       setErro('Não deu para copiar: selecione o código e copie à mão.');
-    }
-  }
-
-  async function gerarOutro() {
-    if (!window.confirm('Gerar outro código? O atual para de funcionar (quem já entrou continua na campanha).')) return;
-    try {
-      onAtualizar(await api.novoCodigo(campanha.id));
-    } catch (e) {
-      setErro(e.message);
     }
   }
 
@@ -374,7 +365,6 @@ function Mesa({ campanha, onAtualizar }) {
         <b>{campanha.codigo}</b>
         <div>
           <button type="button" onClick={copiar}>{copiado ? 'Copiado!' : 'Copiar'}</button>
-          <button type="button" onClick={gerarOutro}>Gerar outro</button>
         </div>
       </div>
       {erro && <p className="erro">{erro}</p>}
