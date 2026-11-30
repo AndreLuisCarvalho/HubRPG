@@ -175,6 +175,36 @@
   }
 }
 
+// Zona de perigo (no fim do Editar): excluir a campanha
+.perigo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid rgba(231, 110, 110, 0.45);
+  border-radius: 4px;
+  background: rgba(143, 31, 23, 0.12);
+
+  > div { display: grid; gap: 2px; }
+  b { font-size: 0.9rem; color: #e76e6e; }
+  small { font-size: 0.78rem; color: var(--texto-suave); }
+
+  button {
+    padding: 8px 14px;
+    border: 1px solid #c0392b;
+    border-radius: 3px;
+    background: #8f1f17;
+    color: #fff;
+    @include fonte-ficha;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+}
+
 .botoes {
   display: flex;
   justify-content: flex-end;

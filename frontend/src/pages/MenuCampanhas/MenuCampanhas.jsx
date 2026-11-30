@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
 import { CardCampanha, InfoCampanha, PalcoMapa } from '../../components';
 import Modal from '../../components/Modal/Modal';
+import ExcluirCampanha from '../../components/ExcluirCampanha/ExcluirCampanha';
 import { useConta } from '../../conta/conta';
 import { FormEntrar, FormNovaCampanha } from './FormsCampanha';
 import PainelContas from './PainelContas';
@@ -109,6 +110,13 @@ export default function MenuCampanhas() {
           ))}
         </div>
 
+        {/* Só o mestre da campanha selecionada pode excluí-la */}
+        {atual?.papel === 'mestre' && (
+          <button type="button" className={styles.excluir} onClick={() => setJanela('excluir')}>
+            🗑 Excluir “{atual.nome}”
+          </button>
+        )}
+
         <p className={styles.dica}>
           <kbd>↑ ↓</kbd> escolher · <kbd>Enter</kbd> entrar
         </p>
@@ -131,6 +139,17 @@ export default function MenuCampanhas() {
       <Modal aberto={janela === 'entrar'} onFechar={() => setJanela(null)} titulo="Entrar numa campanha" sobretitulo="Como jogador" largura="400px">
         {janela === 'entrar' && <FormEntrar onEntrou={abrirNova} />}
       </Modal>
+      <ExcluirCampanha
+        campanha={atual}
+        aberto={janela === 'excluir'}
+        onFechar={() => setJanela(null)}
+        onExcluida={(apagada) => {
+          setJanela(null);
+          setCampanhas((lista) => lista.filter((c) => c.id !== apagada.id));
+          setAnterior(null);
+          setSelecionada((i) => Math.max(0, Math.min(i, campanhas.length - 2)));
+        }}
+      />
       {usuario.dono && (
         <Modal aberto={janela === 'contas'} onFechar={() => setJanela(null)} titulo="Contas do site" sobretitulo="Só você vê" largura="680px">
           {janela === 'contas' && <PainelContas meuId={usuario.id} />}
