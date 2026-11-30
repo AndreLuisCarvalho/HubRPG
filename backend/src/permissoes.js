@@ -48,6 +48,40 @@ export function fichaDaLuta(ficha) {
   return { ...ficha, dados, daLuta: true };
 }
 
+/*
+ * O que vale quando o JOGADOR salva o combate (ele age na luta e grava o combate inteiro).
+ * Fica como o mestre deixou: o nome, a sessão, se a luta é nos dados físicos, quem está na luta
+ * e, de cada um, se está oculto, o lado e a ficha. Participante novo vindo do jogador é ignorado;
+ * o que faltar no pedido dele volta para a mesma posição.
+ */
+const DO_MESTRE = ['oculto', 'lado', 'fichaId'];
+export function combateDoJogador(corpo, atual) {
+  const lerJson = (t) => {
+    if (t && typeof t === 'object') return t;
+    try { return JSON.parse(t || '{}'); } catch { return null; }
+  };
+  const antes = lerJson(atual.dados) ?? {};
+  const pedido = corpo.dados === undefined ? null : lerJson(corpo.dados);
+  if (!pedido) return {};
+
+  const deAntes = new Map((antes.participantes ?? []).map((p) => [p.id, p]));
+  const participantes = (Array.isArray(pedido.participantes) ? pedido.participantes : [])
+    .filter((p) => p && deAntes.has(p.id))
+    .map((p) => {
+      const original = deAntes.get(p.id);
+      const travado = Object.fromEntries(DO_MESTRE.map((c) => [c, original[c]]));
+      return { ...p, ...travado };
+    });
+  const vieram = new Set(participantes.map((p) => p.id));
+  (antes.participantes ?? []).forEach((p, i) => {
+    if (!vieram.has(p.id)) participantes.splice(Math.min(i, participantes.length), 0, p);
+  });
+
+  const dados = { ...pedido, participantes, dadosFisicos: antes.dadosFisicos };
+  if (antes.dadosFisicos === undefined) delete dados.dadosFisicos;
+  return { dados: JSON.stringify(dados) };
+}
+
 // Na luta o jogador mexe nos recursos de quem está no combate (dano nas ameaças, cura nos aliados)
 const DADOS_DE_COMBATE = ['atuais', 'temporarios', 'contagens', 'pv', 'npc'];
 export const soDadosDeCombate = (corpo) => {

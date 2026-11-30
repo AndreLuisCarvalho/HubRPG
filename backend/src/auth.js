@@ -208,6 +208,13 @@ export async function papelNa(campanhaId, usuarioId) {
  */
 export async function exigirCampanha(req, res, next) {
   const partes = req.path.split('/').filter(Boolean);
+  // Id que não é só dígitos ("58.0", "0x3A", "5.8e1") viraria o mesmo número nas rotas (Number())
+  // sem passar pela conferência abaixo: recusa logo. /campanhas/entrar e /campanhas/endereco/… seguem.
+  const ehItem = partes[0] === 'campanhas' || TABELAS.includes(partes[0]);
+  const semConferir = partes[0] === 'campanhas' && ['entrar', 'endereco'].includes(partes[1]);
+  if (ehItem && partes[1] !== undefined && !semConferir && !/^\d+$/.test(partes[1])) {
+    return res.status(404).json({ erro: 'Não encontrado' });
+  }
   let campanhaId = null;
   if (partes[0] === 'campanhas' && /^\d+$/.test(partes[1] ?? '')) {
     campanhaId = Number(partes[1]);

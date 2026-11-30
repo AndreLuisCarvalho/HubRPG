@@ -23,6 +23,12 @@ const lerDados = (a) => {
 };
 const trancado = (d) => Boolean(d.senha) && !d.destrancado;
 
+// Conteúdo: texto comum, ou em data URL só imagem e PDF (nada de "data:text/html", que rodaria no site)
+const conteudoAceito = (c) => {
+  const s = String(c ?? '');
+  return !s.startsWith('data:') || /^data:(image\/[\w.+-]+|application\/pdf)[;,]/i.test(s);
+};
+
 // Como o jogador vê o arquivo (null = não vê)
 function paraJogador(arquivo) {
   const d = lerDados(arquivo);
@@ -52,6 +58,7 @@ router.post('/campanhas/:campanhaId/arquivos', soMestre, async (req, res) => {
   if (!(await campanhaExiste(campanhaId))) return res.status(404).json({ erro: 'Campanha não encontrada' });
   const { titulo, dados = '{}', conteudo = '' } = req.body ?? {};
   if (!titulo) return res.status(400).json({ erro: 'O campo "titulo" é obrigatório' });
+  if (!conteudoAceito(conteudo)) return res.status(400).json({ erro: 'Arquivo de tipo não aceito' });
 
   const { lastInsertRowid } = await db.run(
     'INSERT INTO arquivos (campanha_id, titulo, dados, conteudo) VALUES (?, ?, ?, ?)',
@@ -85,6 +92,7 @@ router.put('/arquivos/:id', soMestre, async (req, res) => {
   const atual = await buscar(req.params.id);
   if (!atual) return res.status(404).json({ erro: 'Arquivo não encontrado' });
   const { titulo = atual.titulo, dados = atual.dados, conteudo = atual.conteudo } = req.body ?? {};
+  if (!conteudoAceito(conteudo)) return res.status(400).json({ erro: 'Arquivo de tipo não aceito' });
 
   await db.run('UPDATE arquivos SET titulo = ?, dados = ?, conteudo = ? WHERE id = ?', titulo, dados, conteudo, atual.id);
   res.json(await buscar(atual.id));
