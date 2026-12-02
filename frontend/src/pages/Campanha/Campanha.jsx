@@ -8,7 +8,7 @@ import EmBreve from './secoes/EmBreve/EmBreve';
 import styles from './Campanha.module.scss';
 import DetalheFicha from './secoes/DetalheFicha/DetalheFicha';
 import { FundoOutroLado } from '../../components';
-import RolagemProvider from '../../components/Dados/RolagemProvider';
+import RolagemProvider, { baixarDeFundo } from '../../components/Dados/RolagemProvider';
 import { obterSistema } from '../../sistemas';
 import { definirPapel } from './visao';
 import AvisosTempoReal from './AvisosTempoReal';
@@ -21,7 +21,8 @@ const Dados = lazy(() => import('./secoes/Dados/Dados'));   // traz o three.js j
 const Itens = lazy(() => import('./secoes/Itens/Itens'));
 const Arquivos = lazy(() => import('./secoes/Arquivos/Arquivos'));
 const Mapas = lazy(() => import('./secoes/Mapas/Mapas'));
-const Combate = lazy(() => import('./secoes/Combate/Combate'));
+const carregarCombate = () => import('./secoes/Combate/Combate');
+const Combate = lazy(carregarCombate);
 const Roteiro = lazy(() => import('./secoes/Roteiro/Roteiro'));   // só o mestre
 const Investigacao = lazy(() => import('./secoes/Investigacao/Investigacao'));
 
@@ -42,7 +43,12 @@ export default function Campanha() {
     }).catch((e) => setErro(e.message));
   }, [endereco]);
 
-    useEffect(() => {
+  // A tela de Combate (a mais pesada) desce de fundo numa campanha do Ordem: abrir na hora da luta
+  // fica instantâneo. Os dados 3D descem pelo RolagemProvider
+  const temCombate = campanha?.sistema_id === 'ordem-paranormal';
+  useEffect(() => (temCombate ? baixarDeFundo(carregarCombate) : undefined), [temCombate]);
+
+  useEffect(() => {
     function aoTeclar(e) {
       const digitando = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
       const modalAberto = document.querySelector('dialog[open]');   // o Esc é do modal

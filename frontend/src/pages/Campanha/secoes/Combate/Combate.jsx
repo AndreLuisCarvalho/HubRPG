@@ -28,6 +28,18 @@ export default function Combate({ campanha }) {
   useEffect(() => { combatesRef.current = combates; });
   const ehOrdem = campanha.sistema_id === 'ordem-paranormal';
 
+  // A lista de combates com só os que mudaram trocados (busca cada um; o que sumiu sai da lista)
+  async function combatesComOsQueMudaram(ids) {
+    const novos = await Promise.all(ids.map((id) => api.buscarCombate(id).then((x) => [id, x]).catch(() => [id, null])));
+    let lista = combatesRef.current ?? [];
+    for (const [id, combate] of novos) {
+      lista = combate
+        ? (lista.some((x) => x.id === id) ? lista.map((x) => (x.id === id ? combate : x)) : [combate, ...lista])
+        : lista.filter((x) => x.id !== id);
+    }
+    return lista;
+  }
+
   // Quem está em cada luta (e se ela está em andamento): muda isso, muda o que a conta vê das fichas
   const quemLuta = (lista) => lista
     .map((x) => `${x.id}:${x.dados.estado}:${(x.dados.participantes ?? []).map((p) => `${p.fichaId ?? p.id}${p.oculto ? '*' : ''}`).sort().join(',')}`)
@@ -60,6 +72,8 @@ export default function Combate({ campanha }) {
    * Fichas: só as que mudaram (o aviso traz o id de cada uma). A lista inteira só volta quando muda
    * QUEM está na luta (combate começou/acabou, entrou ou saiu alguém, revelou um oculto): é aí que
    * muda o que esta conta pode ver das fichas.
+   * Combates: também só o que mudou (um combate longo chega a ~30 KB com o registro, e a campanha
+   * acumula os antigos). A lista inteira só quando um combate foi criado ou apagado.
    */
   useAoMudar(campanha.id, ['combates', 'fichas', 'sessoes'], (eventos) => {
     const tabelas = new Set(eventos.map((e) => e.tabela));
@@ -67,9 +81,12 @@ export default function Combate({ campanha }) {
     const deFichas = eventos.filter((e) => e.tabela === 'fichas');
     const fichaSemId = deFichas.some((e) => !e.id || e.acao !== 'mudou');   // criou, apagou ou não disse qual
     const idsFichas = [...new Set(deFichas.map((e) => e.id).filter(Boolean))];
+    const deCombates = eventos.filter((e) => e.tabela === 'combates');
+    const listaDeCombates = tudo || deCombates.some((e) => !e.id || e.acao !== 'mudou');
+    const idsCombates = [...new Set(deCombates.map((e) => e.id).filter(Boolean))];
     fila.current = fila.current.then(async () => {
       const [c, s] = await Promise.all([
-        tudo || tabelas.has('combates') ? api.listarCombates(campanha.id) : null,
+        listaDeCombates ? api.listarCombates(campanha.id) : idsCombates.length ? combatesComOsQueMudaram(idsCombates) : null,
         tudo || tabelas.has('sessoes') ? api.listarSessoes(campanha.id).catch(() => null) : null,
       ]);
       const mudouQuemLuta = c && quemLuta(c) !== quemLuta(combatesRef.current ?? []);

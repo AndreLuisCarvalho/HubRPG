@@ -40,14 +40,24 @@ export default function Sessoes({ campanha }) {
     return () => { efeito.ativo = false; };
   }, [campanha.id]);
 
-  // Tempo real: sessão nova ou editada, combate encerrado (espera terminar o formulário aberto)
+  // Tempo real: sessão nova ou editada, combate encerrado (espera terminar o formulário aberto).
+  // Combate: só o que mudou (durante a luta, cada golpe é um aviso; a lista inteira pesaria)
   useAoMudar(campanha.id, ['sessoes', 'combates'], (eventos) => {
     const tudo = eventos.some((e) => e.tabela === '*');
     if (tudo || eventos.some((e) => e.tabela === 'sessoes')) api.listarSessoes(campanha.id).then(setSessoes).catch(() => {});
-    if (tudo || eventos.some((e) => e.tabela === 'combates')) {
-      api.listarCombates(campanha.id)
-        .then((c) => setCombates(c.filter((x) => x.dados.estado === 'encerrado' && x.dados.relatorio)))
-        .catch(() => {});
+    const deCombates = eventos.filter((e) => e.tabela === 'combates');
+    const comRelatorio = (x) => x.dados.estado === 'encerrado' && x.dados.relatorio;
+    if (tudo || deCombates.some((e) => !e.id || e.acao !== 'mudou')) {
+      api.listarCombates(campanha.id).then((c) => setCombates(c.filter(comRelatorio))).catch(() => {});
+    } else {
+      for (const id of new Set(deCombates.map((e) => e.id))) {
+        api.buscarCombate(id)
+          .then((c) => setCombates((lista) => {
+            const sem = (lista ?? []).filter((x) => x.id !== id);
+            return comRelatorio(c) ? [c, ...sem].sort((a, b) => b.id - a.id) : sem;
+          }))
+          .catch(() => {});
+      }
     }
   });
 

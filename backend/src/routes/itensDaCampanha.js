@@ -40,6 +40,16 @@ export function criarRotasDeItens({ tabela, campos, obrigatorio, ordem = 'id', p
     res.json(itens);
   });
 
+  // Um item só (o que o aviso do tempo real disse que mudou), filtrado como a lista
+  router.get(`/${tabela}/:id`, async (req, res, next) => {
+    if (!/^\d+$/.test(req.params.id)) return next();   // /combates/12/fundo e afins seguem
+    const item = await buscarItem(req.params.id);
+    if (!item) return res.status(404).json({ erro: 'Item não encontrado' });
+    const visto = (await filtrar([item], req))?.[0];
+    if (!visto) return res.status(404).json({ erro: 'Item não encontrado' });
+    res.json(visto);
+  });
+
   // Criar item numa campanha
   router.post(`/campanhas/:campanhaId/${tabela}`, async (req, res) => {
     if (!ehMestre(req)) return proibido(res);
