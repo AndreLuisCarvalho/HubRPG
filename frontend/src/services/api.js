@@ -52,7 +52,11 @@ async function requisicao(caminho, opcoes = {}) {
   }
   return resposta.status === 204 ? null : resposta.json();
 }
- 
+
+// A foto da ficha vem como link (/api/fotos/…, com cache longo), não mais dentro da ficha: aqui ganha
+// o endereço da API (na Vercel o site e a API ficam em endereços diferentes)
+const comFoto = (ficha) => (ficha?.imagem?.startsWith('/api/') ? { ...ficha, imagem: `${BASE}${ficha.imagem}` } : ficha);
+
 export const api = {
   // Conta
   configDoLogin: () => requisicao('/auth/config'),
@@ -98,14 +102,16 @@ export const api = {
   tokenTempoReal: (id) => requisicao(`/campanhas/${id}/tempo-real`),
  
   // Fichas
-  listarFichas: (campanhaId, tipo) =>
-    requisicao(`/campanhas/${campanhaId}/fichas${tipo ? `?tipo=${tipo}` : ''}`),
+  listarFichas: async (campanhaId, tipo) =>
+    (await requisicao(`/campanhas/${campanhaId}/fichas${tipo ? `?tipo=${tipo}` : ''}`)).map(comFoto),
   // Na arena: quem está na luta vem com os números do combate (o jogador não recebe a ficha toda dos outros)
-  listarFichasDaLuta: (campanhaId) => requisicao(`/campanhas/${campanhaId}/fichas?combate=1`),
-  buscarFicha: (id) => requisicao(`/fichas/${id}`),
-  criarFicha: (campanhaId, ficha) =>
-    requisicao(`/campanhas/${campanhaId}/fichas`, { method: 'POST', body: ficha }),
-  atualizarFicha: (id, alteracoes) => requisicao(`/fichas/${id}`, { method: 'PUT', body: alteracoes }),
+  listarFichasDaLuta: async (campanhaId) => (await requisicao(`/campanhas/${campanhaId}/fichas?combate=1`)).map(comFoto),
+  buscarFicha: async (id) => comFoto(await requisicao(`/fichas/${id}`)),
+  // Uma ficha como a arena vê (para recarregar só a que mudou, em vez da lista inteira)
+  buscarFichaDaLuta: async (id) => comFoto(await requisicao(`/fichas/${id}?combate=1`)),
+  criarFicha: async (campanhaId, ficha) =>
+    comFoto(await requisicao(`/campanhas/${campanhaId}/fichas`, { method: 'POST', body: ficha })),
+  atualizarFicha: async (id, alteracoes) => comFoto(await requisicao(`/fichas/${id}`, { method: 'PUT', body: alteracoes })),
   excluirFicha: (id) => requisicao(`/fichas/${id}`, { method: 'DELETE' }),
 
   // Parentes dos agentes (só o dono do agente e o mestre veem): "dados" entra e sai como objeto

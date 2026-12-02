@@ -28,6 +28,11 @@ export default function Combate({ campanha }) {
   useEffect(() => { combatesRef.current = combates; });
   const ehOrdem = campanha.sistema_id === 'ordem-paranormal';
 
+  // Quem está em cada luta (e se ela está em andamento): muda isso, muda o que a conta vê das fichas
+  const quemLuta = (lista) => lista
+    .map((x) => `${x.id}:${x.dados.estado}:${(x.dados.participantes ?? []).map((p) => `${p.fichaId ?? p.id}${p.oculto ? '*' : ''}`).sort().join(',')}`)
+    .sort().join('|');
+
   useEffect(() => {
     const vivo = { ok: true };
     Promise.all([
@@ -49,22 +54,36 @@ export default function Combate({ campanha }) {
     return () => { vivo.ok = false; };
   }, [campanha.id]);
 
-  // Tempo real: alguém agiu em outra tela. Recarrega na fila (depois do que esta tela ainda está salvando),
-  // e o combate novo chega à arena, que anima o que mudou (golpes, quedas, vez, vitória)
+  /*
+   * Tempo real: alguém agiu em outra tela. Recarrega na fila (depois do que esta tela ainda está salvando),
+   * e o combate novo chega à arena, que anima o que mudou (golpes, quedas, vez, vitória).
+   * Fichas: só as que mudaram (o aviso traz o id de cada uma). A lista inteira só volta quando muda
+   * QUEM está na luta (combate começou/acabou, entrou ou saiu alguém, revelou um oculto): é aí que
+   * muda o que esta conta pode ver das fichas.
+   */
   useAoMudar(campanha.id, ['combates', 'fichas', 'sessoes'], (eventos) => {
     const tabelas = new Set(eventos.map((e) => e.tabela));
     const tudo = tabelas.has('*');
+    const deFichas = eventos.filter((e) => e.tabela === 'fichas');
+    const fichaSemId = deFichas.some((e) => !e.id || e.acao !== 'mudou');   // criou, apagou ou não disse qual
+    const idsFichas = [...new Set(deFichas.map((e) => e.id).filter(Boolean))];
     fila.current = fila.current.then(async () => {
-      const [c, f, s] = await Promise.all([
+      const [c, s] = await Promise.all([
         tudo || tabelas.has('combates') ? api.listarCombates(campanha.id) : null,
-        tudo || tabelas.has('fichas') || tabelas.has('combates') ? api.listarFichasDaLuta(campanha.id) : null,
         tudo || tabelas.has('sessoes') ? api.listarSessoes(campanha.id).catch(() => null) : null,
       ]);
+      const mudouQuemLuta = c && quemLuta(c) !== quemLuta(combatesRef.current ?? []);
+      if (tudo || fichaSemId || mudouQuemLuta) {
+        const f = await api.listarFichasDaLuta(campanha.id);
+        setFichas(Object.fromEntries(f.map((x) => [x.id, x])));
+      } else if (idsFichas.length) {
+        const novas = await Promise.all(idsFichas.map((id) => api.buscarFichaDaLuta(id).catch(() => null)));
+        setFichas((mapa) => ({ ...mapa, ...Object.fromEntries(novas.filter(Boolean).map((x) => [x.id, x])) }));
+      }
       // O mestre começou um combate agora: os jogadores que estão na lista entram nele
       const comecou = c?.find((x) => x.dados.estado === 'andamento'
         && combatesRef.current?.find((y) => y.id === x.id)?.dados.estado !== 'andamento');
       if (c) setCombates(c);
-      if (f) setFichas(Object.fromEntries(f.map((x) => [x.id, x])));
       if (s) setSessoes(s);
       if (comecou && !podeTrocarVisao) setAbertoId((atual) => atual ?? comecou.id);
     }).catch(() => {});
