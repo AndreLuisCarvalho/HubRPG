@@ -112,6 +112,47 @@ $perigo: #ff6b6b;
 
 .datas { font-size: 0.74rem; color: var(--texto-suave); }
 
+// Pedidos de senha nova (esqueci a senha)
+.avisoPedidos {
+  padding: 10px 12px;
+  border: 1px solid #e0b84a;
+  border-radius: 4px;
+  background: rgba(224, 184, 74, 0.1);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.pedido { font-size: 0.8rem; font-weight: 700; color: #e0b84a; }
+
+.atender {
+  justify-self: start;
+  border-color: #e0b84a !important;
+  color: #e0b84a !important;
+}
+
+.linkSenha {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: 0.76rem;
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { color: var(--texto); }
+}
+
+.provisoria {
+  padding: 6px 8px;
+  border: 1px dashed var(--cor);
+  border-radius: 4px;
+  font-size: 0.8rem;
+
+  code { padding: 1px 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.4); font-size: 0.95rem; letter-spacing: 0.05em; user-select: all; }
+}
+
 /* Campanhas: uma etiqueta por campanha; o ✕ tira o jogador */
 .campanhas {
   display: flex;

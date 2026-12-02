@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
 import { useConta } from './conta';
+import NaoSouRobo from './NaoSouRobo';
+import Recaptcha from './Recaptcha';
+import FundoRPG from './FundoRPG';
 import styles from './Login.module.scss';
 
 const SCRIPT_GOOGLE = 'https://accounts.google.com/gsi/client';
@@ -20,14 +23,125 @@ function carregarGoogle() {
 }
 
 /**
- * Tela de entrada: botão "Fazer login com o Google". No PC aparece também o login de teste
- * (só um nome), para testar mestre e jogador sem conta Google.
+ * Entrar ou criar conta com e-mail e senha (com o "não sou robô").
+ * modo: 'entrar' | 'criar' | 'esqueci' (pedir uma senha nova ao dono do site).
  */
+function ComEmail({ senhaMinima, recaptcha }) {
+  const { entrarComSenha, cadastrar } = useConta();
+  const [modo, setModo] = useState('entrar');
+  const [campos, setCampos] = useState({ nome: '', email: '', senha: '', repetir: '' });
+  const [robo, setRobo] = useState(null);
+  const [renovar, setRenovar] = useState(0);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState('');
+  const [pedido, setPedido] = useState(false);   // esqueci: o pedido foi enviado
+  const mudar = (campo) => (e) => setCampos((c) => ({ ...c, [campo]: e.target.value }));
+  const criar = modo === 'criar';
+  const esqueci = modo === 'esqueci';
+  const irPara = (novo) => { setModo(novo); setErro(''); setPedido(false); };
+
+  const pronto = campos.email.trim() && robo && (esqueci || (campos.senha
+    && (!criar || (campos.nome.trim() && campos.senha.length >= senhaMinima && campos.senha === campos.repetir))));
+
+  async function enviar(e) {
+    e.preventDefault();
+    if (!pronto) return;
+    setEnviando(true);
+    setErro('');
+    try {
+      if (esqueci) {
+        await api.pedirSenhaNova({ email: campos.email.trim(), ...robo });
+        setPedido(true);
+        setEnviando(false);
+        setRenovar((n) => n + 1);
+        return;
+      }
+      const base = { email: campos.email.trim(), senha: campos.senha, ...robo };
+      if (criar) await cadastrar({ ...base, nome: campos.nome.trim() });
+      else await entrarComSenha(base);
+    } catch (falha) {
+      setErro(falha.message);
+      setEnviando(false);
+      // Cada verificação vale uma tentativa: vem outra
+      setRenovar((n) => n + 1);
+    }
+  }
+
+  // Esqueci a senha: o pedido foi para o dono
+  if (esqueci && pedido) {
+    return (
+      <div className={styles.email}>
+        <div className={styles.pedidoEnviado} role="status">
+          <b>Pedido enviado</b>
+          <p>
+            Se <b>{campos.email.trim()}</b> tiver conta, o dono do site vai ver o seu pedido e gerar uma senha
+            provisória. Peça para ele te passar; depois de entrar, troque em Minha conta.
+          </p>
+        </div>
+        <button type="button" className={styles.enviar} onClick={() => irPara('entrar')}>Voltar para entrar</button>
+      </div>
+    );
+  }
+
+  return (
+    <form className={styles.email} onSubmit={enviar}>
+      {esqueci ? (
+        <div className={styles.cabecaEsqueci}>
+          <b>Esqueci a senha</b>
+          <small className={styles.ajuda}>Digite o e-mail da conta: o dono do site recebe o pedido e gera uma senha provisória.</small>
+        </div>
+      ) : (
+        <div className={styles.modos} role="tablist" aria-label="Entrar ou criar conta">
+          <button type="button" role="tab" aria-selected={!criar} onClick={() => irPara('entrar')}>Entrar</button>
+          <button type="button" role="tab" aria-selected={criar} onClick={() => irPara('criar')}>Criar conta</button>
+        </div>
+      )}
+      {criar && (
+        <label>
+          <span>Nome</span>
+          <input value={campos.nome} onChange={mudar('nome')} maxLength={40} autoComplete="nickname" />
+        </label>
+      )}
+      <label>
+        <span>E-mail</span>
+        <input type="email" value={campos.email} onChange={mudar('email')} autoComplete="email" inputMode="email" />
+      </label>
+      {!esqueci && (
+        <label>
+          <span>Senha{criar && ` (mínimo ${senhaMinima})`}</span>
+          <input type="password" value={campos.senha} onChange={mudar('senha')} autoComplete={criar ? 'new-password' : 'current-password'} />
+        </label>
+      )}
+      {criar && (
+        <label>
+          <span>Repita a senha</span>
+          <input type="password" value={campos.repetir} onChange={mudar('repetir')} autoComplete="new-password" />
+          {campos.repetir && campos.senha !== campos.repetir && <small className={styles.ajuda}>As senhas não são iguais.</small>}
+        </label>
+      )}
+      {/* A caixinha do Google; sem as chaves no servidor, a conta simples */}
+      {recaptcha
+        ? <Recaptcha chave={recaptcha} onMudar={setRobo} renovar={renovar} />
+        : <NaoSouRobo onMudar={setRobo} renovar={renovar} />}
+      {erro && <p className="erro">{erro}</p>}
+      <button type="submit" className={styles.enviar} disabled={!pronto || enviando}>
+        {enviando ? 'Aguarde…' : esqueci ? 'Pedir senha nova' : criar ? 'Criar conta' : 'Entrar'}
+      </button>
+      {modo === 'entrar' && (
+        <button type="button" className={styles.linkEsqueci} onClick={() => irPara('esqueci')}>Esqueceu a senha?</button>
+      )}
+      {esqueci && (
+        <button type="button" className={styles.linkEsqueci} onClick={() => irPara('entrar')}>← Voltar para entrar</button>
+      )}
+    </form>
+  );
+}
+
+/** Tela de entrada: botão "Fazer login com o Google" ou e-mail e senha. */
 export default function Login() {
-  const { entrarComGoogle, entrarParaTeste } = useConta();
+  const { entrarComGoogle } = useConta();
   const [config, setConfig] = useState(null);
   const [erro, setErro] = useState('');
-  const [nome, setNome] = useState('');
   const botao = useRef(null);
 
   useEffect(() => {
@@ -40,6 +154,8 @@ export default function Login() {
     const efeito = { vivo: true };
     carregarGoogle().then(() => {
       if (!efeito.vivo || !botao.current) return;
+      // Limpa antes de desenhar: no modo de desenvolvimento o efeito roda duas vezes (dois botões)
+      botao.current.replaceChildren();
       window.google.accounts.id.initialize({
         client_id: config.googleClientId,
         callback: (r) => entrarComGoogle(r.credential).catch((e) => setErro(e.message)),
@@ -51,18 +167,9 @@ export default function Login() {
     return () => { efeito.vivo = false; };
   }, [config, entrarComGoogle]);
 
-  async function entrarTeste(e) {
-    e.preventDefault();
-    setErro('');
-    try {
-      await entrarParaTeste(nome);
-    } catch (falha) {
-      setErro(falha.message);
-    }
-  }
-
   return (
     <main className={styles.pagina}>
+      <FundoRPG />
       <section className={styles.cartao}>
         <p className={styles.rotulo}>Mesa de RPG</p>
         <h1>HubRPG</h1>
@@ -73,14 +180,11 @@ export default function Login() {
           <p className={styles.aviso}>Login do Google ainda não configurado (falta o GOOGLE_CLIENT_ID no servidor).</p>
         )}
 
-        {config?.loginDeTeste && (
-          <form className={styles.teste} onSubmit={entrarTeste}>
-            <span>Só no PC · conta de teste</span>
-            <div>
-              <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome (ex.: Mestre, Jogador 1)" maxLength={40} />
-              <button type="submit" disabled={!nome.trim()}>Entrar</button>
-            </div>
-          </form>
+        {config?.loginComSenha && (
+          <>
+            <p className={styles.ou}><span>ou com e-mail e senha</span></p>
+            <ComEmail senhaMinima={config.senhaMinima ?? 8} recaptcha={config.recaptcha} />
+          </>
         )}
 
         {erro && <p className="erro">{erro}</p>}

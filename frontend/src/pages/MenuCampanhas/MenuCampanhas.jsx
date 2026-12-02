@@ -4,6 +4,7 @@ import { api } from '../../services/api';
 import { CardCampanha, InfoCampanha, PalcoMapa } from '../../components';
 import Modal from '../../components/Modal/Modal';
 import ExcluirCampanha from '../../components/ExcluirCampanha/ExcluirCampanha';
+import MinhaConta from '../../conta/MinhaConta';
 import { useConta } from '../../conta/conta';
 import { FormEntrar, FormNovaCampanha } from './FormsCampanha';
 import PainelContas from './PainelContas';
@@ -21,6 +22,8 @@ export default function MenuCampanhas() {
   const listaRef = useRef(null);
   const navigate = useNavigate();
   const { usuario, sair } = useConta();
+  // Dono: quantas pessoas pediram senha nova (vem com a conta; diminui ao gerar a provisória)
+  const [pedidosDeSenha, setPedidosDeSenha] = useState(usuario.pedidosDeSenha ?? 0);
 
   // Campanha nova (criada ou entrou pelo código): entra direto nela
   function abrirNova(campanha) {
@@ -72,16 +75,24 @@ export default function MenuCampanhas() {
   return (
     <main className={`${styles.pagina} ${entrando ? styles.entrando : ''}`}>
       <aside className={styles.lateral}>
-        {/* A conta: foto, nome e sair */}
+        {/* A conta: foto e nome (abrem Minha conta) e sair */}
         <div className={styles.conta}>
-          <span className={styles.avatar}>
-            {usuario.foto ? <img src={usuario.foto} alt="" referrerPolicy="no-referrer" /> : usuario.nome.charAt(0)}
-          </span>
-          <span className={styles.contaNome}>
-            <b>{usuario.nome}</b>
-            {usuario.teste ? <small>conta de teste</small> : usuario.email && <small>{usuario.email}</small>}
-          </span>
-          {usuario.dono && <button type="button" onClick={() => setJanela('contas')}>Contas</button>}
+          <button type="button" className={styles.minhaConta} onClick={() => setJanela('minha')} title="Minha conta">
+            <span className={styles.avatar}>
+              {usuario.foto ? <img src={usuario.foto} alt="" referrerPolicy="no-referrer" /> : usuario.nome.charAt(0)}
+            </span>
+            <span className={styles.contaNome}>
+              <b>{usuario.nome}</b>
+              {usuario.teste ? <small>conta de teste</small> : usuario.email && <small>{usuario.email}</small>}
+            </span>
+          </button>
+          {usuario.dono && (
+            <button type="button" className={styles.botaoContas} onClick={() => setJanela('contas')}>
+              Contas
+              {/* Alguém esqueceu a senha e pediu uma nova */}
+              {pedidosDeSenha > 0 && <b className={styles.selo} title="Pedidos de senha nova">{pedidosDeSenha}</b>}
+            </button>
+          )}
           <button type="button" onClick={sair}>Sair</button>
         </div>
 
@@ -139,6 +150,9 @@ export default function MenuCampanhas() {
       <Modal aberto={janela === 'entrar'} onFechar={() => setJanela(null)} titulo="Entrar numa campanha" sobretitulo="Como jogador" largura="400px">
         {janela === 'entrar' && <FormEntrar onEntrou={abrirNova} />}
       </Modal>
+      <Modal aberto={janela === 'minha'} onFechar={() => setJanela(null)} titulo="Minha conta" sobretitulo="Só você vê" largura="460px">
+        {janela === 'minha' && <MinhaConta />}
+      </Modal>
       <ExcluirCampanha
         campanha={atual}
         aberto={janela === 'excluir'}
@@ -155,6 +169,7 @@ export default function MenuCampanhas() {
           {janela === 'contas' && (
             <PainelContas
               meuId={usuario.id}
+              onPedidoAtendido={() => setPedidosDeSenha((n) => Math.max(0, n - 1))}
               // Se a campanha apagada estava na lista do menu, sai dela também
               onCampanhaExcluida={(apagada) => {
                 setCampanhas((lista) => lista.filter((c) => c.id !== apagada.id));

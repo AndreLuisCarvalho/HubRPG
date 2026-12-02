@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { Router } from 'express';
 import { db } from './db.js';
 
@@ -6,10 +6,13 @@ import { db } from './db.js';
  * Contas e acesso.
  * - Login com o Google: o site recebe um "ID token" do botão do Google e manda para cá; conferimos
  *   no próprio Google (tokeninfo) se é válido e se foi emitido para o nosso GOOGLE_CLIENT_ID.
+ * - Ou com e-mail e senha (cadastro no próprio site): a senha fica só como hash (scrypt), e o
+ *   cadastro e a entrada pedem o "não sou robô" (uma conta fácil, conferida aqui). O e-mail dessas
+ *   contas não é verificado: por isso nunca valem como dono do site, e se alguém entrar pelo Google
+ *   com o mesmo e-mail, a conta passa a ser dele (e a senha antiga deixa de valer).
  * - Depois disso o servidor devolve o NOSSO token (assinado com SESSAO_SEGREDO), que o site manda
  *   em cada pedido no cabeçalho "Authorization: Bearer …" (funciona mesmo com site e API em
  *   endereços diferentes na Vercel, sem depender de cookie).
- * - Login de teste (só no PC, nunca na Vercel): entra com um nome, para testar mestre e jogador.
  */
 
 const NA_NUVEM = Boolean(process.env.VERCEL);
@@ -47,18 +50,36 @@ function lerToken(token) {
 
 /**
  * O dono do site: a conta Google com o e-mail DONO_EMAIL (só ela abre a tela de Contas).
- * No PC, a conta de teste chamada "Dono" também vale, para testar a tela sem o Google.
  */
 export function ehDono(usuario) {
   if (!usuario) return false;
-  if (usuario.teste) return !NA_NUVEM && usuario.nome === 'Dono';
+  if (usuario.teste) return false;   // contas de teste antigas (o login de teste saiu do site)
+  // Conta de e-mail e senha: o e-mail não foi verificado, não vale como dono
+  if (String(usuario.google_sub ?? '').startsWith('email:')) return false;
   const dono = process.env.DONO_EMAIL?.trim().toLowerCase();
   return Boolean(dono) && usuario.email?.toLowerCase() === dono;
 }
 
-const CAMPOS_DA_CONTA = 'id, email, nome, foto, teste, bloqueado';
-// O que o site recebe da conta (sem "bloqueado"; com "dono" para mostrar o botão Contas)
-const paraOSite = ({ bloqueado: _b, ...u }) => ({ ...u, dono: ehDono(u) });
+export const CAMPOS_DA_CONTA = `id, email, nome, foto, teste, bloqueado, google_sub, nome_proprio, foto_propria,
+  CASE WHEN senha <> '' THEN 1 ELSE 0 END AS tem_senha, preferencias`;
+const lerJson = (t) => {
+  try { const v = JSON.parse(t || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+};
+/**
+ * O que o site recebe da conta: sem "bloqueado", o google_sub e a senha; com "dono" (botão Contas),
+ * comGoogle / comSenha (como a conta entra) e as preferências.
+ */
+export const paraOSite = ({
+  bloqueado: _b, google_sub: sub, tem_senha: temSenha, nome_proprio: nomeProprio, foto_propria: fotoPropria, preferencias, ...u
+}) => ({
+  ...u,
+  dono: ehDono({ ...u, google_sub: sub }),
+  comGoogle: !u.teste && !String(sub ?? '').startsWith('email:'),
+  comSenha: Boolean(temSenha),
+  nomeProprio: Boolean(nomeProprio),
+  fotoPropria: Boolean(fotoPropria),
+  preferencias: lerJson(preferencias),
+});
 
 /** Middleware: lê o token (se houver) e põe req.usuario. Conta bloqueada fica sem login. */
 export async function identificar(req, res, next) {
@@ -95,15 +116,33 @@ export function normalizarCodigo(texto) {
  * Cria (ou atualiza) a conta. A PRIMEIRA conta Google criada vira mestre de todas as campanhas
  * que ainda não têm mestre (as que já existiam antes do login). Contas de teste nunca pegam essas.
  */
-export async function entrarComo({ googleSub, email, nome, foto, teste = false }) {
-  const existente = await db.get('SELECT id, bloqueado FROM usuarios WHERE google_sub = ?', googleSub);
+export async function entrarComo({ googleSub, email, nome, foto, teste = false, senha = '' }) {
+  let existente = await db.get('SELECT id, bloqueado FROM usuarios WHERE google_sub = ?', googleSub);
+  // Google com o e-mail de uma conta de e-mail e senha: a conta passa a ser deste Google (o e-mail
+  // agora está verificado) e a senha antiga sai (quem cadastrou um e-mail que não era dele perde o acesso)
+  if (!existente && !teste && email) {
+    const deSenha = await db.get(
+      "SELECT id, bloqueado FROM usuarios WHERE google_sub LIKE 'email:%' AND LOWER(email) = LOWER(?)", email,
+    );
+    if (deSenha) {
+      await db.run("UPDATE usuarios SET google_sub = ?, senha = '' WHERE id = ?", googleSub, deSenha.id);
+      existente = deSenha;
+    }
+  }
   if (existente) {
     if (existente.bloqueado) {
       const erro = new Error('Esta conta foi bloqueada. Fale com o dono do site.');
       erro.status = 403;
       throw erro;
     }
-    await db.run('UPDATE usuarios SET email = ?, nome = ?, foto = ? WHERE id = ?', email, nome, foto, existente.id);
+    // Nome e foto do Google: guardados sempre; só aparecem se a pessoa não escolheu os dela
+    await db.run(
+      `UPDATE usuarios SET email = ?, google_nome = ?, google_foto = ?,
+         nome = CASE WHEN nome_proprio = 1 THEN nome ELSE ? END,
+         foto = CASE WHEN foto_propria = 1 THEN foto ELSE ? END
+       WHERE id = ?`,
+      email, nome, foto, nome, foto, existente.id,
+    );
     return existente.id;
   }
   // "total" conta todas as contas Google já criadas (decide quem é a primeira); as vagas, só as não bloqueadas
@@ -115,8 +154,8 @@ export async function entrarComo({ googleSub, email, nome, foto, teste = false }
     throw erro;
   }
   const { lastInsertRowid: id } = await db.run(
-    'INSERT INTO usuarios (google_sub, email, nome, foto, teste) VALUES (?, ?, ?, ?, ?)',
-    googleSub, email, nome, foto, teste ? 1 : 0,
+    'INSERT INTO usuarios (google_sub, email, nome, foto, teste, google_nome, google_foto, senha) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    googleSub, email, nome, foto, teste ? 1 : 0, teste ? '' : nome, teste ? '' : foto, senha ? hashDaSenha(senha) : '',
   );
   if (!teste && total === 0) {
     await db.run(
@@ -135,17 +174,170 @@ export async function vagasUsadas() {
   return usadas;
 }
 
-async function resposta(id) {
+// Dono: quantas pessoas pediram senha nova (o número no botão Contas)
+export const pedidosDeSenha = async () => (await db.get('SELECT COUNT(*) AS n FROM usuarios WHERE pedido_senha IS NOT NULL')).n;
+
+async function respostaDeLogin(id) {
   await marcarAcesso(id);
   const usuario = paraOSite(await db.get(`SELECT ${CAMPOS_DA_CONTA} FROM usuarios WHERE id = ?`, id));
+  if (usuario.dono) usuario.pedidosDeSenha = await pedidosDeSenha();
   return { token: criarToken(id), usuario };
 }
+
+/* ---------- Senha ---------- */
+// "sal:hash" em hex (scrypt, 64 bytes)
+export function hashDaSenha(senha) {
+  const sal = randomBytes(16).toString('hex');
+  return `${sal}:${scryptSync(String(senha), sal, 64).toString('hex')}`;
+}
+
+export function senhaConfere(senha, guardada) {
+  const [sal, hash] = String(guardada ?? '').split(':');
+  if (!sal || !hash) return false;
+  const esperado = Buffer.from(hash, 'hex');
+  const calculado = scryptSync(String(senha ?? ''), sal, 64);
+  return esperado.length === calculado.length && timingSafeEqual(esperado, calculado);
+}
+
+export const SENHA_MINIMA = 8;
+export function problemaNaSenha(senha) {
+  const s = String(senha ?? '');
+  if (s.length < SENHA_MINIMA) return `A senha precisa de pelo menos ${SENHA_MINIMA} caracteres`;
+  if (s.length > 200) return 'Senha longa demais';
+  return null;
+}
+
+const emailValido = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 160;
+
+/*
+ * ---------- "Não sou robô" ----------
+ * Uma conta fácil ("3 + 4"). O site recebe a pergunta e um "desafio" assinado que NÃO traz a
+ * resposta (só um HMAC dela com um sorteio): sem o segredo do servidor não dá para descobrir.
+ * Vale 10 minutos. É simples de propósito: barra os robôs que só preenchem formulário.
+ */
+const DESAFIO_DURA = 10 * 60 * 1000;
+const marcaDaResposta = (sorteio, resposta) => assinar(`desafio:${sorteio}:${Number(resposta)}`);
+
+function novoDesafio() {
+  const a = randomInt(2, 10);
+  const b = randomInt(1, 10);
+  const sorteio = randomBytes(8).toString('hex');
+  const corpo = base64url(JSON.stringify({ s: sorteio, m: marcaDaResposta(sorteio, a + b), exp: Date.now() + DESAFIO_DURA }));
+  return { pergunta: `${a} + ${b}`, desafio: `${corpo}.${assinar(corpo)}` };
+}
+
+function desafioResolvido(desafio, resposta) {
+  const [corpo, assinatura] = String(desafio ?? '').split('.');
+  if (!corpo || !assinatura) return false;
+  const esperada = Buffer.from(assinar(corpo));
+  const recebida = Buffer.from(assinatura);
+  if (esperada.length !== recebida.length || !timingSafeEqual(esperada, recebida)) return false;
+  try {
+    const d = JSON.parse(Buffer.from(corpo, 'base64url').toString());
+    if (!(d.exp > Date.now()) || !/^\d{1,3}$/.test(String(resposta ?? '').trim())) return false;
+    const marca = Buffer.from(marcaDaResposta(d.s, String(resposta).trim()));
+    const guardada = Buffer.from(String(d.m));
+    return marca.length === guardada.length && timingSafeEqual(marca, guardada);
+  } catch {
+    return false;
+  }
+}
+
+/*
+ * Com as chaves do reCAPTCHA (RECAPTCHA_SITE_KEY / RECAPTCHA_SECRET), vale a caixinha do Google
+ * ("Não sou um robô", que às vezes pede para escolher imagens): o site manda o token dela e
+ * conferimos no próprio Google. Sem as chaves, vale a conta simples acima.
+ */
+const chaveDoSite = () => process.env.RECAPTCHA_SITE_KEY?.trim() || null;
+const segredoDoRecaptcha = () => process.env.RECAPTCHA_SECRET?.trim() || null;
+const comRecaptcha = () => Boolean(chaveDoSite() && segredoDoRecaptcha());
+
+async function naoERobo(corpo) {
+  if (!comRecaptcha()) return desafioResolvido(corpo?.desafio, corpo?.resposta);
+  const token = String(corpo?.recaptcha ?? '');
+  if (!token || token.length > 4000) return false;
+  try {
+    const r = await fetch('https://www.google.com/recaptcha/api/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ secret: segredoDoRecaptcha(), response: token }),
+    });
+    const resultado = r.ok ? await r.json() : null;
+    return resultado?.success === true;
+  } catch {
+    return false;
+  }
+}
+
+const robo = (res) => res.status(400).json({ erro: 'Confirme o "não sou um robô" de novo', robo: true });
 
 export const rotasDeLogin = Router();
 
 // O que o site precisa saber para mostrar a tela de login
 rotasDeLogin.get('/auth/config', (req, res) => {
-  res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID ?? null, loginDeTeste: !NA_NUVEM });
+  res.json({
+    googleClientId: process.env.GOOGLE_CLIENT_ID ?? null,
+    loginComSenha: true,
+    senhaMinima: SENHA_MINIMA,
+    // A chave do site do reCAPTCHA é pública (vai no navegador); a secreta fica só aqui
+    recaptcha: comRecaptcha() ? chaveDoSite() : null,
+  });
+});
+
+rotasDeLogin.get('/auth/desafio', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(novoDesafio());
+});
+
+// Criar conta com e-mail e senha
+rotasDeLogin.post('/auth/cadastro', async (req, res) => {
+  const { nome, email, senha } = req.body ?? {};
+  if (!(await naoERobo(req.body))) return robo(res);
+  const e = String(email ?? '').trim().toLowerCase();
+  const n = String(nome ?? '').trim().slice(0, 40);
+  if (!n) return res.status(400).json({ erro: 'Digite o seu nome' });
+  if (!emailValido(e)) return res.status(400).json({ erro: 'Digite um e-mail válido' });
+  const problema = problemaNaSenha(senha);
+  if (problema) return res.status(400).json({ erro: problema });
+  if (await db.get('SELECT id FROM usuarios WHERE teste = 0 AND LOWER(email) = ?', e)) {
+    return res.status(409).json({ erro: 'Este e-mail já tem conta. Entre com a senha ou com o Google.' });
+  }
+  try {
+    const id = await entrarComo({ googleSub: `email:${e}`, email: e, nome: n, foto: '', senha });
+    res.status(201).json(await respostaDeLogin(id));
+  } catch (erro) {
+    if (erro.status) return res.status(erro.status).json({ erro: erro.message });
+    throw erro;
+  }
+});
+
+// Entrar com e-mail e senha
+rotasDeLogin.post('/auth/entrar', async (req, res) => {
+  const { email, senha } = req.body ?? {};
+  if (!(await naoERobo(req.body))) return robo(res);
+  const e = String(email ?? '').trim().toLowerCase();
+  const conta = e && await db.get("SELECT id, senha, bloqueado FROM usuarios WHERE teste = 0 AND LOWER(email) = ? AND senha <> ''", e);
+  // A mesma resposta para e-mail sem conta e senha errada (não entrega quem tem conta)
+  if (!conta || !senhaConfere(senha, conta.senha)) return res.status(401).json({ erro: 'E-mail ou senha errados' });
+  if (conta.bloqueado) return res.status(403).json({ erro: 'Esta conta foi bloqueada. Fale com o dono do site.' });
+  // Lembrou a senha: o pedido de senha nova (se havia) sai da lista do dono
+  await db.run('UPDATE usuarios SET pedido_senha = NULL WHERE id = ?', conta.id);
+  res.json(await respostaDeLogin(conta.id));
+});
+
+/*
+ * "Esqueci a senha" (sem envio de e-mail): a pessoa deixa um pedido, que aparece para o dono do site
+ * na tela de Contas; ele gera uma senha provisória e passa para ela. A resposta é sempre a mesma,
+ * tenha o e-mail conta ou não (não entrega quem tem conta).
+ */
+rotasDeLogin.post('/auth/esqueci', async (req, res) => {
+  if (!(await naoERobo(req.body))) return robo(res);
+  const e = String(req.body?.email ?? '').trim().toLowerCase();
+  if (!emailValido(e)) return res.status(400).json({ erro: 'Digite um e-mail válido' });
+  await db.run(
+    "UPDATE usuarios SET pedido_senha = CURRENT_TIMESTAMP WHERE teste = 0 AND bloqueado = 0 AND LOWER(email) = ? AND senha <> ''", e,
+  );
+  res.json({ ok: true });
 });
 
 rotasDeLogin.post('/auth/google', async (req, res) => {
@@ -165,21 +357,7 @@ rotasDeLogin.post('/auth/google', async (req, res) => {
 
   try {
     const id = await entrarComo({ googleSub: info.sub, email: info.email, nome: info.name ?? info.email, foto: info.picture ?? '' });
-    res.json(await resposta(id));
-  } catch (erro) {
-    if (erro.status) return res.status(erro.status).json({ erro: erro.message });
-    throw erro;
-  }
-});
-
-// Login de teste: só no PC
-rotasDeLogin.post('/auth/teste', async (req, res) => {
-  if (NA_NUVEM) return res.status(404).end();
-  const nome = String(req.body?.nome ?? '').trim().slice(0, 40);
-  if (!nome) return res.status(400).json({ erro: 'Digite um nome' });
-  try {
-    const id = await entrarComo({ googleSub: `teste:${nome.toLowerCase()}`, email: '', nome, foto: '', teste: true });
-    res.json(await resposta(id));
+    res.json(await respostaDeLogin(id));
   } catch (erro) {
     if (erro.status) return res.status(erro.status).json({ erro: erro.message });
     throw erro;
@@ -189,7 +367,9 @@ rotasDeLogin.post('/auth/teste', async (req, res) => {
 // O site chama ao abrir: conta também como acesso
 rotasDeLogin.get('/auth/eu', exigirLogin, async (req, res) => {
   await marcarAcesso(req.usuario.id);
-  res.json({ usuario: req.usuario });
+  // O dono vê no botão Contas quantas pessoas pediram senha nova
+  const extra = req.usuario.dono ? { pedidosDeSenha: await pedidosDeSenha() } : {};
+  res.json({ usuario: { ...req.usuario, ...extra } });
 });
 
 /* ---------- Acesso às campanhas ---------- */

@@ -7,19 +7,16 @@ import Orbe from '../Orbe/Orbe';
 import Painel from '../Painel/Painel';
 import BotaoRecolher from '../Recolher/BotaoRecolher';
 import useRecolhido from '../Recolher/useRecolhido';
+import { gravarPreferencia, lerPreferencia } from '../../../../../services/preferencias';
 import styles from './Vitais.module.scss';
 
 const PASSOS = [1, 5, 10];
 const CHAVE_PASSO = 'hubrpg:passo-vitais';
 
-// O passo escolhido fica salvo só neste navegador; se não der para ler, começa em 1
+// O passo escolhido fica salvo na conta (qualquer aparelho); sem nada salvo, começa em 1
 function lerPasso() {
-  try {
-    const salvo = Number(localStorage.getItem(CHAVE_PASSO));
-    return PASSOS.includes(salvo) ? salvo : 1;
-  } catch {
-    return 1;
-  }
+  const salvo = Number(lerPreferencia(CHAVE_PASSO));
+  return PASSOS.includes(salvo) ? salvo : 1;
 }
 
 export default function Vitais({ dados, onAlterarDados, className = '' }) {
@@ -30,11 +27,7 @@ export default function Vitais({ dados, onAlterarDados, className = '' }) {
 
   function escolherPasso(novo) {
     setPasso(novo);
-    try {
-      localStorage.setItem(CHAVE_PASSO, String(novo));
-    } catch {
-      // sem armazenamento (aba anônima, por exemplo): só não lembra da escolha
-    }
+    gravarPreferencia(CHAVE_PASSO, novo);
   }
 
   // Com PV/SAN em 0 (ou já marcando), o nome da orbe vira a contagem de morrendo/enlouquecendo

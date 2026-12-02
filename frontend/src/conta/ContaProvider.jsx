@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, EVENTO_SAIU, guardarToken, lerToken } from '../services/api';
+import { carregarPreferencias } from '../services/preferencias';
 import { ContextoConta } from './conta';
 import Login from './Login';
 
@@ -13,7 +14,10 @@ export default function ContaProvider({ children }) {
 
   useEffect(() => {
     if (usuario !== undefined) return;
-    api.eu().then((r) => setUsuario(r.usuario)).catch(() => {
+    api.eu().then((r) => {
+      carregarPreferencias(r.usuario.preferencias);
+      setUsuario(r.usuario);
+    }).catch(() => {
       guardarToken('');
       setUsuario(null);
     });
@@ -28,15 +32,20 @@ export default function ContaProvider({ children }) {
 
   const entrou = useCallback(({ token, usuario: u }) => {
     guardarToken(token);
+    carregarPreferencias(u.preferencias);
     setUsuario(u);
   }, []);
 
   const valor = useMemo(() => ({
     usuario,
     entrarComGoogle: async (credencial) => entrou(await api.entrarComGoogle(credencial)),
-    entrarParaTeste: async (nome) => entrou(await api.entrarParaTeste(nome)),
+    entrarComSenha: async (dados) => entrou(await api.entrarComSenha(dados)),
+    cadastrar: async (dados) => entrou(await api.cadastrar(dados)),
+    // Minha conta mudou (apelido, foto, senha): a tela inteira passa a usar o novo
+    atualizarUsuario: (u) => setUsuario(u),
     sair: () => {
       guardarToken('');
+      carregarPreferencias({});
       window.google?.accounts?.id?.disableAutoSelect?.();
       setUsuario(null);
     },
