@@ -57,8 +57,19 @@ export const api = {
   // Conta
   configDoLogin: () => requisicao('/auth/config'),
   entrarComGoogle: (credencial) => requisicao('/auth/google', { method: 'POST', body: { credencial } }),
-  entrarParaTeste: (nome) => requisicao('/auth/teste', { method: 'POST', body: { nome } }),
   eu: () => requisicao('/auth/eu'),
+  // E-mail e senha: o "não sou robô" vem de desafio() ({ pergunta, desafio }) e vai com a resposta
+  desafio: () => requisicao('/auth/desafio'),
+  cadastrar: (dados) => requisicao('/auth/cadastro', { method: 'POST', body: dados }),
+  entrarComSenha: (dados) => requisicao('/auth/entrar', { method: 'POST', body: dados }),
+  // Esqueci a senha: deixa um pedido para o dono do site ({ email, recaptcha | desafio + resposta })
+  pedirSenhaNova: (dados) => requisicao('/auth/esqueci', { method: 'POST', body: dados }),
+  // Minha conta (devolvem { usuario })
+  salvarPerfil: (mudancas) => requisicao('/conta/perfil', { method: 'PUT', body: mudancas }),
+  trocarSenha: (atual, nova) => requisicao('/conta/senha', { method: 'PUT', body: { atual, nova } }),
+  salvarPreferencias: (mudancas) => requisicao('/conta/preferencias', { method: 'PUT', body: { mudancas } }),
+  // Dono: senha provisória para quem esqueceu ({ senha })
+  senhaProvisoria: (id) => requisicao(`/contas/${id}/senha`, { method: 'POST' }),
 
   // Contas do site (só o dono): { limite, usadas, contas: [{ …, campanhas: [{ id, nome, papel }] }] }
   listarContas: () => requisicao('/contas'),

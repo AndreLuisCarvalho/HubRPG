@@ -66,6 +66,40 @@
 
     &:hover { color: var(--texto); border-color: var(--texto-suave); }
   }
+
+  .botaoContas { position: relative; }
+
+  // O número de pedidos de senha nova no canto do botão Contas
+  .selo {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    display: grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: #e0b84a;
+    color: #1a1406;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  // Foto + nome: um botão só, que abre Minha conta
+  .minhaConta {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 4px 6px 4px 4px;
+    border-color: transparent;
+    text-align: left;
+    color: var(--texto);
+
+    &:hover, &:focus-visible { border-color: var(--borda); background: rgba(255, 255, 255, 0.04); outline: none; }
+  }
 }
 
 .avatar {

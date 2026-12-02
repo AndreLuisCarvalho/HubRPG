@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { gravarPreferencia, lerPreferencia } from '../../services/preferencias';
 
 /*
  * Visão "mestre" ou "jogadores", a mesma para as abas Arquivos, Mapas, Sessões e Combate (é a
- * tela da mesa: trocou numa, vale na outra). Fica lembrada por campanha neste navegador.
+ * tela da mesa: trocou numa, vale na outra). Fica lembrada por campanha na conta (qualquer aparelho).
  * Quem é JOGADOR na campanha fica sempre na visão "jogadores" (não tem a chave para trocar).
  */
 const chave = (id) => `hubrpg:visao:${id}`;
@@ -14,11 +15,7 @@ export const ehJogador = (campanhaId) => papeis.get(String(campanhaId)) === 'jog
 
 export function lerVisao(id) {
   if (ehJogador(id)) return 'jogadores';
-  try {
-    return localStorage.getItem(chave(id)) ?? localStorage.getItem(`hubrpg:arquivos:visao:${id}`) ?? 'mestre';
-  } catch {
-    return 'mestre';
-  }
+  return lerPreferencia(chave(id)) ?? lerPreferencia(`hubrpg:arquivos:visao:${id}`) ?? 'mestre';
 }
 
 /** [visao, trocar, podeTrocar]: o jogador não troca (podeTrocar = false) */
@@ -29,7 +26,7 @@ export function useVisao(campanhaId) {
   function trocar(nova) {
     if (!podeTrocar) return;
     setVisao(nova);
-    try { localStorage.setItem(chave(campanhaId), nova); } catch { /* sem armazenamento: só não lembra */ }
+    gravarPreferencia(chave(campanhaId), nova);
   }
 
   return [podeTrocar ? visao : 'jogadores', trocar, podeTrocar];

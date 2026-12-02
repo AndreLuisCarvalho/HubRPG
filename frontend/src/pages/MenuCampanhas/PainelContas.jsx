@@ -60,11 +60,12 @@ function quando(texto, comHora = false) {
 }
 
 /** Tela de Contas (só o dono do site): vagas, quem tem conta, bloquear e tirar de campanha */
-export default function PainelContas({ meuId, onCampanhaExcluida }) {
+export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendido }) {
   const [aba, setAba] = useState('contas');   // 'contas' | 'campanhas'
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
   const [confirmando, setConfirmando] = useState(null);   // id da conta a bloquear
+  const [provisoria, setProvisoria] = useState(null);     // { id, senha } gerada agora (só aparece uma vez)
   const [ocupado, setOcupado] = useState(false);
 
   const carregar = useCallback(
@@ -107,7 +108,31 @@ export default function PainelContas({ meuId, onCampanhaExcluida }) {
             {voce && <span className={styles.selo}>Você</span>}
             {c.bloqueado ? <span className={`${styles.selo} ${styles.seloBloq}`}>Bloqueada</span> : null}
           </p>
-          {c.email && <p className={styles.email}>{c.email}</p>}
+          {c.email && <p className={styles.email}>{c.email}{c.entra && <span> · entra com {c.entra}</span>}</p>}
+          {c.pedido_senha && provisoria?.id !== c.id && (
+            <p className={styles.pedido}>🔑 Esqueceu a senha e pediu uma nova em {quando(c.pedido_senha, true)}</p>
+          )}
+          {/* Senha esquecida: uma provisória, que o dono passa para a pessoa */}
+          {c.entra?.includes('senha') && !voce && (
+            provisoria?.id === c.id ? (
+              <p className={styles.provisoria}>
+                Senha provisória: <code>{provisoria.senha}</code> · passe para {c.nome} e peça para trocar em Minha conta.
+              </p>
+            ) : (
+              <button
+                type="button"
+                className={c.pedido_senha ? `${styles.acao} ${styles.atender}` : styles.linkSenha}
+                disabled={ocupado}
+                onClick={() => executar(async () => {
+                  const { senha } = await api.senhaProvisoria(c.id);
+                  setProvisoria({ id: c.id, senha });
+                  onPedidoAtendido?.();
+                })}
+              >
+                Gerar senha provisória
+              </button>
+            )
+          )}
           <p className={styles.datas}>
             Cadastro {quando(c.criado_em)} · Último acesso {quando(c.ultimo_acesso, true)}
           </p>
@@ -188,9 +213,17 @@ export default function PainelContas({ meuId, onCampanhaExcluida }) {
     );
   }
 
+  const pedidos = dados.contas.filter((c) => c.pedido_senha).length;
+
   return (
     <div className={styles.painel}>
       {abas}
+      {pedidos > 0 && (
+        <p className={styles.avisoPedidos}>
+          🔑 {pedidos} {pedidos === 1 ? 'pessoa esqueceu a senha' : 'pessoas esqueceram a senha'}: gere uma senha provisória
+          e passe para {pedidos === 1 ? 'ela' : 'elas'} (as contas estão no topo da lista).
+        </p>
+      )}
       <div className={styles.vagas}>
         <p>
           <b>{dados.usadas}</b> de {dados.limite} vagas ocupadas

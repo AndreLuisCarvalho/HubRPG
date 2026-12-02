@@ -203,6 +203,18 @@ async function iniciar() {
   // Tela de Contas: conta bloqueada pelo dono do site (não entra e não ocupa vaga) e último acesso
   await adicionarColuna('usuarios', 'bloqueado', 'INTEGER NOT NULL DEFAULT 0');
   await adicionarColuna('usuarios', 'ultimo_acesso', 'TEXT');
+  // Conta com e-mail e senha: "sal:hash" (scrypt). Vazio = só entra pelo Google
+  await adicionarColuna('usuarios', 'senha', "TEXT DEFAULT ''");
+  // "Esqueci a senha": quando a pessoa pediu uma senha nova ao dono (vazio = sem pedido)
+  await adicionarColuna('usuarios', 'pedido_senha', 'TEXT');
+  // Apelido e foto escolhidos pela pessoa: o login do Google não passa mais por cima deles.
+  // google_nome / google_foto guardam os do Google (para "voltar à foto do Google")
+  await adicionarColuna('usuarios', 'nome_proprio', 'INTEGER NOT NULL DEFAULT 0');
+  await adicionarColuna('usuarios', 'foto_propria', 'INTEGER NOT NULL DEFAULT 0');
+  await adicionarColuna('usuarios', 'google_nome', "TEXT DEFAULT ''");
+  await adicionarColuna('usuarios', 'google_foto', "TEXT DEFAULT ''");
+  // Preferências da conta (visão, seções recolhidas…), em JSON: valem em qualquer aparelho
+  await adicionarColuna('usuarios', 'preferencias', "TEXT DEFAULT '{}'");
   // Mapa (ou cômodo) onde o mestre está: a tela dos jogadores vai junto
   await adicionarColuna('campanhas', 'foco_mapa', 'INTEGER');
   // Enquadramento do banner e do fundo do menu: JSON { banner: { x, y, z }, fundo: { x, y, z } }

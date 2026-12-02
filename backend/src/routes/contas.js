@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db.js';
-import { ehDono, exigirDono, LIMITE, vagasUsadas } from '../auth.js';
+import { randomInt } from 'node:crypto';
+import { ehDono, exigirDono, hashDaSenha, LIMITE, vagasUsadas } from '../auth.js';
 import { publicar } from '../tempoReal.js';
 import { apagarCampanha } from './campanhas.js';
 
@@ -13,9 +14,10 @@ router.use('/contas', exigirDono);
 
 router.get('/contas', async (req, res) => {
   const contas = await db.all(`
-    SELECT id, nome, email, foto, teste, bloqueado, criado_em, ultimo_acesso
+    SELECT id, nome, email, foto, teste, bloqueado, criado_em, ultimo_acesso, google_sub, pedido_senha,
+      CASE WHEN senha <> '' THEN 1 ELSE 0 END AS tem_senha
     FROM usuarios
-    ORDER BY teste, bloqueado, nome
+    ORDER BY teste, pedido_senha IS NULL, bloqueado, nome
   `);
   const participacoes = await db.all(`
     SELECT m.usuario_id, m.papel, c.id, c.nome
@@ -25,9 +27,11 @@ router.get('/contas', async (req, res) => {
   res.json({
     limite: LIMITE,
     usadas: await vagasUsadas(),
-    contas: contas.map((u) => ({
+    contas: contas.map(({ google_sub: sub, tem_senha: temSenha, ...u }) => ({
       ...u,
-      dono: ehDono(u),
+      dono: ehDono({ ...u, google_sub: sub }),
+      // Como a conta entra: 'google', 'senha' (e-mail e senha) ou os dois
+      entra: [!u.teste && !String(sub).startsWith('email:') && 'Google', temSenha && 'senha'].filter(Boolean).join(' e '),
       campanhas: participacoes
         .filter((p) => p.usuario_id === u.id)
         .map(({ id, nome, papel }) => ({ id, nome, papel })),
@@ -36,7 +40,7 @@ router.get('/contas', async (req, res) => {
 });
 
 async function buscarConta(req, res) {
-  const conta = await db.get('SELECT id, nome, email, teste, bloqueado FROM usuarios WHERE id = ?', Number(req.params.id));
+  const conta = await db.get('SELECT id, nome, email, teste, bloqueado, google_sub FROM usuarios WHERE id = ?', Number(req.params.id));
   if (!conta) res.status(404).json({ erro: 'Conta não encontrada' });
   return conta;
 }
@@ -73,6 +77,23 @@ router.post('/contas/:id/desbloquear', async (req, res) => {
   }
   await db.run('UPDATE usuarios SET bloqueado = 0 WHERE id = ?', conta.id);
   res.status(204).end();
+});
+
+/*
+ * Senha esquecida (não há envio de e-mail): o dono gera uma senha provisória e passa para a pessoa,
+ * que troca em Minha conta. Só para contas que entram com e-mail e senha.
+ */
+router.post('/contas/:id/senha', async (req, res) => {
+  const conta = await buscarConta(req, res);
+  if (!conta) return;
+  const comSenha = await db.get("SELECT 1 AS sim FROM usuarios WHERE id = ? AND senha <> ''", conta.id);
+  if (conta.teste || !comSenha) return res.status(400).json({ erro: 'Esta conta não entra com senha' });
+  // Sem letras que se confundem (0/O, 1/l/I)
+  const letras = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const provisoria = Array.from({ length: 10 }, () => letras[randomInt(letras.length)]).join('');
+  // A senha nova atende o pedido (se havia)
+  await db.run('UPDATE usuarios SET senha = ?, pedido_senha = NULL WHERE id = ?', hashDaSenha(provisoria), conta.id);
+  res.json({ senha: provisoria });
 });
 
 /*

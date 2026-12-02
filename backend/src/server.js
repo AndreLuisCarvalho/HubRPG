@@ -15,6 +15,7 @@ import imagensDadoRouter from './routes/imagensDado.js';
 import roteiroCampanhaRouter from './routes/roteiroCampanha.js';
 import { combateDoJogador, combatesParaJogador } from './permissoes.js';
 import dadosDaContaRouter from './routes/dadosDaConta.js';
+import minhaContaRouter from './routes/minhaConta.js';
 
 const app = express();
  
@@ -41,6 +42,7 @@ app.use('/api', rotasTempoReal);
 
 app.use('/api', contasRouter);
 app.use('/api', dadosDaContaRouter);
+app.use('/api', minhaContaRouter);
 // Antes das campanhas: /campanhas/:id/roteiro (o quadro geral do mestre)
 app.use('/api', roteiroCampanhaRouter);
 app.use('/api/campanhas', campanhasRouter);
