@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { db } from '../db.js';
 import { ehMestre, fichaBasica, fichaDaLuta, fichasEmCombate, soDadosDeCombate } from '../permissoes.js';
 import { sincronizarKit } from './dadosDaConta.js';
+import { versaoDaImagem } from '../db.js';
+import { assinaturaDaFoto } from '../auth.js';
 
 const router = Router();
 const TIPOS = ['jogador', 'npc', 'monstro'];
@@ -14,12 +16,44 @@ const TIPOS = ['jogador', 'npc', 'monstro'];
  * (e, na luta, só os recursos de quem está no combate). Cria um agente só.
  */
 
-// O banco guarda "dados" como texto JSON; a API entrega como objeto
+/*
+ * A foto NÃO vem dentro da ficha: no lugar dela vai o link (/api/fotos/…, com a versão), que o
+ * celular baixa uma vez e guarda em cache. Antes, cada aviso do combate trazia a lista inteira com
+ * todas as fotos (~25 KB cada), e isso era ~85% do que trafegava numa sessão.
+ */
+const COLUNAS = `id, campanha_id, tipo, nome, dados, dono_id, criado_em, atualizado_em, imagem_versao,
+  CASE WHEN imagem IS NULL OR imagem = '' THEN 0 ELSE 1 END AS tem_imagem`;
+
+export const linkDaFoto = (id, versao) => (versao ? `/api/fotos/${id}?v=${versao}&a=${assinaturaDaFoto(id, versao)}` : '');
+
+// O banco guarda "dados" como texto JSON; a API entrega como objeto (e a foto como link)
 function formatar(ficha) {
-  return ficha && { ...ficha, dados: JSON.parse(ficha.dados || '{}') };
+  if (!ficha) return ficha;
+  const { tem_imagem: temImagem, imagem_versao: versao, ...resto } = ficha;
+  return { ...resto, imagem: temImagem ? linkDaFoto(ficha.id, versao) : '', dados: JSON.parse(ficha.dados || '{}') };
 }
 
-const buscarFicha = async (id) => formatar(await db.get('SELECT * FROM fichas WHERE id = ?', Number(id)));
+const buscarFicha = async (id) => formatar(await db.get(`SELECT ${COLUNAS} FROM fichas WHERE id = ?`, Number(id)));
+
+/*
+ * A foto que veio no pedido (criar / editar):
+ *  - data URL → foto nova;   '' → sem foto;
+ *  - um link de foto nosso (o site devolve o que recebeu, ou copia a ficha) → a foto daquela ficha;
+ *  - outra coisa → não mexe.
+ * Devolve { imagem, versao } ou null (não mexe).
+ */
+async function fotoDoPedido(imagem) {
+  if (imagem === undefined || imagem === null) return null;
+  const texto = String(imagem);
+  if (texto === '') return { imagem: '', versao: null };
+  if (texto.startsWith('data:image/')) return { imagem: texto, versao: versaoDaImagem(texto) };
+  const m = texto.match(/\/api\/fotos\/(\d+)\?v=(\w+)&a=([\w-]+)/);
+  if (m && assinaturaDaFoto(m[1], m[2]) === m[3]) {
+    const origem = await db.get('SELECT imagem, imagem_versao FROM fichas WHERE id = ?', Number(m[1]));
+    if (origem) return { imagem: origem.imagem ?? '', versao: origem.imagem_versao };
+  }
+  return null;
+}
 
 /**
  * O que esta conta pode ver da ficha: 'tudo', 'basico' ou null (nada).
@@ -43,8 +77,8 @@ router.get('/campanhas/:campanhaId/fichas', async (req, res) => {
   }
 
   const fichas = (tipo
-    ? await db.all('SELECT * FROM fichas WHERE campanha_id = ? AND tipo = ? ORDER BY nome', campanhaId, tipo)
-    : await db.all('SELECT * FROM fichas WHERE campanha_id = ? ORDER BY tipo, nome', campanhaId)
+    ? await db.all(`SELECT ${COLUNAS} FROM fichas WHERE campanha_id = ? AND tipo = ? ORDER BY nome`, campanhaId, tipo)
+    : await db.all(`SELECT ${COLUNAS} FROM fichas WHERE campanha_id = ? ORDER BY tipo, nome`, campanhaId)
   ).map(formatar);
 
   if (ehMestre(req)) return res.json(fichas);
@@ -59,13 +93,16 @@ router.get('/campanhas/:campanhaId/fichas', async (req, res) => {
   }));
 });
 
-// Buscar uma ficha
+// Buscar uma ficha. ?combate=1: como a arena vê (a de quem está na luta vem com os números dela),
+// para a arena recarregar só a ficha que mudou em vez da lista inteira
 router.get('/fichas/:id', async (req, res) => {
   const ficha = await buscarFicha(req.params.id);
   if (!ficha) return res.status(404).json({ erro: 'Ficha não encontrada' });
-  // A ficha aberta (fora da arena): do outro jogador, só o básico
-  const a = acesso(req, ficha, new Set());
+  const naArena = req.query.combate === '1';
+  const emCombate = naArena && !ehMestre(req) ? await fichasEmCombate(ficha.campanha_id) : new Set();
+  const a = acesso(req, ficha, emCombate, naArena);
   if (!a) return res.status(403).json({ erro: 'Você não pode ver esta ficha' });
+  if (a === 'luta') return res.json(fichaDaLuta(ficha));
   res.json(a === 'tudo' ? ficha : fichaBasica(ficha));
 });
 
@@ -86,9 +123,10 @@ router.post('/campanhas/:campanhaId/fichas', async (req, res) => {
     donoId = req.usuario.id;
   }
 
+  const foto = (await fotoDoPedido(imagem)) ?? { imagem: '', versao: null };
   const resultado = await db.run(
-    'INSERT INTO fichas (campanha_id, tipo, nome, imagem, dados, dono_id) VALUES (?, ?, ?, ?, ?, ?)',
-    campanhaId, tipo, nome, imagem, JSON.stringify(dados), donoId,
+    'INSERT INTO fichas (campanha_id, tipo, nome, imagem, imagem_versao, dados, dono_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    campanhaId, tipo, nome, foto.imagem, foto.versao, JSON.stringify(dados), donoId,
   );
 
   // O agente já nasce com o kit de dados da conta do dono
@@ -117,19 +155,23 @@ router.put('/fichas/:id', async (req, res) => {
     const { dado: _dado, ...semDado } = corpo.dados;
     corpo = { ...corpo, dados: semDado };
   }
+  const { imagem: imagemPedida, ...semImagem } = corpo;
   const ficha = {
     ...atual,
-    ...corpo,
+    ...semImagem,
     dados: { ...atual.dados, ...(corpo.dados ?? {}) },
   };
   if (!TIPOS.includes(ficha.tipo)) return res.status(400).json({ erro: `Tipo inválido. Use: ${TIPOS.join(', ')}` });
 
   await db.run(
     `UPDATE fichas
-     SET tipo = ?, nome = ?, imagem = ?, dados = ?, dono_id = ?, atualizado_em = CURRENT_TIMESTAMP
+     SET tipo = ?, nome = ?, dados = ?, dono_id = ?, atualizado_em = CURRENT_TIMESTAMP
      WHERE id = ?`,
-    ficha.tipo, ficha.nome, ficha.imagem, JSON.stringify(ficha.dados), ficha.dono_id ?? null, atual.id,
+    ficha.tipo, ficha.nome, JSON.stringify(ficha.dados), ficha.dono_id ?? null, atual.id,
   );
+  // A foto só muda se veio uma nova (ou "sem foto"); o link que o site devolve não mexe nela
+  const foto = await fotoDoPedido(imagemPedida);
+  if (foto) await db.run('UPDATE fichas SET imagem = ?, imagem_versao = ? WHERE id = ?', foto.imagem, foto.versao, atual.id);
   // Ganhou dono (ou virou agente): passa a usar o kit da conta dele
   if (ficha.dono_id && ficha.tipo === 'jogador' && (ficha.dono_id !== atual.dono_id || atual.tipo !== 'jogador')) {
     await sincronizarKit(Number(ficha.dono_id));

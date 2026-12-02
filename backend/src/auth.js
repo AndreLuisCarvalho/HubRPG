@@ -29,6 +29,13 @@ function segredo() {
 const base64url = (texto) => Buffer.from(texto).toString('base64url');
 const assinar = (corpo) => createHmac('sha256', segredo()).update(corpo).digest('base64url');
 
+/*
+ * Link da foto de uma ficha: /api/fotos/12?v=<versão>&a=<assinatura>. A foto vai por link (não
+ * dentro da lista de fichas) para o celular baixar uma vez só e guardar em cache. A assinatura
+ * (do segredo do servidor) impede adivinhar o link da foto de outra ficha.
+ */
+export const assinaturaDaFoto = (id, versao) => assinar(`foto:${id}:${versao}`).slice(0, 22);
+
 export function criarToken(usuarioId) {
   const corpo = base64url(JSON.stringify({ u: usuarioId, exp: Date.now() + DURACAO }));
   return `${corpo}.${assinar(corpo)}`;

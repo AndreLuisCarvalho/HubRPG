@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { bancoPronto, db } from './db.js';
-import { exigirCampanha, exigirLogin, identificar, rotasDeLogin } from './auth.js';
+import { assinaturaDaFoto, exigirCampanha, exigirLogin, identificar, rotasDeLogin } from './auth.js';
 import campanhasRouter from './routes/campanhas.js';
 import { criarRotasDeItens } from './routes/itensDaCampanha.js';
 import fichasRouter from './routes/fichas.js';
@@ -29,6 +29,24 @@ app.use(express.json({ limit: '4.4mb' }));
 app.use(async (req, res, next) => {
   await bancoPronto;
   next();
+});
+
+/*
+ * Foto de uma ficha pelo link assinado (/api/fotos/12?v=<versão>&a=<assinatura>): sem login, porque
+ * a <img> do site não manda o token. Quem tem o link é quem recebeu a ficha. Como a versão está no
+ * link, a foto nunca muda nele: o celular guarda em cache por um ano e não baixa de novo.
+ */
+app.get('/api/fotos/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  const versao = String(req.query.v ?? '');
+  if (!Number.isInteger(id) || !/^\w{1,40}$/.test(versao) || assinaturaDaFoto(id, versao) !== String(req.query.a ?? '')) {
+    return res.status(404).end();
+  }
+  const linha = await db.get('SELECT imagem, imagem_versao FROM fichas WHERE id = ?', id);
+  const partes = linha?.imagem_versao === versao && /^data:(image\/[\w.+-]+);base64,(.*)$/s.exec(linha.imagem ?? '');
+  if (!partes) return res.status(404).end();
+  res.set('Cache-Control', 'public, max-age=31536000, immutable');
+  res.type(partes[1]).send(Buffer.from(partes[2], 'base64'));
 });
 
 // Login: quem é (token no cabeçalho), as rotas de entrar, e daqui para baixo só com conta

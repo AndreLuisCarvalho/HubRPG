@@ -200,6 +200,8 @@ async function iniciar() {
   await db.run('CREATE UNIQUE INDEX IF NOT EXISTS campanhas_endereco ON campanhas (endereco)');
   // Conta do jogador que usa o agente (null = do mestre)
   await adicionarColuna('fichas', 'dono_id', 'INTEGER');
+  // Versão da foto (muda quando a foto muda): o site busca a foto por um link com essa versão
+  await adicionarColuna('fichas', 'imagem_versao', 'TEXT');
   // Tela de Contas: conta bloqueada pelo dono do site (não entra e não ocupa vaga) e último acesso
   await adicionarColuna('usuarios', 'bloqueado', 'INTEGER NOT NULL DEFAULT 0');
   await adicionarColuna('usuarios', 'ultimo_acesso', 'TEXT');
@@ -283,6 +285,29 @@ async function iniciar() {
   for (const { id, nome } of await db.all('SELECT id, nome FROM campanhas WHERE endereco IS NULL')) {
     await db.run('UPDATE campanhas SET endereco = ? WHERE id = ?', gerarEndereco(id, nome), id);
   }
+  // Fotos das fichas: as antigas ganham a versão (a foto vai por link, com cache, fora da lista)
+  for (const { id, imagem } of await db.all("SELECT id, imagem FROM fichas WHERE imagem_versao IS NULL AND imagem <> ''")) {
+    await db.run('UPDATE fichas SET imagem_versao = ? WHERE id = ?', versaoDaImagem(imagem), id);
+  }
+}
+
+/** Uma "impressão" curta da imagem: muda quando a foto muda (o link da foto muda junto) */
+export const versaoDaImagem = (imagem) => (imagem ? createHash('sha1').update(imagem).digest('hex').slice(0, 12) : null);
+
+/*
+ * Partida rápida: a API acorda muitas vezes na Vercel, e conferir tabelas e colunas a cada vez
+ * custava ~60 consultas ao banco antes do primeiro pedido. Agora o banco guarda a "impressão" do
+ * código acima (iniciar): se for a mesma, está tudo em dia e pula direto (1 consulta). Mudou o
+ * código (coluna nova, tabela nova), a impressão muda e as conferências rodam uma vez.
+ */
+const ESQUEMA = createHash('sha1').update(iniciar.toString()).digest('hex').slice(0, 16);
+
+async function prepararBanco() {
+  await db.run('CREATE TABLE IF NOT EXISTS esquema (id INTEGER PRIMARY KEY CHECK (id = 1), versao TEXT NOT NULL)');
+  const atual = await db.get('SELECT versao FROM esquema WHERE id = 1');
+  if (atual?.versao === ESQUEMA) return;
+  await iniciar();
+  await db.run('INSERT INTO esquema (id, versao) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET versao = excluded.versao', ESQUEMA);
 }
 
 /*
@@ -297,5 +322,5 @@ export function gerarEndereco(id, nome) {
 }
  
 // Promessa que termina quando o banco está pronto (o server.js espera por ela)
-export const bancoPronto = iniciar();
+export const bancoPronto = prepararBanco();
  
