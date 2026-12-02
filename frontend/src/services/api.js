@@ -166,6 +166,8 @@ export const api = {
 
   // Combates: "dados" entra e sai como objeto
   listarCombates: async (campanhaId) => (await requisicao(`/campanhas/${campanhaId}/combates`)).map(lerItem),
+  // Um combate só (o que o tempo real disse que mudou): não traz de novo todos os da campanha
+  buscarCombate: async (id) => lerItem(await requisicao(`/combates/${id}`)),
   criarCombate: async (campanhaId, combate) =>
     lerItem(await requisicao(`/campanhas/${campanhaId}/combates`, { method: 'POST', body: escreverCombate(combate) })),
   atualizarCombate: async (id, combate) =>
