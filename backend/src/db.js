@@ -202,6 +202,9 @@ async function iniciar() {
   await adicionarColuna('fichas', 'dono_id', 'INTEGER');
   // Versão da foto (muda quando a foto muda): o site busca a foto por um link com essa versão
   await adicionarColuna('fichas', 'imagem_versao', 'TEXT');
+  // Banner (imagem) e fundo do menu (mapa) da campanha: a versão vai no link de cada um
+  await adicionarColuna('campanhas', 'imagem_versao', 'TEXT');
+  await adicionarColuna('campanhas', 'mapa_versao', 'TEXT');
   // Tela de Contas: conta bloqueada pelo dono do site (não entra e não ocupa vaga) e último acesso
   await adicionarColuna('usuarios', 'bloqueado', 'INTEGER NOT NULL DEFAULT 0');
   await adicionarColuna('usuarios', 'ultimo_acesso', 'TEXT');
@@ -289,6 +292,26 @@ async function iniciar() {
   for (const { id, imagem } of await db.all("SELECT id, imagem FROM fichas WHERE imagem_versao IS NULL AND imagem <> ''")) {
     await db.run('UPDATE fichas SET imagem_versao = ? WHERE id = ?', versaoDaImagem(imagem), id);
   }
+  // Banner e fundo do menu das campanhas: o mesmo (vão por link, fora da lista do menu)
+  for (const c of await db.all(
+    "SELECT id, imagem, mapa FROM campanhas WHERE (imagem_versao IS NULL AND imagem <> '') OR (mapa_versao IS NULL AND mapa <> '')",
+  )) {
+    await db.run('UPDATE campanhas SET imagem_versao = ?, mapa_versao = ? WHERE id = ?', versaoDaImagem(c.imagem), versaoDaImagem(c.mapa), c.id);
+  }
+
+  /*
+   * Índices: sem eles, "as fichas da campanha 7" lia as fichas de TODAS as campanhas para filtrar
+   * (mais lento conforme o site cresce, e o Turso conta cada linha lida). Um pedido só, em lote.
+   */
+  const indices = [
+    ['membros', 'usuario_id'], ['membros', 'campanha_id'],
+    ['fichas', 'campanha_id'], ['fichas', 'dono_id'],
+    ['sessoes', 'campanha_id'], ['combates', 'campanha_id'], ['mapas', 'campanha_id'],
+    ['arquivos', 'campanha_id'], ['itens', 'campanha_id'], ['notas', 'campanha_id'], ['personagens', 'campanha_id'],
+    ['parentes', 'campanha_id'], ['parentes', 'ficha_id'], ['missoes', 'campanha_id'],
+    ['pistas_do_grupo', 'campanha_id'], ['imagens_dado', 'ficha_id'], ['imagens_dado', 'usuario_id'],
+  ];
+  await db.lote(indices.map(([tabela, coluna]) => [`CREATE INDEX IF NOT EXISTS ${tabela}_${coluna} ON ${tabela} (${coluna})`]));
 }
 
 /** Uma "impressão" curta da imagem: muda quando a foto muda (o link da foto muda junto) */

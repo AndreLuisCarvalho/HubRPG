@@ -589,7 +589,9 @@ $sangue: #b3261c;
   position: absolute;
   top: 52px;
   right: 10px;
-  z-index: 4;
+  // Acima da carta tocada (que sobe para 7 com :hover/:focus-within): no celular o toque deixa a
+  // carta "em foco" e ela cobria o Dano/Cura da ficha rápida
+  z-index: 9;
   display: grid;
   gap: 10px;
   width: min(290px, calc(100% - 20px));
