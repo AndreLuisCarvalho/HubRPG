@@ -33,6 +33,7 @@ export default function PaginaRitual({ ritual, elemento = ritual.elementos[0], c
         <div>
           <span className={styles.circulo}>
             {ROMANOS[ritual.circulo]} · {ritual.circulo}º círculo · {CUSTO_POR_CIRCULO[ritual.circulo]} PE
+            {ritual.livro && ' · Sobrevivendo ao Horror'}
           </span>
           <h3 className={styles.nome}>{ritual.nome}</h3>
           <span className={styles.elementos}>

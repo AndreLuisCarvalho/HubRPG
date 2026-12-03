@@ -77,6 +77,101 @@ const protecao = (nome, categoria, espacos, defesa, descricao) => ({
   ...item('protecao', nome, categoria, espacos, descricao), protecao: { defesa },
 });
 
+/* ---------- Sobrevivendo ao Horror (Tabelas 1.4 e 1.5, p. 37–45): livro: 'sah' mostra o selo ---------- */
+const sah = (obj) => ({ ...obj, livro: 'sah' });
+// Item amaldiçoado: paranormal, com a entidade (elemento) dele
+const amaldicoado = (elemento, nome, categoria, espacos, descricao) => ({ ...item('paranormal', nome, categoria, espacos, descricao), elemento });
+
+const ITENS_SAH = Object.fromEntries(Object.entries({
+  // Armas simples
+  pregadorPneumatico: arma('Pregador pneumático', 'simples', 'umaMao', 0, '1d4', 'x4', 'Curto', 'P', 1, 'Ferramenta que dispara pregos; 300 pregos duram a missão inteira.'),
+  estilingue: arma('Estilingue', 'simples', 'duasMaos', 0, '1d4', 'x2', 'Curto', 'I', 1, 'Soma a Força no dano. Usa bolinhas ou pedras. Também arremessa granadas a alcance longo.'),
+  revolverCompacto: arma('Revólver compacto', 'simples', 'leve', 1, '2d4', '19/x3', 'Curto', 'P', 1, 'Treinado em Crime carrega escondido sem ocupar espaço. Usa balas curtas (5 balas).'),
+  // Armas táticas
+  baioneta: arma('Baioneta', 'taticas', 'leve', 0, '1d4', '19', null, 'P', 1, 'Ação de movimento para fixar numa arma de fogo de duas mãos: vira arma ágil de 1d6 (atirar com ela fixada: −1 dado).'),
+  facaTatica: arma('Faca tática', 'taticas', 'leve', 1, '1d6', '19', 'Curto', 'C', 1, 'Ágil, pode ser arremessada. +2 no contra-ataque; no bloqueio, 2 PE e sacrificar a faca para +20 de RD.'),
+  ganchoDeCarne: arma('Gancho de carne', 'taticas', 'leve', 0, '1d4', 'x4', null, 'P', 1, 'Amarrado a corda ou corrente, alcança 4,5m (e ocupa 2 espaços).'),
+  bastaoPolicial: arma('Bastão policial', 'taticas', 'umaMao', 1, '1d6', 'x2', null, 'I', 1, 'Ágil. Ao se esquivar empunhando, o bônus na Defesa aumenta em +1.'),
+  picareta: arma('Picareta', 'taticas', 'umaMao', 0, '1d6', 'x4', null, 'P', 1, 'Ferramenta de mineração usada como arma.'),
+  shuriken: arma('Shuriken', 'taticas', 'leve', 1, '1d4', 'x2', 'Curto', 'P', 0.5, 'Arremesso. Veterano em Pontaria: 1x por rodada, 1 PE para um ataque extra. Um pacote dura duas cenas.'),
+  pistolaPesada: arma('Pistola pesada', 'taticas', 'umaMao', 1, '2d8', '18', 'Curto', 'B', 1, '−1 dado no ataque com uma mão (sem penalidade com as duas). Usa balas curtas (10 balas).'),
+  espingardaDeCanoDuplo: arma('Espingarda de cano duplo', 'taticas', 'duasMaos', 2, '4d6', 'x3', 'Curto', 'B', 2, 'Recarregar após os dois tiros: ação de movimento. Pode disparar os dois canos juntos (−1 dado no ataque, 6d6). Usa cartuchos.'),
+
+  // Acessórios
+  amuletoSagrado: item('acessorio', 'Amuleto sagrado', 0, 1, 'Vestido: +2 em Religião e Vontade.'),
+  celular: item('acessorio', 'Celular', 0, 1, 'Fotos, áudio, vídeo e ligações. Com internet, +2 em testes para buscar informação. Lanterna fraca (cone de 4,5m).'),
+  chaveDeFendaUniversal: item('acessorio', 'Chave de fenda universal', 0, 1, '+2 em testes para consertar ou criar objetos (também como item de apoio, ex.: hackear).'),
+  chaves: item('acessorio', 'Chaves', 0, 1, 'Jogar o molho para distrair: +2 em Furtividade na mesma rodada.'),
+  documentosFalsos: item('acessorio', 'Documentos falsos', 1, 1, '+2 em Diplomacia, Enganação e Intimidação para se passar pela identidade falsa.'),
+  manualOperacional: item('acessorio', 'Manual operacional', 1, 1, 'Uma ação de interlúdio lendo: usa a perícia do manual como treinado até o próximo interlúdio (o aprimorado dá +5). Um por vez.'),
+  notebook: item('acessorio', 'Notebook', 0, 2, 'Com internet, +2 em testes para buscar informação. Relaxando no interlúdio, +1 de Sanidade. Ilumina um cone de 4,5m.'),
+
+  // Explosivos
+  dinamite: item('explosivo', 'Dinamite', 1, 1, 'Ação padrão: acende e arremessa (alcance médio). Raio 6m: 4d6 de impacto + 4d6 de fogo e em chamas (Reflexos DT Agi reduz à metade e evita as chamas).'),
+  explosivoPlastico: item('explosivo', 'Explosivo plástico', 1, 1, 'Duas rodadas para instalar; detona com ação livre (alcance longo) ou com fogo/eletricidade. Raio 3m: 16d6 de impacto (Reflexos DT Int reduz à metade). Com especialista: dobro em objetos e ignora RD.'),
+  galaoVermelho: item('explosivo', 'Galão vermelho', 0, 2, 'Explode ao sofrer dano de fogo ou balístico: esfera de 6m, 12d6 de fogo e em chamas (Reflexos DT 25 reduz à metade e evita). A área queima (1d6 por rodada).'),
+  granadaDeGasSonifero: item('explosivo', 'Granada de gás sonífero', 1, 1, 'Raio 6m por 2 rodadas: inconscientes e caídos (em atividade intensa, exaustos 1 rodada e depois fatigados). Fortitude DT Agi reduz a fatigado por 1d4 rodadas.'),
+  granadaDePem: item('explosivo', 'Granada de PEM', 1, 1, 'Desliga os eletrônicos num raio de 18m até o fim da cena. Criaturas de Energia: 6d6 de impacto e atordoadas 1 rodada (1x por cena; Fortitude DT Agi reduz à metade e evita).'),
+
+  // Operacionais
+  alarmeDeMovimento: item('operacional', 'Alarme de movimento', 0, 1, 'Ação completa para instalar: avisa no celular quando algo Pequeno ou maior se move num cone de 30m (aviso discreto ou alarme sonoro).'),
+  alimentoEnergetico: item('operacional', 'Alimento energético', 2, 1, 'Ação padrão para consumir: recupera 1d4 PE.'),
+  aplicadorDeMedicamentos: item('operacional', 'Aplicador de medicamentos', 1, 1, 'Preso ao braço ou perna: aplica cicatrizante ou medicamento com ação de movimento. Leva 3 doses (carregar uma: ação padrão).'),
+  bracadeiraReforcada: item('operacional', 'Braçadeira reforçada', 1, 1, '+2 na RD ao bloquear.'),
+  caoAdestrado: item('operacional', 'Cão adestrado', 1, 0, 'Aliado (treinado em Adestramento): +2 em Investigação e Percepção. Ladrar e Morder: 1 PE, +2 na Defesa por 1 rodada.'),
+  coldreSaqueRapido: item('operacional', 'Coldre saque rápido', 1, 1, '1x por rodada, saca ou guarda uma arma de fogo leve como ação livre.'),
+  equipamentoDeEscuta: item('operacional', 'Equipamento de escuta', 1, 1, 'Receptor (alcance 90m) e três transmissores que captam sons num raio de 9m. Instalar: minutos e Crime DT 20 (o resultado é a DT para achá-lo).'),
+  estrepes: item('operacional', 'Estrepes (saco)', 0, 1, 'Ação padrão: cobre um quadrado de 1,5m. Quem pisa sofre 1d4 de perfuração e fica lento por um dia (Reflexos DT Agi evita). Em perseguição, −1 dado para quem pisar.'),
+  faixaDePregos: item('operacional', 'Faixa de pregos', 1, 2, 'Como estrepes, numa linha de 9m. Fura os pneus de veículos que passam (deslocamento pela metade).'),
+  isqueiro: item('operacional', 'Isqueiro', 0, 0.5, 'Ação de movimento: chama pequena que acende inflamáveis e ilumina 3m.'),
+  antibiotico: item('operacional', 'Antibiótico', 1, 0.5, 'Medicamento (ação padrão): +5 no próximo teste de Fortitude contra doença até o fim do dia.'),
+  antidoto: item('operacional', 'Antídoto', 1, 0.5, 'Medicamento: +5 no próximo teste de Fortitude contra veneno até o fim do dia. O específico remove o veneno.'),
+  antiemetico: item('operacional', 'Antiemético', 1, 0.5, 'Medicamento: remove enjoado e dá +5 para evitá-lo até o fim do dia.'),
+  antihistaminico: item('operacional', 'Anti-histamínico', 1, 0.5, 'Medicamento: +5 no próximo teste contra alergia até o fim do dia.'),
+  antiInflamatorio: item('operacional', 'Anti-inflamatório', 1, 0.5, 'Medicamento: 1d8+2 PV temporários.'),
+  antitermico: item('operacional', 'Antitérmico', 1, 0.5, 'Medicamento: novo teste contra uma condição mental (1x por condição).'),
+  broncodilatador: item('operacional', 'Broncodilatador', 1, 0.5, 'Medicamento: +5 para evitar asfixiado ou fatigado até o fim do dia.'),
+  coagulante: item('operacional', 'Coagulante', 1, 0.5, 'Medicamento: +5 para estabilizar o sangramento até o fim do dia; com Medicina para tirar alguém do morrendo, +5.'),
+  oculosDeVisaoNoturna: item('operacional', 'Óculos de visão noturna', 1, 1, 'Enxerga no escuro, mas −1 dado em resistência contra ofuscado e efeitos de luz.'),
+  oculosEscuros: item('operacional', 'Óculos escuros', 0, 1, 'Vestido: não pode ser ofuscado.'),
+  pa: item('operacional', 'Pá', 0, 2, '+5 em Força para cavar ou mover detritos. Em combate, conta como bastão.'),
+  paraquedas: item('operacional', 'Paraquedas', 1, 2, 'Anula o dano de queda. Sem veterano numa perícia adequada, ou em quedas curtas: Reflexos DT 20 (se falhar, metade do dano).'),
+  trajeDeMergulho: item('operacional', 'Traje de mergulho', 1, 2, '1 hora de oxigênio. +5 em resistência contra efeitos ambientais e RD 5 a químico. Ocupa o espaço de uma vestimenta (vestir: ação completa).'),
+  trajeEspacial: item('operacional', 'Traje espacial', 2, 5, '8 horas de oxigênio. +10 em resistência contra efeitos ambientais e RD 20 a químico. Ocupa uma vestimenta (vestir: duas rodadas).'),
+
+  // Paranormais
+  catalisadorAmpliador: item('paranormal', 'Catalisador ritualístico: ampliador', 1, 0.5, 'De um elemento, gasto ao usar. O alcance do ritual sobe um passo ou a área dobra. Um por ritual.'),
+  catalisadorPerturbador: item('paranormal', 'Catalisador ritualístico: perturbador', 1, 0.5, 'De um elemento, gasto ao usar. A DT para resistir ao ritual aumenta em +2. Um por ritual.'),
+  catalisadorPotencializador: item('paranormal', 'Catalisador ritualístico: potencializador', 1, 0.5, 'De um elemento, gasto ao usar. O dano do ritual aumenta em um dado do mesmo tipo. Um por ritual.'),
+  catalisadorProlongador: item('paranormal', 'Catalisador ritualístico: prolongador', 1, 0.5, 'De um elemento, gasto ao usar. A duração do ritual dobra (não vale para instantâneos ou sustentados). Um por ritual.'),
+  ligacaoDiretaInfernal: item('paranormal', 'Ligação Direta Infernal', 2, 1, 'Ação completa para ligar um veículo: ele ganha RD 20 e imunidade a Sangue, e você +5 em Pilotagem. Falhas em Pilotagem têm consequências piores. Tirar: ação completa.'),
+  medidorDeCondicaoVertebral: item('paranormal', 'Medidor de Condição Vertebral', 2, 1, 'Conectar à coluna: ação completa e atordoado 1 rodada. Vestimenta: +2 em Fortitude; as luzes mostram a saúde do usuário e efeitos paranormais, dando +5 em Medicina para ajudá-lo.'),
+  peDeMorto: item('paranormal', 'Pé de Morto', 2, 1, 'Botas de pele amaldiçoada por Morte: +5 em Furtividade e, em cenas de furtividade, ações chamativas de movimento aumentam a visibilidade só em +1.'),
+  pendriveSelado: item('paranormal', 'Pen drive selado', 2, 0.5, 'Selado com sigilos de Conhecimento: não é afetado por rituais, seres e efeitos de Energia, e pode invadir outros dispositivos sem ser contaminado.'),
+  valeteDaSalvacao: item('paranormal', 'Valete da Salvação', 1, 0.5, 'Ação padrão para atirar a carta: ela voa até a melhor rota de fuga em alcance médio e some. Numa perseguição, passa direto na ação de cortar caminho.'),
+
+  // Itens amaldiçoados (Tabela 1.6, p. 57–61). "elemento" = a entidade do item
+  conectorDeMembros: amaldicoado('san', 'Conector de Membros', 3, 1, 'Ação padrão: religa braço, perna ou cabeça cortados há até 3 rodadas (tira do morrendo/morto: inconsciente com 1 PV). 25% de o membro ganhar "vida própria" (perna: lento; braço: −1 dado; cabeça: 25% de ficar confuso em cada cena de tensão).'),
+  doseDaPraga: amaldicoado('san', "Dose d'A Praga", 3, 1, 'Ação padrão: você ou um ser adjacente recebe Arma de Sangue, Sangue de Ferro e Sangue Vivo até o fim da cena. Depois, Fortitude DT 20 (+5 por dose desde o último interlúdio): se falhar, 2d4 de dano mental e fica com os poderes e sob Ódio Incontrolável até o fim da próxima cena.'),
+  mandibulaAgonizante: amaldicoado('san', 'Mandíbula Agonizante', 2, 1, 'Ação padrão: arremessa em alcance médio e ela grita, abafando sons num raio de 30m até o fim da cena. Em furtividade, passa direto num teste para distrair. Criaturas de Sangue precisam de Vontade DT 35 para não ir comê-la. Uma vez por cena.'),
+  retalhoTenebroso: amaldicoado('san', 'Retalho Tenebroso', 2, 1, 'Ação padrão para pôr no rosto: faro, visão no escuro, vulnerabilidade a Morte e −2 dados em perícias sociais. Cada dia seguido usando, +1 no dano (cumulativo), mas perde 1d6 PV por dia (Fortitude DT 15, +5 por teste, evita). Tirar: ação padrão e Fortitude.'),
+  ampulhetaDoTempoSofrido: amaldicoado('mor', 'Ampulheta do Tempo Sofrido', 2, 1, 'Empunhando, 5 PE para receber na hora os benefícios de uma ação de interlúdio. Só pode usar de novo depois de gastar uma ação de interlúdio para "devolver o tempo".'),
+  injecaoDeLodo: amaldicoado('mor', 'Injeção de Lodo', 2, 0.5, 'Ação padrão: você ou um ser adjacente voluntário fica vulnerável a balístico e Energia até o fim da cena, mas na próxima vez que chegaria a 0 PV, fica com 1 PV.'),
+  instantaneoMortal: amaldicoado('mor', 'Instantâneo Mortal', 2, 0.5, 'Foto dos últimos momentos de alguém. Empunhando, num teste para procurar pistas ligado à morte da foto, 1 PE: a imagem aponta uma direção útil (+1 dado).'),
+  projetilDeLodoCurto: amaldicoado('mor', 'Projétil de Lodo (curto)', 1, 1, 'Munição (balas curtas): todo o dano da arma vira de Morte. No fim da cena, se desfaz.'),
+  projetilDeLodoLongo: amaldicoado('mor', 'Projétil de Lodo (longo)', 2, 1, 'Munição (balas longas): todo o dano da arma vira de Morte. No fim da cena, se desfaz.'),
+  radioChiador: amaldicoado('mor', 'Rádio Chiador', 2, 1, 'Ligado (pilhas de 12 horas), chia mais alto conforme criaturas paranormais se aproximam, em alcance extremo: dá a direção e a distância. Criaturas tendem a ser atraídas pelo chiado.'),
+  cameraObscura: amaldicoado('con', 'Câmera Obscura', 3, 1, 'Câmera de aura com lente de revelação: a DT para resistir aumenta em +10 e, se falhar, a criatura sofre 6d6 de frio (só as que têm invisibilidade, incorporeidade ou camuflagem).'),
+  enxameFantasmagorico: amaldicoado('con', 'Enxame Fantasmagórico', 3, 1, 'Manto de traças e mariposas: vestido, você fica invisível, mas sofre 1 de dano mental (ignora resistências) no início de cada turno.'),
+  repositorioDoFracasso: amaldicoado('con', 'Repositório do Fracasso', 2, 1, 'Cada 1 que uma criatura paranormal em alcance médio tirar num d20 dá 1 carga (máx. 6). 1x por rodada, gaste uma carga para recuperar 1d4 PE, com −1 cumulativo em Vontade até o próximo interlúdio.'),
+  tabulaDoSaberCustoso: amaldicoado('con', 'Tábula do Saber Custoso', 2, 1, 'Empunhando, recebe os benefícios de treinado numa perícia por um teste; perde Sanidade igual ao atributo-chave dessa perícia.'),
+  arreioNeural: amaldicoado('ene', 'Arreio Neural', 2, 1, 'Usando, sempre que sofre 5 ou mais de dano de eletricidade ou Energia, recupera 1 PE (no máximo o dobro do Vigor por dia).'),
+  centrifugadorExistencial: amaldicoado('ene', 'Centrifugador Existencial', 3, 1, 'Ação padrão e 3 PE: você se divide em dois e ganha um turno extra no fim da rodada; ao fim, sorteia qual versão fica. Depois, Ocultismo DT 15 (+5 por uso no dia): se falhar, perde metade dos atributos (recupera 1 de cada por interlúdio).'),
+  espelhoRefletor: amaldicoado('ene', 'Espelho Refletor', 2, 1, 'Ação de movimento: observa pontos fora da sua visão em alcance médio (+1 dado em Percepção, vê até atrás de cobertura total). Ao sofrer dano de Energia, pode sacrificar o espelho para evitar e refletir o dano de volta.'),
+  fuzilAlheio: amaldicoado('ene', 'Fuzil Alheio', 4, 2, 'Fuzil de precisão alienígena com mira laser: causa dano de Energia e não precisa de munição.'),
+  aPrimeiraAdaga: amaldicoado('med', 'A Primeira Adaga', 3, 1, 'Treinado em Ocultismo: usada como componente, soma os efeitos dos catalisadores ampliador, perturbador, potencializador e prolongador, e o ritual leva 1 rodada para conjurar. Custo: o conjurador perde PV igual à metade dos PV totais (conta como dano massivo).'),
+}).map(([id, obj]) => [id, sah(obj)]));
+
 export const ITENS = {
   ...ARMAS,
 
@@ -134,4 +229,6 @@ export const ITENS = {
   escutaDeRuidos: item('paranormal', 'Escuta de ruídos paranormais', 2, 1, 'Ação completa + 2 PE: grava ruídos; ouvir dá +5 em Ocultismo.'),
   medidorDeMembrana: item('paranormal', 'Medidor de estabilidade da membrana', 2, 1, 'Agente treinado em Ocultismo avalia a Membrana de uma área.'),
   scanner: item('paranormal', 'Scanner de manifestação paranormal', 2, 1, 'Ação padrão, 1 PE por rodada: aponta manifestações de um elemento.'),
+
+  ...ITENS_SAH,
 };

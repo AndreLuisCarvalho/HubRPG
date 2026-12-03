@@ -3,7 +3,8 @@
 // (p. 14, 22, 26 e 33–36); o livro básico não está no site.
 // Textos resumidos com as nossas palavras; o livro tem a versão completa.
 //
-// tipo:    'combatente' | 'especialista' | 'ocultista' | 'geral'
+// tipo:    'combatente' | 'especialista' | 'ocultista' | 'geral' | 'paranormal'
+// paranormal: vem do Transcender; elemento e afinidade (o extra com afinidade no elemento)
 // pre:     o pré-requisito como o livro escreve (só para mostrar)
 // req:     o mesmo, para conferir na ficha: { atributos: { agi: 2 }, treinada: [...] (qualquer uma), nex }
 // treina:  ao escolher, treina essa perícia; se já era treinada, ganha +2 nela
@@ -83,16 +84,26 @@ export const PODERES = {
   sobrevivencialista: p('geral', 'Sobrevivencialista', 'Treina Sobrevivência (ou +2). +2 para resistir a efeitos de clima; terreno difícil natural não reduz o deslocamento nem impede investidas.', { pre: 'Int 2', req: { atributos: { int: 2 } }, treina: 'sobrevivencia' }),
   sorrateiro: p('geral', 'Sorrateiro', 'Treina Furtividade (ou +2). Não sofre penalidade por andar normalmente escondido nem por seguir alguém sem esconderijos.', { pre: 'Agi 2', req: { atributos: { agi: 2 } }, treina: 'furtividade' }),
   vitalidadeReforcada: p('geral', 'Vitalidade Reforçada', '+1 PV para cada 5% de NEX e +2 em Fortitude.', { pre: 'Vig 2', req: { atributos: { vig: 2 } }, efeitos: { pvPorNex: 1, pericias: { fortitude: 2 } } }),
+  /* ---------- Paranormais (Tabela 1.6, p. 46–47): recebidos com o Transcender ---------- */
+  espreitarDaBesta: p('paranormal', 'Espreitar da Besta', '+5 em Furtividade. Em perseguição, como caçador, usa Furtividade no lugar de Atletismo. Em furtividade, ações discretas não sofrem −1 dado.', { elemento: 'san', afinidade: 'O bônus em Furtividade sobe para +10.' }),
+  instintosSanguinarios: p('paranormal', 'Instintos Sanguinários', 'Visão no escuro e faro.', { elemento: 'san', afinidade: 'Não fica desprevenido ao ser flanqueado e recebe +5 em resistência contra armadilhas.' }),
+  anteciparVitalidade: p('paranormal', 'Antecipar Vitalidade', 'Num teste, acumula uma carga de antecipação para somar +1 dado (máximo de cargas igual ao Vigor). Na próxima ação de interlúdio dormir, em vez de recuperar PV, perde 1 carga por PV que recuperaria.', { elemento: 'mor', afinidade: 'O limite de cargas sobe +2 e você perde 2 cargas por ação de dormir.' }),
+  auraDePavor: p('paranormal', 'Aura de Pavor', '2 PE e ação de movimento: uma pessoa ou animal em alcance médio fica apavorado (Vontade DT Pre reduz para abalado) até o fim da cena ou até se afastar. Uma vez por dia por alvo.', { elemento: 'mor', afinidade: 'DT +5 e afeta quaisquer pessoas ou animais escolhidos no alcance.' }),
+  absorverConhecimento: p('paranormal', 'Absorver Conhecimento', 'Empunhando uma fonte de conhecimento escrito, 1 PE e ação completa para fazer uma pergunta: se a resposta estiver lá, você a obtém. Com a ação de interlúdio ler, o dado de bônus sobe um passo.', { elemento: 'con', afinidade: 'Rituais de Conhecimento que têm 1 pessoa como alvo custam −1 PE se você tocar o alvo.' }),
+  apatiaHerege: p('paranormal', 'Apatia Herege', 'Num teste contra condição de medo, 2 PE para rolar de novo (fica com o segundo).', { elemento: 'con', pre: 'Conhecimento 1', afinidade: 'Pode usar depois de saber se passou e fica com o melhor resultado.' }),
+  conexaoEmpatica: p('paranormal', 'Conexão Empática', 'Ação completa e 2 PE tocando um objeto elétrico ligado: até o fim da cena você conversa com ele como se fosse senciente (Diplomacia; ele lembra do que tem registrado).', { elemento: 'ene', pre: 'Energia 1', afinidade: '+5 em testes de perícia de Intelecto ou Presença com o objeto.' }),
+  valerSeDoCaos: p('paranormal', 'Valer-se do Caos', 'Num teste, pode tentar controlar o caos: +1 dado (de outra cor). Se falhar, ou se esse dado der 5 ou menos, perde 1d4 de Sanidade.', { elemento: 'ene', afinidade: 'Só perde Sanidade se falhar ou se o dado extra der 1 ou 2.' }),
+
   vontadeInabalavel: p('geral', 'Vontade Inabalável', '+1 PE para cada 10% de NEX e +2 em Vontade.', { pre: 'Pre 2', req: { atributos: { pre: 2 } }, efeitos: { pePorDezNex: 1, pericias: { vontade: 2 } } }),
 };
 
 export const TIPOS_DE_PODER = {
-  combatente: 'Combatente', especialista: 'Especialista', ocultista: 'Ocultista', geral: 'Geral',
+  combatente: 'Combatente', especialista: 'Especialista', ocultista: 'Ocultista', geral: 'Geral', paranormal: 'Paranormal',
 };
 
-// Poderes que a classe pode escolher: os dela e os gerais, em ordem alfabética
+// Poderes que a classe pode escolher: os dela, os gerais e os paranormais (Transcender), em ordem alfabética
 export const poderesDaClasse = (classe) =>
   Object.entries(PODERES)
-    .filter(([, poder]) => poder.tipo === classe || poder.tipo === 'geral')
+    .filter(([, poder]) => poder.tipo === classe || poder.tipo === 'geral' || poder.tipo === 'paranormal')
     .sort(([, a], [, b]) => a.nome.localeCompare(b.nome, 'pt-BR'))
     .map(([id, poder]) => ({ id, ...poder }));
