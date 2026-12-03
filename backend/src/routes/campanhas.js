@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { codigoLivre, db, gerarEndereco } from '../db.js';
-import { exigirMestre, normalizarCodigo, papelNa } from '../auth.js';
+import { codigoLivre, db, gerarEndereco, versaoDaImagem } from '../db.js';
+import { assinaturaDaCapa, exigirMestre, normalizarCodigo, papelNa } from '../auth.js';
 
 const router = Router();
 
@@ -29,35 +29,54 @@ function limparEnquadre(e) {
   return JSON.stringify(limpo);
 }
 
-async function buscarCampanha(id, papel) {
-  const campanha = await db.get('SELECT * FROM campanhas WHERE id = ?', Number(id));
-  if (!campanha) return null;
-  // O fundo do menu (mapa) pode ser um GIF de MBs: fica só na lista do menu e em /fundo
-  const { codigo, mapa, ...resto } = campanha;
+/*
+ * Banner (imagem) e fundo do menu (mapa) NÃO vêm dentro da campanha: vem o link de cada um
+ * (/api/capas/:id/banner|fundo?v=…&a=…), que o celular baixa uma vez e guarda em cache. Antes, a
+ * lista do menu trazia o fundo (até ~4 MB num GIF) de TODAS as campanhas a cada vez que se abria.
+ */
+const COLUNAS = `c.id, c.nome, c.sistema, c.sistema_id, c.descricao, c.cor, c.status, c.tema, c.enquadre, c.codigo, c.endereco,
+  c.criado_em, c.foco_mapa, c.imagem_versao, c.mapa_versao,
+  CASE WHEN c.imagem IS NULL OR c.imagem = '' THEN 0 ELSE 1 END AS tem_banner,
+  CASE WHEN c.mapa IS NULL OR c.mapa = '' THEN 0 ELSE 1 END AS tem_mapa`;
+
+const linkDaCapa = (id, qual, versao) => (versao ? `/api/capas/${id}/${qual}?v=${versao}&a=${assinaturaDaCapa(id, qual, versao)}` : '');
+
+function paraOSite({ codigo, tem_banner: temBanner, tem_mapa: temMapa, imagem_versao: vBanner, mapa_versao: vMapa, ...c }) {
   return {
-    ...resto,
-    enquadre: lerEnquadre(campanha.enquadre),
-    tem_fundo: Boolean(mapa),
-    papel,
-    ...(papel === 'mestre' && { codigo }),
+    ...c,
+    imagem: temBanner ? linkDaCapa(c.id, 'banner', vBanner) : '',
+    mapa: temMapa ? linkDaCapa(c.id, 'fundo', vMapa) : '',
+    tem_fundo: Boolean(temMapa),
+    enquadre: lerEnquadre(c.enquadre),
+    ...(c.papel === 'mestre' && { codigo }),
   };
+}
+
+async function buscarCampanha(id, papel) {
+  const campanha = await db.get(`SELECT ${COLUNAS} FROM campanhas c WHERE c.id = ?`, Number(id));
+  return campanha ? paraOSite({ ...campanha, papel }) : null;
+}
+
+/** Banner ou fundo que veio no pedido: data URL → novo; '' → tirar; o link que o site devolve → não mexe */
+function imagemDoPedido(valor) {
+  if (valor === undefined || valor === null) return null;
+  const texto = String(valor);
+  if (texto === '') return { imagem: '', versao: null };
+  if (texto.startsWith('data:image/')) return { imagem: texto, versao: versaoDaImagem(texto) };
+  return null;
 }
 
 // Listar as campanhas em que a conta participa, com o papel e um resumo
 router.get('/', async (req, res) => {
   const campanhas = await db.all(`
-    SELECT c.*, m.papel,
+    SELECT ${COLUNAS}, m.papel,
       (SELECT MAX(numero) FROM sessoes WHERE campanha_id = c.id) AS ultima_sessao,
       (SELECT COUNT(*) FROM fichas WHERE campanha_id = c.id AND tipo = 'jogador') AS total_personagens
     FROM campanhas c
     JOIN membros m ON m.campanha_id = c.id AND m.usuario_id = ?
     ORDER BY c.id
   `, req.usuario.id);
-  res.json(campanhas.map(({ codigo, ...c }) => ({
-    ...c,
-    enquadre: lerEnquadre(c.enquadre),
-    ...(c.papel === 'mestre' && { codigo }),
-  })));
+  res.json(campanhas.map(paraOSite));
 });
 
 // Entrar numa campanha como jogador, pelo código
@@ -109,10 +128,13 @@ router.post('/', async (req, res) => {
   } = req.body ?? {};
   if (!nome?.trim()) return res.status(400).json({ erro: 'O nome é obrigatório' });
 
+  const banner = imagemDoPedido(imagem) ?? { imagem: '', versao: null };
+  const fundo = imagemDoPedido(mapa) ?? { imagem: '', versao: null };
   const resultado = await db.run(
-    `INSERT INTO campanhas (nome, sistema, sistema_id, descricao, imagem, mapa, cor, tema, enquadre, codigo)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    nome.trim(), sistema, sistema_id, descricao, imagem, mapa, cor, tema, limparEnquadre(enquadre), await codigoLivre(),
+    `INSERT INTO campanhas (nome, sistema, sistema_id, descricao, imagem, imagem_versao, mapa, mapa_versao, cor, tema, enquadre, codigo)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    nome.trim(), sistema, sistema_id, descricao, banner.imagem, banner.versao, fundo.imagem, fundo.versao,
+    cor, tema, limparEnquadre(enquadre), await codigoLivre(),
   );
   const id = resultado.lastInsertRowid;
   await db.run('UPDATE campanhas SET endereco = ? WHERE id = ?', gerarEndereco(id, nome.trim()), id);
@@ -124,13 +146,19 @@ router.put('/:id', exigirMestre, async (req, res) => {
   const atual = await db.get('SELECT * FROM campanhas WHERE id = ?', Number(req.params.id));
   if (!atual) return res.status(404).json({ erro: 'Campanha não encontrada' });
 
-  const c = { ...atual, ...(req.body ?? {}) };
+  const { imagem, mapa, ...resto } = req.body ?? {};
+  const c = { ...atual, ...resto };
   const enquadre = req.body?.enquadre !== undefined ? limparEnquadre(req.body.enquadre) : atual.enquadre;
+  // Banner e fundo só mudam se veio um novo (ou "tirar"); o link que o site devolve não mexe neles
+  const banner = imagemDoPedido(imagem) ?? { imagem: atual.imagem, versao: atual.imagem_versao };
+  const fundo = imagemDoPedido(mapa) ?? { imagem: atual.mapa, versao: atual.mapa_versao };
   await db.run(
     `UPDATE campanhas
-     SET nome = ?, sistema = ?, sistema_id = ?, descricao = ?, imagem = ?, mapa = ?, cor = ?, status = ?, tema = ?, enquadre = ?
+     SET nome = ?, sistema = ?, sistema_id = ?, descricao = ?, imagem = ?, imagem_versao = ?, mapa = ?, mapa_versao = ?,
+         cor = ?, status = ?, tema = ?, enquadre = ?
      WHERE id = ?`,
-    c.nome, c.sistema, c.sistema_id, c.descricao, c.imagem, c.mapa, c.cor, c.status, c.tema, enquadre, atual.id,
+    c.nome, c.sistema, c.sistema_id, c.descricao, banner.imagem, banner.versao, fundo.imagem, fundo.versao,
+    c.cor, c.status, c.tema, enquadre, atual.id,
   );
 
   res.json(await buscarCampanha(atual.id, 'mestre'));

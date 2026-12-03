@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { bancoPronto, db } from './db.js';
-import { assinaturaDaFoto, exigirCampanha, exigirLogin, identificar, rotasDeLogin } from './auth.js';
+import { assinaturaDaCapa, assinaturaDaFoto, exigirCampanha, exigirLogin, identificar, rotasDeLogin } from './auth.js';
 import campanhasRouter from './routes/campanhas.js';
 import { criarRotasDeItens } from './routes/itensDaCampanha.js';
 import fichasRouter from './routes/fichas.js';
@@ -44,6 +44,23 @@ app.get('/api/fotos/:id', async (req, res) => {
   }
   const linha = await db.get('SELECT imagem, imagem_versao FROM fichas WHERE id = ?', id);
   const partes = linha?.imagem_versao === versao && /^data:(image\/[\w.+-]+);base64,(.*)$/s.exec(linha.imagem ?? '');
+  if (!partes) return res.status(404).end();
+  res.set('Cache-Control', 'public, max-age=31536000, immutable');
+  res.type(partes[1]).send(Buffer.from(partes[2], 'base64'));
+});
+
+// O mesmo para o banner e o fundo do menu de uma campanha (/api/capas/3/fundo?v=…&a=…)
+app.get('/api/capas/:id/:qual', async (req, res) => {
+  const id = Number(req.params.id);
+  const { qual } = req.params;
+  const versao = String(req.query.v ?? '');
+  const coluna = { banner: 'imagem', fundo: 'mapa' }[qual];
+  if (!coluna || !Number.isInteger(id) || !/^\w{1,40}$/.test(versao)
+    || assinaturaDaCapa(id, qual, versao) !== String(req.query.a ?? '')) {
+    return res.status(404).end();
+  }
+  const linha = await db.get(`SELECT ${coluna} AS imagem, ${coluna}_versao AS versao FROM campanhas WHERE id = ?`, id);
+  const partes = linha?.versao === versao && /^data:(image\/[\w.+-]+);base64,(.*)$/s.exec(linha.imagem ?? '');
   if (!partes) return res.status(404).end();
   res.set('Cache-Control', 'public, max-age=31536000, immutable');
   res.type(partes[1]).send(Buffer.from(partes[2], 'base64'));

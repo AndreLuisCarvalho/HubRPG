@@ -57,6 +57,13 @@ async function requisicao(caminho, opcoes = {}) {
 // o endereço da API (na Vercel o site e a API ficam em endereços diferentes)
 const comFoto = (ficha) => (ficha?.imagem?.startsWith('/api/') ? { ...ficha, imagem: `${BASE}${ficha.imagem}` } : ficha);
 
+// O mesmo para o banner (imagem) e o fundo do menu (mapa) da campanha
+const comCapas = (c) => c && {
+  ...c,
+  ...(c.imagem?.startsWith('/api/') && { imagem: `${BASE}${c.imagem}` }),
+  ...(c.mapa?.startsWith('/api/') && { mapa: `${BASE}${c.mapa}` }),
+};
+
 export const api = {
   // Conta
   configDoLogin: () => requisicao('/auth/config'),
@@ -85,13 +92,14 @@ export const api = {
   tirarDaCampanha: (id, campanhaId) => requisicao(`/contas/${id}/campanhas/${campanhaId}`, { method: 'DELETE' }),
 
   // Campanhas (cada uma vem com "papel": 'mestre' | 'jogador'; o "codigo" só para o mestre)
-  listarCampanhas: () => requisicao('/campanhas'),
-  buscarCampanha: (id) => requisicao(`/campanhas/${id}`),
+  // Banner e fundo vêm como link (com cache), não mais dentro da campanha
+  listarCampanhas: async () => (await requisicao('/campanhas')).map(comCapas),
+  buscarCampanha: async (id) => comCapas(await requisicao(`/campanhas/${id}`)),
   // A campanha pelo endereço da URL (/campanha/<md5>)
-  campanhaPorEndereco: (endereco) => requisicao(`/campanhas/endereco/${encodeURIComponent(endereco)}`),
-  criarCampanha: (dados) => requisicao('/campanhas', { method: 'POST', body: dados }),
-  entrarNaCampanha: (codigo) => requisicao('/campanhas/entrar', { method: 'POST', body: { codigo } }),
-  atualizarCampanha: (id, dados) => requisicao(`/campanhas/${id}`, { method: 'PUT', body: dados }),
+  campanhaPorEndereco: async (endereco) => comCapas(await requisicao(`/campanhas/endereco/${encodeURIComponent(endereco)}`)),
+  criarCampanha: async (dados) => comCapas(await requisicao('/campanhas', { method: 'POST', body: dados })),
+  entrarNaCampanha: async (codigo) => comCapas(await requisicao('/campanhas/entrar', { method: 'POST', body: { codigo } })),
+  atualizarCampanha: async (id, dados) => comCapas(await requisicao(`/campanhas/${id}`, { method: 'PUT', body: dados })),
   // Só o mestre: apaga a campanha e tudo dela
   excluirCampanha: (id) => requisicao(`/campanhas/${id}`, { method: 'DELETE' }),
   // Fundo da campanha no menu: { fundo } (data URL; '' = sem fundo). Para trocar: atualizarCampanha(id, { mapa })
