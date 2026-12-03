@@ -363,3 +363,14 @@
 
   .lista { margin-top: 8px; }
 }
+
+// Poder paranormal: elemento e o extra com afinidade
+.listaPoderes .afinidade {
+  font-size: 0.76rem;
+
+  b {
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: 700;
+  }
+}

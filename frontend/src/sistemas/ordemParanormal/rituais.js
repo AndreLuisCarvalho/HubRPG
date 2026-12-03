@@ -32,6 +32,114 @@ const r = (id, nome, elementos, circulo, resumo, d) => ({
   verdadeiro: d.verdadeiro ? forma(...d.verdadeiro) : null,
 });
  
+const rs = (...args) => ({ ...r(...args), livro: 'sah' });
+
+// Rituais do Sobrevivendo ao Horror (listados junto com os do livro básico)
+const RITUAIS_SAH = [
+  /* ---------- Sangue ---------- */
+  rs('esfolar', 'Esfolar', 'san', 1, 'Agulhas e lâminas de Sangue saem do seu corpo contra o alvo.', {
+    execucao: 'Padrão', alcance: 'Curto', alvo: '1 ser', duracao: 'Instantânea', resistencia: 'Reflexos parcial',
+    dano: '3d4+3 de corte',
+    efeito: 'O alvo sofre 3d4+3 de dano de corte e fica sangrando. Se passar na resistência, sofre metade e evita a condição.',
+    discente: [2, 'Alcance médio, 5d4+5 de dano numa explosão de 6m de raio.', '2º círculo'],
+    verdadeiro: [5, 'Alcance longo, 10d4+10 de dano numa explosão de 6m de raio; passar na resistência não evita o sangramento.', '3º círculo'],
+  }),
+  rs('sedeDeAdrenalina', 'Sede de Adrenalina', 'san', 2, 'Transe de Sangue que refaz um teste físico ou segura um impacto.', {
+    execucao: 'Reação', alcance: 'Pessoal', alvo: 'você', duracao: 'Instantânea',
+    efeito: 'Ao falhar em Acrobacia ou Atletismo, repete o teste usando Presença no lugar do atributo; ou, ao sofrer dano de impacto, reduz esse dano em 20. Uma vez por rodada. Se zerar o dano assim, fica atordoado por 1 rodada (o Sangue recoloca os ossos).',
+    discente: [3, 'A redução de dano de impacto vira 40.'],
+    verdadeiro: [7, 'A redução de dano de impacto vira 70.', '4º círculo e afinidade'],
+  }),
+  rs('odorDaCacada', 'Odor da Caçada', 'san', 3, 'Seus sentidos de predador despertam.', {
+    execucao: 'Padrão', alcance: 'Pessoal', alvo: 'você', duracao: 'Cena',
+    efeito: 'Você recebe faro. Em perseguições, +5 em Atletismo e não perde PV pela ação esforço extra. Na cena seguinte, sofre fome e sede como se tivesse falhado no primeiro teste de Fortitude.',
+    discente: [4, 'Alcance toque e alvo 1 ser.'],
+    verdadeiro: [9, 'Alcance curto e até 5 seres.', 'afinidade'],
+  }),
+  rs('martirioDeSangue', 'Martírio de Sangue', 'san', 4, 'Você se entrega ao Sangue e vira uma fera, para sempre.', {
+    execucao: 'Padrão', alcance: 'Pessoal', alvo: 'você', duracao: 'Veja texto',
+    efeito: 'Recebe faro, visão no escuro, cura acelerada 10, +10 em ataque, dano corpo a corpo e Defesa, 30 PV temporários, e seus ataques desarmados causam +1 dado e são letais. Não pode fazer ações de foco (como conjurar) e sofre −3 dados em perícias sociais. Não tem fim: quando a cena acaba, você vira uma criatura de Sangue e o personagem se perde.',
+    discente: [5, 'Os bônus viram +20 e os PV temporários, 50.', 'afinidade'],
+  }),
+
+  /* ---------- Morte ---------- */
+  rs('apagarAsLuzes', 'Apagar as Luzes', 'mor', 1, 'Apaga toda luz ao seu redor.', {
+    execucao: 'Padrão', alcance: 'Curto', alvo: 'fontes de luz em alcance curto', duracao: 'Instantânea',
+    efeito: 'Toda fonte de luz natural ou paranormal em alcance curto se apaga (lâmpadas estouram, nuvens cobrem o sol, velas se apagam). Efeitos temporários duram pelo menos até o fim da cena. Você recebe visão no escuro até o fim da cena.',
+    discente: [2, 'As fontes de luz afetadas ficam em alcance longo.', '2º círculo'],
+    verdadeiro: [5, 'Como o discente, e até cinco outros seres no alcance também recebem visão no escuro.', '3º círculo'],
+  }),
+  rs('linguaMorta', 'Língua Morta', 'mor', 2, 'Faz um cadáver responder perguntas.', {
+    execucao: 'Padrão', alcance: 'Toque', alvo: '1 cadáver', duracao: 'Sustentada',
+    efeito: 'O cadáver responde uma pergunta por rodada sustentada, até 3 rodadas (a clareza depende do mestre e do estado do corpo). Encerrar antes da 3ª desmancha o corpo em Lodo; depois da 3ª resposta ele vira um esqueleto de Lodo.',
+    discente: [3, 'Até quatro rodadas; no fim, o cadáver vira um enraizado em vez de esqueleto.'],
+    verdadeiro: [7, 'Até cinco rodadas; no fim, vira uma marionete em vez de enraizado.', '4º círculo e afinidade'],
+  }),
+  rs('fedorPutrido', 'Fedor Pútrido', 'mor', 3, 'Seu corpo para e cheira a cadáver.', {
+    execucao: 'Padrão', alcance: 'Pessoal', alvo: 'você', duracao: 'Sustentada',
+    efeito: 'Animais se afastam de você e você sofre −2 dados em Diplomacia. Recebe +5 em Furtividade parecendo um corpo no cenário e +10 em Enganação para se fingir de morto; parado numa cena de furtividade, sua visibilidade conta 1 a menos. A cada rodada sustentada, sofre 1d4 de dano de Morte que ignora resistências.',
+    discente: [4, 'Alcance toque e alvo 1 ser voluntário.'],
+    verdadeiro: [9, 'Alcance curto e até 5 seres voluntários.', 'afinidade'],
+  }),
+  rs('singularidadeTemporal', 'Singularidade Temporal', 'mor', 4, 'Envelhece um objeto até o máximo da decomposição.', {
+    execucao: 'Padrão', alcance: 'Curto', alvo: '1 objeto não paranormal Médio', duracao: 'Instantânea', resistencia: 'Veja texto',
+    efeito: 'O objeto avança no tempo até o estado mais decomposto que ele pode chegar (o mestre interpreta: pode ficar danificado, com −5 nos testes em que for usado, ou ser destruído). Um objeto em uso por alguém pode ser protegido com Fortitude.',
+    discente: [5, 'Objeto de tamanho Grande.'],
+    verdadeiro: [10, 'Objeto de tamanho Enorme.'],
+  }),
+
+  /* ---------- Conhecimento ---------- */
+  rs('desfazerSinapses', 'Desfazer Sinapses', 'con', 1, 'Inexiste neurônios do cérebro do alvo.', {
+    execucao: 'Padrão', alcance: 'Curto', alvo: '1 ser', duracao: 'Instantânea', resistencia: 'Vontade parcial',
+    dano: '2d6+2 de Conhecimento',
+    efeito: 'O alvo (que precisa ter cérebro) sofre 2d6+2 de dano de Conhecimento e fica frustrado por uma rodada. Se passar, sofre metade e evita a condição.',
+    discente: [2, 'Alcance longo, 3d6+3 de dano e até 5 seres.', '2º círculo'],
+    verdadeiro: [5, 'Alcance extremo, 8d6+8 de dano e esmorecido (se passar, frustrado em vez disso).', '3º círculo'],
+  }),
+  rs('auroraDaVerdade', 'Aurora da Verdade', 'con', 2, 'Uma aurora dourada obriga todos a dizer a verdade.', {
+    execucao: 'Padrão', alcance: 'Curto', tipoAlvo: 'Área', alvo: 'esfera de 3m de raio', duracao: 'Sustentada', resistencia: 'Vontade parcial',
+    efeito: 'Quem estiver na área (você também) só pode falar a verdade; quem passa na resistência pode mentir, mas a mentira pode ser percebida com Intuição. Quem tentar se esconder, ter camuflagem ou ficar invisível na área é revelado na hora.',
+    discente: [3, 'Alcance médio, esfera de 9m e você não é mais afetado.'],
+    verdadeiro: [7, 'Como o discente, com alcance longo e duração cena; você ouve o que é dito na área como se estivesse lá.', '4º círculo e afinidade'],
+  }),
+  rs('relembrarFragmento', 'Relembrar Fragmento', 'con', 3, 'Restaura um texto danificado pelo tempo.', {
+    execucao: 'Padrão', alcance: 'Toque', alvo: '1 objeto', duracao: 'Instantânea',
+    efeito: 'Uma fonte de conhecimento escrito (livro, papel, pergaminho…) ilegível por dano volta como era na última anotação, enquanto você a tocar (basta um pedaço do tamanho de um dedo). Não restaura o que foi destruído por meios paranormais.',
+    discente: [4, 'O objeto fica restaurado até o fim da missão.'],
+    verdadeiro: [9, 'Em vez de restaurar, altera o objeto como quiser, de forma imperceptível (ex.: vira um documento oficial), até o fim da missão.', 'afinidade'],
+  }),
+  rs('pronunciarSigilo', 'Pronunciar Sigilo', 'con', 4, 'Diz em voz alta um Sigilo do Conhecimento.', {
+    execucao: 'Padrão', alcance: 'Curto', alvo: '1 ser', duracao: 'Instantânea / veja texto', resistencia: 'Vontade parcial',
+    efeito: 'Escolha um efeito. Esquecer: o alvo esquece quem é e o que fazia e fica atordoado por 1d4+1 rodadas (1x por cena; se passar ou já tiver sido atordoado, desprevenido por 1d4 rodadas). Cegar: cego (se passar, ofuscado) por 1d4 rodadas. Inexistir: some da Realidade por 1d4+1 rodadas (1 se passar) e volta onde estava (uma criatura volta onde quiser num raio de 18m); uma vez por cena.',
+    discente: [5, 'Alcance extremo.'],
+    verdadeiro: [10, 'Até cinco seres.', 'afinidade'],
+  }),
+
+  /* ---------- Energia ---------- */
+  rs('overclock', 'Overclock', 'ene', 1, 'Força um aparelho a entregar o que você quer.', {
+    execucao: 'Reação', alcance: 'Pessoal', alvo: 'você', duracao: 'Instantânea',
+    efeito: 'Depois de um teste de Tecnologia com um aparelho (passando ou não), conjura para obter a informação à força. Jogo de "estátua": enquanto a música toca, o jogador mexe os dedos como num teclado e para ao parar a música; errar faz falhar. Depois, o aparelho fica inutilizável, como se estivesse com vírus.',
+    discente: [2, 'Só falha se errar duas vezes no jogo de estátua.', '2º círculo'],
+    verdadeiro: [5, 'Só falha se errar três vezes no jogo de estátua.', '3º círculo'],
+  }),
+  rs('tremeluzir', 'Tremeluzir', 'ene', 2, 'Seu corpo pisca e atravessa objetos sólidos.', {
+    execucao: 'Padrão', alcance: 'Pessoal', alvo: 'você', duracao: 'Sustentada',
+    efeito: 'Você (e o que carrega) atravessa objetos sólidos: ação de movimento para cada um, com 25% (1 em 1d4) de não conseguir. Em perseguição, usa cortar caminho sem penalidade em Atletismo. A cada rodada sustentada, sofre 1d4 de dano de Energia que ignora resistências (+1d4 se terminar a rodada dentro de um objeto).',
+    discente: [3, 'Alcance toque e alvo 1 ser voluntário.'],
+    verdadeiro: [7, 'Alcance curto e até 5 seres voluntários.', '4º círculo'],
+  }),
+  rs('mutar', 'Mutar', 'ene', 3, 'Nenhum som sai de você.', {
+    execucao: 'Padrão', alcance: 'Pessoal', alvo: 'você', duracao: 'Cena',
+    efeito: 'Seus passos, tiros e voz não fazem som, e nenhum som chega até você. +10 em Furtividade e, em cenas de furtividade, o ganho de visibilidade cai 1 (a critério do mestre). O jogador só fala na mesa com permissão do mestre (senão, o ritual acaba).',
+    discente: [4, 'Alcance toque e alvo 1 ser.'],
+    verdadeiro: [9, 'Alcance curto e até 5 seres.', 'afinidade'],
+  }),
+  rs('milagreIonizante', 'Milagre Ionizante', 'ene', 3, 'Radiação que cura uma condição, com risco.', {
+    execucao: 'Completa', alcance: 'Toque', alvo: '1 ser', duracao: 'Instantânea',
+    efeito: 'Cura uma condição à escolha (abalado, apavorado, alquebrado, atordoado, cego, confuso, debilitado, enjoado, envenenado, esmorecido, exausto, fascinado, fatigado, fraco, frustrado, lento, ofuscado, paralisado, pasmo ou surdo), uma doença ou um veneno, inclusive paranormais (menos os de Energia e condições permanentes). Depois, o alvo faz Fortitude DT 30: se falhar, pega o vírus do infectcídio.',
+  }),
+];
+
 export const RITUAIS = [
   /* =================== 1º CÍRCULO =================== */
   r('amaldicoarArma', 'Amaldiçoar Arma', ['con', 'ene', 'mor', 'san'], 1, 'A arma causa dano extra do elemento escolhido.', {
@@ -519,6 +627,9 @@ export const RITUAIS = [
     dano: '5d8 mental + 5d8 de Medo',
     efeito: 'Ao conjurar e no início de cada turno seu, quem estiver na área sofre 5d8 de dano mental e 5d8 de Medo (Vontade reduz ambos à metade). Quem falhar fica atordoado por 1 rodada (1×/cena).',
   }),
+
+  /* =================== SOBREVIVENDO AO HORROR (p. 48–56): livro 'sah' mostra o selo =================== */
+  ...RITUAIS_SAH,
 ];
 
 // Rituais que o agente conhece, juntando o que está salvo na ficha com os dados da lista

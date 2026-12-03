@@ -53,7 +53,7 @@ export default function Arsenal({ dados, onAlterarDados, onVoltar }) {
           <li key={item.id}>
             <span className={styles.titulo}>
               <b>{item.nome}</b>
-              <small>{resumoDoItem(item)}</small>
+              <small>{resumoDoItem(item)}{item.livro && ' · SaH'}</small>
             </span>
             <span
               className={noLimite(item.categoria) ? styles.cheio : ''}

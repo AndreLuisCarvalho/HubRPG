@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LIVROS, PERICIAS } from '../../../modelo';
+import { ELEMENTOS, LIVROS, PERICIAS } from '../../../modelo';
 import { poderesDaClasse, TIPOS_DE_PODER } from '../../../poderes';
 import { adicionarPoder, cumprePreRequisito, poderesEscolhidos, removerPoder } from '../../../regras';
 import styles from './Habilidades.module.scss';
@@ -25,6 +25,18 @@ function PreRequisito({ dados, poder }) {
   );
 }
 
+// Poder paranormal: o elemento (na cor dele) e o extra com afinidade
+function Afinidade({ poder }) {
+  if (!poder.elemento) return null;
+  const elemento = ELEMENTOS[poder.elemento];
+  return (
+    <p className={styles.afinidade}>
+      <b style={{ color: elemento.cor }}>{elemento.nome}</b>
+      {poder.afinidade && <> · Afinidade: {poder.afinidade}</>}
+    </p>
+  );
+}
+
 const Selo = ({ livro }) => (LIVROS[livro]
   ? <small className={styles.selo} title={LIVROS[livro].nome}>{LIVROS[livro].sigla}</small>
   : null);
@@ -41,7 +53,7 @@ export default function Poderes({ dados, onAlterarDados }) {
   // Foco em Perícia pode ser escolhido mais de uma vez; os outros, uma só
   const catalogo = poderesDaClasse(dados.classe)
     .filter((p) => p.id === 'focoEmPericia' || !jaTem.has(p.id))
-    .filter((p) => filtro === 'todos' || (filtro === 'geral' ? p.tipo === 'geral' : p.tipo !== 'geral'));
+    .filter((p) => filtro === 'todos' || (filtro === 'classe' ? p.tipo === dados.classe : p.tipo === filtro));
 
   const escolher = (id) => {
     onAlterarDados(adicionarPoder(dados, id));
@@ -60,7 +72,7 @@ export default function Poderes({ dados, onAlterarDados }) {
       {abrindo && (
         <div className={styles.catalogo}>
           <div className={styles.filtros} role="group" aria-label="Filtrar poderes">
-            {[['todos', 'Todos'], ['classe', TIPOS_DE_PODER[dados.classe] ?? 'Classe'], ['geral', 'Gerais']].map(([id, rotulo]) => (
+            {[['todos', 'Todos'], ['classe', TIPOS_DE_PODER[dados.classe] ?? 'Classe'], ['geral', 'Gerais'], ['paranormal', 'Paranormais']].map(([id, rotulo]) => (
               <button key={id} type="button" className={filtro === id ? styles.ativo : ''} onClick={() => setFiltro(id)}>
                 {rotulo}
               </button>
@@ -77,6 +89,7 @@ export default function Poderes({ dados, onAlterarDados }) {
                   </span>
                   <PreRequisito dados={dados} poder={poder} />
                   <p>{poder.texto}</p>
+                  <Afinidade poder={poder} />
                 </button>
               </li>
             ))}
@@ -99,6 +112,7 @@ export default function Poderes({ dados, onAlterarDados }) {
                 </span>
                 <PreRequisito dados={dados} poder={poder} />
                 <p>{poder.texto}</p>
+                <Afinidade poder={poder} />
               </div>
               <button
                 type="button"

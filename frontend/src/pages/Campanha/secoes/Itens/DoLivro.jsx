@@ -38,7 +38,7 @@ export default function DoLivro({ onEscolher }) {
           <li key={id}>
             <button type="button" onClick={() => onEscolher(id)}>
               <b>{item.nome}</b>
-              <small>{resumoDoItem(item)}</small>
+              <small>{resumoDoItem(item)}{item.livro && ' · SaH'}</small>
               <span>{romano(item.categoria ?? 0)} · {item.espacos ?? 0} esp</span>
             </button>
           </li>

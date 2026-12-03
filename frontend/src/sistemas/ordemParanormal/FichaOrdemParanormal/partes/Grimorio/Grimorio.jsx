@@ -152,6 +152,7 @@ export default function Grimorio({ aberto, onFechar, dados, onAlterarDados }) {
                       <span className={styles.linhaNome}>
                         <b>{r.nome}</b>
                         {varia && <small>varia</small>}
+                        {r.livro && <small title="Sobrevivendo ao Horror">SaH</small>}
                         <i className={styles.pontilhado} aria-hidden="true" />
                         <span className={styles.romano} title={`${r.circulo}º círculo`}>{ROMANOS[r.circulo]}</span>
                       </span>
