@@ -2,10 +2,10 @@ import { useState } from 'react';
 import EscolherFoto from '../../../../../components/EscolherFoto/EscolherFoto';
 import Seletor from '../../../../../components/Seletor/Seletor';
 import { trilhasDaClasse } from '../../../trilhas';
-import { CLASSES, ESCUDO, NOMES_PROFICIENCIA, ORIGENS, PROTECOES } from '../../../modelo';
+import { CLASSES, ESCUDO, HABILIDADES_SOBREVIVENTE, LIVROS, NOMES_PROFICIENCIA, ORIGENS, PROTECOES } from '../../../modelo';
 import {
   calcularBloqueio, calcularDefesa, calcularEsquiva,
-  dadosDaOrigem, dadosDaTrilha, deslocamento, limitePePorTurno, periciasDaOrigem,
+  dadosDaOrigem, dadosDaTrilha, deslocamento, ehSobrevivente, estagioDe, limitePePorTurno, periciasDaOrigem, rotuloDoNivel,
   proficiencias, protecaoVestida, rdDaProtecao, semProficienciaNaProtecao, usaEscudo,
 } from '../../../regras';
 import CampoLinha from '../CampoLinha/CampoLinha';
@@ -34,6 +34,9 @@ const ICONES = {
 };
 
 // Origens em ordem alfabética para o seletor
+// Nome com a sigla do livro extra, se houver (ex.: "Mateiro (SaH)")
+const comSelo = (o) => (LIVROS[o.livro] ? `${o.nome} (${LIVROS[o.livro].sigla})` : o.nome);
+
 const LISTA_ORIGENS = Object.entries(ORIGENS)
   .sort(([, a], [, b]) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
@@ -55,9 +58,23 @@ export default function Agente({ ficha, onAlterarDados, onAlterarFicha, classNam
   // Ao mudar o NEX: se passou de 10/40/65/99%, mostra o que a trilha liberou
   function mudarNex(nex) {
     const antes = dados.nex ?? 5;
-    const novas = (trilha?.habilidades ?? []).filter((hab) => hab.nex > antes && hab.nex <= nex);
+    const novas = (trilha?.habilidades ?? []).filter((hab) => hab.nex > antes && hab.nex <= nex)
+      .map((hab) => ({ ...hab, rotulo: rotuloDoNivel(trilha, hab.nex) }));
     if (novas.length) setNovidade((atual) => ({ itens: novas, n: (atual?.n ?? 0) + 1 }));
     onAlterarDados({ nex });
+  }
+
+  // Sobrevivente: ao subir de estágio, mostra as habilidades de classe e de trilha que chegaram
+  const sobrevivente = ehSobrevivente(dados);
+  function mudarEstagio(estagio) {
+    const antes = estagioDe(dados);
+    const daClasse = HABILIDADES_SOBREVIVENTE.filter((hab) => hab.estagio > antes && hab.estagio <= estagio)
+      .map((hab) => ({ ...hab, rotulo: `Estágio ${hab.estagio}` }));
+    const daTrilha = (trilha?.habilidades ?? []).filter((hab) => hab.nex > antes && hab.nex <= estagio)
+      .map((hab) => ({ ...hab, rotulo: `Estágio ${hab.nex}` }));
+    const novas = [...daClasse, ...daTrilha];
+    if (novas.length) setNovidade((atual) => ({ itens: novas, n: (atual?.n ?? 0) + 1, titulo: 'Novo estágio' }));
+    onAlterarDados({ estagio });
   }
 
   const vestida = protecaoVestida(dados);
@@ -121,7 +138,7 @@ export default function Agente({ ficha, onAlterarDados, onAlterarFicha, classNam
   return (
     <Painel className={className} classeCorpo={styles.agente}>
       <header className={styles.credencial}>
-        <span className={styles.selo}>{livre ? 'NPC · Agente' : 'Agente da Ordem'}</span>
+        <span className={styles.selo}>{livre ? 'NPC · Agente' : sobrevivente ? 'Sobrevivente' : 'Agente da Ordem'}</span>
         <EscolherFoto
           className={styles.avatar}
           imagem={ficha.imagem}
@@ -141,11 +158,15 @@ export default function Agente({ ficha, onAlterarDados, onAlterarFicha, classNam
               className={styles.tag}
               value={dados.classe ?? ''}
               // Cada classe tem as suas trilhas: trocar de classe tira a trilha
-              onChange={(e) => onAlterarDados({ classe: e.target.value, ...(dados.trilha && { trilha: '' }) })}
+              onChange={(e) => onAlterarDados({
+                classe: e.target.value,
+                ...(dados.trilha && { trilha: '' }),
+                ...(e.target.value === 'sobrevivente' && !dados.estagio && { estagio: 1 }),
+              })}
               aria-label="Classe"
             >
               {Object.entries(CLASSES).map(([id, classe]) => (
-                <option key={id} value={id}>{classe.nome}</option>
+                <option key={id} value={id}>{comSelo(classe)}</option>
               ))}
             </select>
           )}
@@ -162,7 +183,7 @@ export default function Agente({ ficha, onAlterarDados, onAlterarFicha, classNam
               placeholder="+ Trilha"
               opcoes={[
                 { valor: '', rotulo: 'Sem trilha' },
-                ...trilhasDaClasse(dados.classe).map((t) => ({ valor: t.id, rotulo: t.nome })),
+                ...trilhasDaClasse(dados.classe).map((t) => ({ valor: t.id, rotulo: comSelo(t) })),
               ]}
             />
           ) : trilha ? (
@@ -181,7 +202,7 @@ export default function Agente({ ficha, onAlterarDados, onAlterarFicha, classNam
               valor=""
               onMudar={(id) => onAlterarDados({ trilha: id })}
               placeholder="+ Trilha"
-              opcoes={trilhasDaClasse(dados.classe).map((t) => ({ valor: t.id, rotulo: t.nome }))}
+              opcoes={trilhasDaClasse(dados.classe).map((t) => ({ valor: t.id, rotulo: comSelo(t) }))}
             />
           )}
         </div>
@@ -190,10 +211,10 @@ export default function Agente({ ficha, onAlterarDados, onAlterarFicha, classNam
         {novidade && (
           <div key={novidade.n} className={styles.novidade} role="status">
             <button type="button" className={styles.fecharNovidade} onClick={() => setNovidade(null)} aria-label="Fechar">✕</button>
-            <span className={styles.seloNovidade}>Nova habilidade de trilha</span>
+            <span className={styles.seloNovidade}>{novidade.titulo ?? 'Nova habilidade de trilha'}</span>
             {novidade.itens.map((hab) => (
-              <div key={hab.nome} className={styles.itemNovidade}>
-                <b><small>NEX {hab.nex}%</small> {hab.nome}</b>
+              <div key={`${hab.rotulo}-${hab.nome}`} className={styles.itemNovidade}>
+                <b><small>{hab.rotulo}</small> {hab.nome}</b>
                 <p>{hab.texto}</p>
               </div>
             ))}
@@ -206,6 +227,8 @@ export default function Agente({ ficha, onAlterarDados, onAlterarFicha, classNam
         onAlterar={(atributos) => onAlterarDados({ atributos })}
         nex={dados.nex ?? 5}
         onAlterarNex={mudarNex}
+        estagio={sobrevivente ? estagioDe(dados) : undefined}
+        onAlterarEstagio={mudarEstagio}
       />
 
       {/* Origem e Jogador são definidos na criação e ficam fixos.
@@ -217,7 +240,7 @@ export default function Agente({ ficha, onAlterarDados, onAlterarFicha, classNam
             <select value={origem ? dados.origem : ''} onChange={(e) => trocarOrigem(e.target.value)}>
               <option value="">Sem origem</option>
               {LISTA_ORIGENS.map(([id, o]) => (
-                <option key={id} value={id}>{o.nome}</option>
+                <option key={id} value={id}>{comSelo(o)}</option>
               ))}
             </select>
             {origem && <small className={styles.poder}>✦ {origem.poder.nome}</small>}
@@ -234,7 +257,7 @@ export default function Agente({ ficha, onAlterarDados, onAlterarFicha, classNam
             <select value="" onChange={(e) => trocarOrigem(e.target.value)}>
               <option value="">Escolher…</option>
               {LISTA_ORIGENS.map(([id, o]) => (
-                <option key={id} value={id}>{o.nome}</option>
+                <option key={id} value={id}>{comSelo(o)}</option>
               ))}
             </select>
           </label>

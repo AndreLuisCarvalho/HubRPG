@@ -148,3 +148,218 @@
   font-size: 0.85rem;
   color: var(--texto-suave);
 }
+
+// Selo do livro extra (ex.: "SaH"), ao lado do nome da trilha
+.selo {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border: 1px solid var(--cor);
+  border-radius: 3px;
+  color: var(--cor);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+
+/* ---------- Poderes ---------- */
+.poderes {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--borda);
+}
+
+.tituloPoderes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  h3 {
+    @include fonte-titulo;
+    font-size: 1.15rem;
+    color: var(--cor);
+  }
+
+  button {
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--cor);
+    border-radius: 3px;
+    background: none;
+    color: var(--cor);
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
+
+.catalogo {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px dashed var(--borda);
+  border-radius: 3px;
+}
+
+.filtros {
+  display: flex;
+  gap: 6px;
+
+  button {
+    flex: 1;
+    min-height: 34px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: none;
+    color: var(--texto-suave);
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+
+  .ativo {
+    border-color: var(--cor);
+    color: var(--cor);
+  }
+}
+
+.listaPoderes {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  p {
+    margin-top: 3px;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--texto-suave);
+  }
+}
+
+.opcaoPoder {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+  background: none;
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    border-color: var(--cor);
+  }
+}
+
+.poderEscolhido {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--borda);
+  border-left: 3px solid var(--cor);
+  border-radius: 3px;
+
+  p { color: var(--texto); }
+}
+
+.nomePoder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+
+  b {
+    @include fonte-titulo;
+    font-size: 1rem;
+  }
+
+  .selo,
+  .automatico { margin-left: 0; }
+}
+
+.tipo {
+  @include fonte-ficha;
+  font-size: 0.58rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+}
+
+.pre {
+  font-size: 0.75rem;
+  color: var(--texto-suave);
+}
+
+.cumpre { color: #5fb878; }
+.naoCumpre { color: var(--carimbo, #d9534f); }
+
+.tirar {
+  align-self: start;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+  background: none;
+  color: var(--texto-suave);
+  font-size: 1.1rem;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    border-color: var(--carimbo, #d9534f);
+    color: var(--carimbo, #d9534f);
+  }
+}
+
+/* ---------- Sobrevivente ---------- */
+.sobrevivente {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--borda);
+
+  h3 .selo { font-family: inherit; }
+}
+
+.treinamento {
+  display: grid;
+  gap: 8px;
+
+  > button {
+    justify-self: start;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px dashed var(--carimbo, #b3362c);
+    border-radius: 3px;
+    background: none;
+    color: var(--carimbo, #b3362c);
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
+
+// Depois do Treinamento Especial: o passado de sobrevivente, recolhido
+.passado {
+  padding: 8px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+
+  summary {
+    @include fonte-ficha;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    color: var(--texto-suave);
+    cursor: pointer;
+  }
+
+  .lista { margin-top: 8px; }
+}

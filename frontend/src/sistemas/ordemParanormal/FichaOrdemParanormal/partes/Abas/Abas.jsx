@@ -19,7 +19,7 @@ const ABAS = [
 ];
 // rotulo = texto curto que cabe na aba; nome = nome completo (dica e leitores de tela)
 
-export default function Abas({ dados, onAlterarDados, className = '' }) {
+export default function Abas({ dados, onAlterarDados, mestre = false, className = '' }) {
   const [ativa, setAtiva] = useState(ABAS[0].id);
   const [grimorioAberto, setGrimorioAberto] = useState(false);
   const aba = ABAS.find((a) => a.id === ativa);
@@ -47,7 +47,7 @@ export default function Abas({ dados, onAlterarDados, className = '' }) {
         {aba.id === 'ataques' && (
           <Ataques dados={dados} ataques={dados.ataques} onAlterar={(ataques) => onAlterarDados({ ataques })} />
         )}
-        {aba.id === 'habilidades' && <Habilidades dados={dados} onAlterarDados={onAlterarDados} />}
+        {aba.id === 'habilidades' && <Habilidades dados={dados} onAlterarDados={onAlterarDados} mestre={mestre} />}
         {aba.id === 'rituais' && (
           <Rituais dados={dados} onAlterarDados={onAlterarDados} onAbrirGrimorio={() => setGrimorioAberto(true)} />
         )}

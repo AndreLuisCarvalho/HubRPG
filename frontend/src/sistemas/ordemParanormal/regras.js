@@ -1,9 +1,10 @@
 // Como o sistema CALCULA. Funções puras: recebem dados, devolvem resultado.
 import {
-  CLASSES, CONTAGENS, CUSTO_POR_CIRCULO, ESCUDO, GRAUS, NEX, NOMES_PROFICIENCIA, ORIGENS, PERICIAS,
-  PROTECOES, RECURSOS, ELEMENTOS, TAMANHOS,
+  CLASSES, CONTAGENS, CUSTO_POR_CIRCULO, ESCUDO, ESTAGIOS, GRAUS, HABILIDADES_SOBREVIVENTE, NEX,
+  NOMES_PROFICIENCIA, ORIGENS, PERICIAS, PROTECOES, RECURSOS, ELEMENTOS, TAMANHOS, TREINAMENTO_ESPECIAL,
 } from './modelo';
 import { TRILHAS } from './trilhas';
+import { PODERES } from './poderes';
 
 /* ---------- NPC simples ---------- */
 // Gente comum: identidade, personalidade e um combate resumido (sem classe, NEX ou atributos).
@@ -92,6 +93,7 @@ export function fichaInicial({ classe = 'combatente', jogador = '', origem = '',
     ...(papel && { papel }),
     classe,
     nex: 5,
+    ...(classe === 'sobrevivente' && { estagio: 1 }),
     origem,
     jogador,
     trilha: TRILHAS[trilha]?.classe === classe ? trilha : '',
@@ -123,14 +125,19 @@ export function dadosDaTrilha(dados) {
   return trilha && trilha.classe === dados.classe ? trilha : null;
 }
 
-// Habilidades da trilha, marcando quais o NEX atual já liberou
+// Habilidades da trilha, marcando quais o NEX (ou o estágio, nas de sobrevivente) já liberou
 export function habilidadesDaTrilha(dados) {
-  const nex = dados.nex ?? 5;
-  return (dadosDaTrilha(dados)?.habilidades ?? []).map((hab) => ({ ...hab, liberada: nex >= hab.nex }));
+  const trilha = dadosDaTrilha(dados);
+  const nivel = trilha?.porEstagio ? estagioDe(dados) : dados.nex ?? 5;
+  return (trilha?.habilidades ?? []).map((hab) => ({ ...hab, liberada: nivel >= hab.nex }));
 }
+
+// "NEX 40%" ou "Estágio 2", conforme a trilha
+export const rotuloDoNivel = (trilha, nivel) => (trilha?.porEstagio ? `Estágio ${nivel}` : `NEX ${nivel}%`);
 
 // Soma dos efeitos numéricos das habilidades já liberadas
 export function efeitosDaTrilha(dados) {
+  // (O +PV do Durão é somado direto no cálculo do sobrevivente, em baseDoSobrevivente)
   const total = { pvPorNex: 0, pericias: {}, cargaComInt: false };
   habilidadesDaTrilha(dados).filter((hab) => hab.liberada && hab.efeitos).forEach(({ efeitos: e }) => {
     total.pvPorNex += e.pvPorNex ?? 0;
@@ -138,6 +145,102 @@ export function efeitosDaTrilha(dados) {
     Object.entries(e.pericias ?? {}).forEach(([id, v]) => { total.pericias[id] = (total.pericias[id] ?? 0) + v; });
   });
   return total;
+}
+
+/* ---------- Sobrevivente (Sobrevivendo ao Horror) ---------- */
+export const ehSobrevivente = (dados) => dados?.classe === 'sobrevivente';
+export const estagioDe = (dados) => Math.min(Math.max(Number(dados?.estagio) || 1, 1), ESTAGIOS.length);
+
+// Habilidades de classe do sobrevivente, marcando as que o estágio já liberou
+export const habilidadesDoSobrevivente = (estagio) =>
+  HABILIDADES_SOBREVIVENTE.map((hab) => ({ ...hab, liberada: estagio >= hab.estagio }));
+
+// PV, PE e SAN de um sobrevivente num estágio (sem origem): 8 + Vig / 2 + Pre / 8, e +2/+1/+2 por estágio
+function baseDoSobrevivente(dados, estagio, trilhaId) {
+  const classe = CLASSES.sobrevivente;
+  const { vig = 0, pre = 0 } = dados.atributos ?? {};
+  const subidas = estagio - 1;
+  // Durão (a trilha do sobrevivente, guardada à parte depois do Treinamento Especial)
+  const durao = trilhaId === 'durao' ? (estagio >= 2 ? 4 : 0) + (estagio >= 3 ? 2 : 0) : 0;
+  return {
+    pv: classe.pv.inicial + vig + subidas * classe.pv.porEstagio + durao,
+    pe: classe.pe.inicial + pre + subidas * classe.pe.porEstagio,
+    san: classe.san.inicial + subidas * classe.san.porEstagio,
+  };
+}
+
+/*
+ * Treinamento Especial: o sobrevivente vira NEX 5% da classe escolhida. Guarda em "exSobrevivente"
+ * o estágio e a trilha que tinha (os poderes dela continuam valendo) e a nova trilha vem no NEX 10%.
+ */
+export function treinamentoEspecial(dados, classe) {
+  if (!ehSobrevivente(dados) || !TREINAMENTO_ESPECIAL[classe]) return {};
+  return {
+    classe,
+    nex: 5,
+    trilha: '',
+    exSobrevivente: { estagio: estagioDe(dados), trilha: dados.trilha ?? '' },
+  };
+}
+
+/* ---------- Poderes ---------- */
+// Cada poder escolhido fica salvo como { id, treinou?, bonus? }:
+//   treinou = o poder treinou a perícia (ao tirar o poder, ela volta a destreinada)
+//   bonus   = a perícia já era treinada, então o poder dá +2 nela
+export const poderesEscolhidos = (dados) =>
+  (dados.poderes ?? []).filter((e) => PODERES[e.id]).map((e) => ({ ...e, ...PODERES[e.id] }));
+
+// O agente cumpre o pré-requisito? true / false (null = o livro pede algo que a ficha não sabe conferir)
+export function cumprePreRequisito(dados, poder) {
+  const { req } = poder;
+  if (!req) return poder.pre ? null : true;
+  const atributosOk = Object.entries(req.atributos ?? {}).every(([id, min]) => (dados.atributos?.[id] ?? 0) >= min);
+  const treinoOk = !req.treinada || req.treinada.some((id) => ehTreinada(dados, id));
+  return atributosOk && treinoOk && (dados.nex ?? 5) >= (req.nex ?? 0);
+}
+
+// Soma dos efeitos numéricos dos poderes (Vitalidade Reforçada, Personalidade Esotérica…)
+export function efeitosDosPoderes(dados) {
+  const niveis = niveisExtras(dados.nex ?? 5) + 1;
+  const total = { pv: 0, pe: 0, pericias: {} };
+  const somar = (id, v) => { total.pericias[id] = (total.pericias[id] ?? 0) + v; };
+  poderesEscolhidos(dados).forEach((poder) => {
+    const e = poder.efeitos ?? {};
+    total.pv += (e.pvPorNex ?? 0) * niveis;
+    total.pe += (e.peInicial ?? 0) + (e.pePorDezNex ?? 0) * Math.floor(niveis / 2);
+    Object.entries(e.pericias ?? {}).forEach(([id, v]) => somar(id, v));
+    if (poder.bonus && poder.treina) somar(poder.treina, 2);
+  });
+  return total;
+}
+
+// Escolher e tirar (devolvem só o pedaço de "dados" que mudou)
+export function adicionarPoder(dados, id) {
+  const poder = PODERES[id];
+  if (!poder) return {};
+  const novo = { id };
+  const mudancas = {};
+  if (poder.treina) {
+    if (ehTreinada(dados, poder.treina)) novo.bonus = true;
+    else {
+      novo.treinou = true;
+      mudancas.pericias = { ...dados.pericias, [poder.treina]: 'treinado' };
+    }
+  }
+  return { ...mudancas, poderes: [...(dados.poderes ?? []), novo] };
+}
+
+export function removerPoder(dados, indice) {
+  const lista = [...(dados.poderes ?? [])];
+  const [tirado] = lista.splice(indice, 1);
+  if (!tirado) return {};
+  const treina = PODERES[tirado.id]?.treina;
+  // Só destreina se foi o poder que treinou e a perícia não evoluiu depois
+  if (tirado.treinou && treina && dados.pericias?.[treina] === 'treinado') {
+    const { [treina]: _tirada, ...pericias } = dados.pericias;
+    return { poderes: lista, pericias };
+  }
+  return { poderes: lista };
 }
 
 /* ---------- Origem ---------- */
@@ -149,12 +252,13 @@ export const nomeDaOrigem = (dados) => dadosDaOrigem(dados)?.nome ?? dados.orige
 // Números que a origem soma na ficha (Calejado, Cicatrizes, Dedicação, Patrulha…)
 export function bonusDaOrigem(dados) {
   const e = dadosDaOrigem(dados)?.efeitos ?? {};
-  const nex = dados.nex ?? 5;
-  const niveis = niveisExtras(nex) + 1;                                            // quantos "5% de NEX" já tem
+  // O sobrevivente está no NEX 0%: nada que dependa do NEX
+  const nex = ehSobrevivente(dados) ? 0 : dados.nex ?? 5;
+  const niveis = nex ? niveisExtras(nex) + 1 : 0;                                  // quantos "5% de NEX" já tem
   const nexImpares = NEX.filter((n) => n <= nex && n > 5 && n % 10 === 5).length;  // 15%, 25%…
 
   return {
-    pv: (e.pvPorNex ?? 0) * niveis,
+    pv: (e.pvPorNex ?? 0) * niveis + (e.pvInicial ?? 0),
     san: (e.sanPorNex ?? 0) * niveis,
     pe: (e.peInicial ?? 0) + (e.pePorNexImpar ?? 0) * nexImpares,
     limitePe: e.limitePe ?? 0,
@@ -180,18 +284,40 @@ export function periciasDaOrigem(pericias, origemAntiga, origemNova) {
 
 /* ---------- Recursos ---------- */
 export function calcularMaximos(dados) {
+  const origem = bonusDaOrigem(dados);
+  const metade = (san) => (origem.sanInicialMetade ? Math.floor(san / 2) : san);
+
+  // Sobrevivente: pelo estágio, sem NEX
+  if (ehSobrevivente(dados)) {
+    const base = baseDoSobrevivente(dados, estagioDe(dados), dadosDaTrilha(dados) ? dados.trilha : '');
+    return { pv: base.pv + origem.pv, pe: base.pe + origem.pe, san: metade(base.san) + origem.san };
+  }
+
   const classe = CLASSES[dados.classe] ?? CLASSES.combatente;
   const { vig = 0, pre = 0 } = dados.atributos ?? {};
   const extras = niveisExtras(dados.nex);
-  const origem = bonusDaOrigem(dados);
-  const sanInicial = origem.sanInicialMetade ? Math.floor(classe.san.inicial / 2) : classe.san.inicial;
+  const sanInicial = metade(classe.san.inicial);
+
+  // Ex-sobrevivente (Treinamento Especial): começa do que tinha + o bônus da classe nova
+  const ex = dados.exSobrevivente;
+  if (ex && TREINAMENTO_ESPECIAL[dados.classe]) {
+    const base = baseDoSobrevivente(dados, ex.estagio, ex.trilha);
+    const bonus = TREINAMENTO_ESPECIAL[dados.classe];
+    const pvTrilha = efeitosDaTrilha(dados).pvPorNex * (extras + 1);
+    const poderes = efeitosDosPoderes(dados);
+    return {
+      pv: base.pv + bonus.pv + extras * (classe.pv.porNex + vig) + origem.pv + pvTrilha + poderes.pv,
+      pe: base.pe + bonus.pe + extras * (classe.pe.porNex + pre) + origem.pe + poderes.pe,
+      san: metade(base.san) + bonus.san + extras * classe.san.porNex + origem.san,
+    };
+  }
 
   // Trilha (ex.: Casca Grossa): +PV para cada 5% de NEX
   const pvTrilha = efeitosDaTrilha(dados).pvPorNex * (extras + 1);
-
+  const poderes = efeitosDosPoderes(dados);
   return {
-    pv: classe.pv.inicial + vig + extras * (classe.pv.porNex + vig) + origem.pv + pvTrilha,
-    pe: classe.pe.inicial + pre + extras * (classe.pe.porNex + pre) + origem.pe,
+    pv: classe.pv.inicial + vig + extras * (classe.pv.porNex + vig) + origem.pv + pvTrilha + poderes.pv,
+    pe: classe.pe.inicial + pre + extras * (classe.pe.porNex + pre) + origem.pe + poderes.pe,
     san: sanInicial + extras * classe.san.porNex + origem.san,
   };
 }
@@ -259,8 +385,10 @@ export const definirContagem = (dados, contagemId, valor) => ({
 });
 
 // Limite de PE por turno = NEX/5, e 20 no NEX 99% (é o 20º nível). Universitário soma +1.
-export const limitePePorTurno = (dados) =>
-  niveisExtras(dados.nex ?? 5) + 1 + bonusDaOrigem(dados).limitePe;
+// O sobrevivente tem limite 1 em qualquer estágio.
+export const limitePePorTurno = (dados) => (ehSobrevivente(dados)
+  ? 1
+  : niveisExtras(dados.nex ?? 5) + 1 + bonusDaOrigem(dados).limitePe);
 
 export function deslocamento(dados) {
   const metros = dados.deslocamento ?? 9;
@@ -275,7 +403,8 @@ export function bonusPericia(dados, id) {
   const treino = GRAUS[grauDaPericia(dados, id)]?.bonus ?? 0;
   const outros = Math.max(0, dados.periciasOutros?.[id] ?? 0);
   const trilha = efeitosDaTrilha(dados).pericias[id] ?? 0;   // ex.: Gatuno, Iniciativa Aprimorada
-  return treino + outros + trilha;
+  const poderes = efeitosDosPoderes(dados).pericias[id] ?? 0;  // ex.: Vitalidade Reforçada
+  return treino + outros + trilha + poderes;
 }
 
 // Atributo 0 rola 2d20 e fica com o menor (↓)
@@ -361,6 +490,7 @@ export function resumo(dados) {
   if (ehNpcSimples(dados)) return dados.papel || 'NPC';
   if (ehMonstro(dados)) return `VD ${dados.vd ?? '—'} · ${ELEMENTOS[dados.elemento]?.nome ?? 'Mundano'}`;
   const classe = CLASSES[dados.classe];
+  if (ehSobrevivente(dados)) return `Sobrevivente · Estágio ${estagioDe(dados)}`;
   return `${classe?.nome ?? 'Sem classe'} · NEX ${dados.nex ?? 5}%`;
 }
 
@@ -412,7 +542,9 @@ export function destaques(dados) {
   return [
     { rotulo: 'Defesa', valor: calcularDefesa(dados) },
     { rotulo: 'Origem', valor: nomeDaOrigem(dados) || '—' },
-    { rotulo: 'NEX', valor: `${dados.nex ?? 5}%` },
+    ehSobrevivente(dados)
+      ? { rotulo: 'Estágio', valor: estagioDe(dados) }
+      : { rotulo: 'NEX', valor: `${dados.nex ?? 5}%` },
   ];
 }
 

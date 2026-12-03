@@ -30,6 +30,7 @@ export default function NovaFicha({ aberto, onFechar, onCriar, sistema, tipo, jo
   // Trilhas da classe escolhida (sistemas sem trilha: lista vazia, o campo nem aparece)
   const trilhas = sistema?.trilhas?.(classe) ?? [];
   const trilhaEscolhida = trilhas.find((t) => t.id === trilha);
+  const trilhaEm = classes.find((c) => c.id === classe)?.trilhaEm ?? 'no NEX 10%';
 
   // Trocar de classe apaga a trilha (cada classe tem as suas)
   function escolherClasse(id) {
@@ -231,7 +232,7 @@ export default function NovaFicha({ aberto, onFechar, onCriar, sistema, tipo, jo
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d={c.icone} /></svg>
                   <b>{c.nome}</b>
-                  <small>{c.descricao}</small>
+                  <small>{c.descricao}{c.selo && ` · ${c.selo}`}</small>
                 </button>
               ))}
             </div>
@@ -245,10 +246,10 @@ export default function NovaFicha({ aberto, onFechar, onCriar, sistema, tipo, jo
               rotulo="Trilha"
               valor={trilha}
               onMudar={setTrilha}
-              placeholder="Escolher depois (no NEX 10%)"
+              placeholder={`Escolher depois (${trilhaEm})`}
               opcoes={[
-                { valor: '', rotulo: 'Escolher depois', detalhe: 'no NEX 10%' },
-                ...trilhas.map((t) => ({ valor: t.id, rotulo: t.nome })),
+                { valor: '', rotulo: 'Escolher depois', detalhe: trilhaEm },
+                ...trilhas.map((t) => ({ valor: t.id, rotulo: t.nome, detalhe: t.selo })),
               ]}
             />
             {/* Prévia: o que a trilha libera em cada NEX */}
@@ -257,7 +258,7 @@ export default function NovaFicha({ aberto, onFechar, onCriar, sistema, tipo, jo
                 <p>{trilhaEscolhida.descricao}</p>
                 <ol>
                   {trilhaEscolhida.habilidades.map((h) => (
-                    <li key={h.nome}><small>NEX {h.nex}%</small> {h.nome}</li>
+                    <li key={h.nome}><small>{h.rotulo ?? `NEX ${h.nex}%`}</small> {h.nome}</li>
                   ))}
                 </ol>
               </div>
@@ -278,7 +279,7 @@ export default function NovaFicha({ aberto, onFechar, onCriar, sistema, tipo, jo
               placeholder={ehJogador ? 'Escolha a origem' : 'Escolher depois'}
               opcoes={[
                 ...(ehJogador ? [] : [{ valor: '', rotulo: 'Escolher depois' }]),
-                ...origens.map((o) => ({ valor: o.id, rotulo: o.nome, detalhe: o.poder })),
+                ...origens.map((o) => ({ valor: o.id, rotulo: o.nome, detalhe: o.selo ? `${o.poder} · ${o.selo}` : o.poder })),
               ]}
             />
           </div>
