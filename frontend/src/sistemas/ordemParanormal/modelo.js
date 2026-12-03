@@ -36,6 +36,36 @@ export const CLASSES = {
     pv: { inicial: 12, porNex: 2 }, pe: { inicial: 4, porNex: 4 }, san: { inicial: 20, porNex: 5 },
     proficiencias: { armas: ['simples'], protecoes: [] },
   },
+  // Sobrevivendo ao Horror (p. 30–32): pessoa comum, sem NEX. Sobe por estágio (1 a 5), um a cada
+  // fim de missão, e não é equilibrada com as outras de propósito.
+  sobrevivente: {
+    livro: 'sah',
+    nome: 'Sobrevivente',
+    descricao: 'Pessoa comum',
+    icone: 'M12 3a3 3 0 1 0 0 6a3 3 0 1 0 0-6M6 21v-4a6 6 0 0 1 12 0v4M9 21v-3M15 21v-3',
+    estagios: true,
+    pv: { inicial: 8, porEstagio: 2 }, pe: { inicial: 2, porEstagio: 1 }, san: { inicial: 8, porEstagio: 2 },
+    proficiencias: { armas: ['simples'], protecoes: [] },
+  },
+};
+
+// Estágios do sobrevivente e o que cada um traz (Tabela 1.2). O limite de PE é sempre 1.
+export const ESTAGIOS = [1, 2, 3, 4, 5];
+
+export const HABILIDADES_SOBREVIVENTE = [
+  { estagio: 1, nome: 'Empenho', texto: 'Num teste de perícia, pode gastar 1 PE para receber +2. Compensa a falta de treino com dedicação.' },
+  { estagio: 2, nome: 'Trilha', texto: 'Escolhe uma trilha de sobrevivente (Durão, Esperto ou Esotérico) e recebe o primeiro poder dela.' },
+  { estagio: 3, nome: 'Aumento de Atributo', texto: '+1 num atributo à escolha (pode passar de 3). Vigor aumenta os PV, Presença os PE e Intelecto dá uma perícia treinada a mais. Ajuste no círculo de atributos.' },
+  { estagio: 4, nome: 'Trilha', texto: 'Recebe o segundo (e último) poder da trilha.' },
+  { estagio: 5, nome: 'Cicatrizado', texto: 'Ganha um trauma de um tipo de perigo paranormal de um elemento (ex.: Sangue): −1 dado nos testes de resistência contra ele. 1x por sessão, como reação, pode sacrificar 1 PV permanente para ignorar um dano mental ou gasto de PE, ou 1 PE permanente para reduzir um dano físico à metade.' },
+];
+
+// Treinamento Especial (p. 32): o mestre decide que o sobrevivente foi acolhido pela Ordem.
+// Ele vira NEX 5% da classe escolhida, mantém o que tinha e soma isto:
+export const TREINAMENTO_ESPECIAL = {
+  combatente: { pv: 8, pe: 0, san: 0, texto: 'Perícias: Fortitude ou Reflexos, e Luta ou Pontaria. Proficiências: armas táticas e proteções leves. Habilidade: Ataque Especial.' },
+  especialista: { pv: 4, pe: 1, san: 4, texto: 'Perícias: seis à escolha. Proficiência: proteções leves. Habilidades: Eclético e Perito.' },
+  ocultista: { pv: 0, pe: 2, san: 8, texto: 'Perícias: Ocultismo, Vontade e mais duas à escolha. Habilidade: Escolhido pelo Outro Lado.' },
 };
 
 // Nomes curtos para mostrar as proficiências
@@ -109,6 +139,7 @@ export const PERICIAS = [
    poder:    o poder exclusivo da origem
    efeitos:  só o que muda números na ficha (calculado em regras.js)
      pvPorNex / sanPorNex   +1 a cada 5% de NEX
+     pvInicial              PV extra fixo (Mergulhador)
      peInicial              PE extra no início
      pePorNexImpar          PE extra a cada NEX ímpar (15%, 25%…)
      limitePe               aumenta o limite de PE por turno
@@ -224,6 +255,94 @@ export const ORIGENS = {
     poder: { nome: 'Cicatrizes Psicológicas', descricao: 'Recebe +1 de Sanidade para cada 5% de NEX.' },
     efeitos: { sanPorNex: 1 },
   },
+
+  /* ---------- Sobrevivendo ao Horror (p. 7–13): livro: 'sah' mostra o selo "SaH" ---------- */
+  amigoDosAnimais: {
+    livro: 'sah', nome: 'Amigo dos Animais', pericias: ['adestramento', 'percepcao'],
+    poder: { nome: 'Companheiro Animal', descricao: 'Entende intenções e sentimentos de animais e pode usar Adestramento para mudar a atitude deles. Tem um animal companheiro: aliado que dá +2 numa perícia à escolha (aprovada pelo mestre). No NEX 35% ele também dá o bônus de um tipo de aliado à escolha e, no NEX 70%, a habilidade desse tipo. Se ele morrer, você perde 10 de Sanidade permanentemente e fica perturbado até o fim da cena.' },
+  },
+  astronauta: {
+    livro: 'sah', nome: 'Astronauta', pericias: ['ciencias', 'fortitude'],
+    poder: { nome: 'Acostumado ao Extremo', descricao: 'Ao sofrer dano de fogo, de frio ou mental, pode gastar 1 PE para reduzir esse dano em 5. A cada uso a mais na mesma cena, o custo aumenta em +1 PE.' },
+  },
+  chefDoOutroLado: {
+    livro: 'sah', nome: 'Chef do Outro Lado', pericias: ['ocultismo', 'profissao'],
+    poder: { nome: 'Fome do Outro Lado', descricao: 'Profissão (cozinheiro). Partes de criaturas derrotadas viram ingredientes (categoria I, 0,5 espaço; cada criatura Pequena ou maior dá 1). Com uma ação de interlúdio e 1 ingrediente, faz um prato (Profissão DT 15+, o mestre oculta): se passar, quem come recebe RD 10 contra o elemento da criatura; se falhar, fica vulnerável a ele (até o fim da cena). Cada refeição custa 1 ponto de Sanidade permanente.' },
+  },
+  colegial: {
+    livro: 'sah', nome: 'Colegial', pericias: ['atualidades', 'tecnologia'],
+    poder: { nome: 'Poder da Amizade', descricao: 'Escolha um personagem para ser seu melhor amigo. Com ele em alcance médio e podendo trocar olhares, você recebe +2 em todos os testes de perícia. Se ele morrer, seu PE máximo cai 1 para cada 5% de NEX até o fim da missão.' },
+  },
+  cosplayer: {
+    livro: 'sah', nome: 'Cosplayer', pericias: ['artes', 'vontade'],
+    poder: { nome: 'Não é Fantasia, é Cosplay!', descricao: 'Faz testes de disfarce com Artes no lugar de Enganação. Usando um cosplay ligado ao teste que vai fazer, recebe +2 nele.' },
+  },
+  diplomata: {
+    livro: 'sah', nome: 'Diplomata', pericias: ['atualidades', 'diplomacia'],
+    poder: { nome: 'Conexões', descricao: 'Recebe +2 em Diplomacia. Se puder contatar um NPC capaz de ajudar, gasta 10 minutos e 2 PE para trocar um teste de perícia ligado ao conhecimento dele por um de Diplomacia (até o fim da cena).' },
+  },
+  explorador: {
+    livro: 'sah', nome: 'Explorador', pericias: ['fortitude', 'sobrevivencia'],
+    poder: { nome: 'Manual do Sobrevivente', descricao: 'Em testes para resistir a armadilhas, clima, doenças, fome, sede, fumaça, sono, sufocamento ou veneno (inclusive paranormais), pode gastar 2 PE para receber +5. Em interlúdio, condições de sono precárias contam como normais.' },
+  },
+  experimento: {
+    livro: 'sah', nome: 'Experimento', pericias: ['atletismo', 'fortitude'],
+    poder: { nome: 'Mutação', descricao: 'Recebe resistência a dano 2 e +2 numa perícia à escolha baseada em Força, Agilidade ou Vigor. Em compensação, sofre -1 dado em Diplomacia.' },
+  },
+  fanaticoPorCriaturas: {
+    livro: 'sah', nome: 'Fanático por Criaturas', pericias: ['investigacao', 'ocultismo'],
+    poder: { nome: 'Conhecimento Oculto', descricao: 'Pode usar Ocultismo para identificar uma criatura por imagem, rastros ou indícios. Se passar, descobre as características dela (não a identidade) e recebe +2 em todos os testes contra ela até o fim da missão.' },
+  },
+  fotografo: {
+    livro: 'sah', nome: 'Fotógrafo', pericias: ['artes', 'percepcao'],
+    poder: { nome: 'Através da Lente', descricao: 'Em testes de Investigação ou Percepção olhando por uma câmera ou analisando fotos, pode gastar 2 PE para receber +5 (quem anda olhando pela lente vai à metade do deslocamento).' },
+  },
+  inventorParanormal: {
+    livro: 'sah', nome: 'Inventor Paranormal', pericias: ['profissao', 'vontade'],
+    poder: { nome: 'Invenção Paranormal', descricao: 'Profissão (engenheiro). Tem um invento (categoria 0, 1 espaço) com um ritual de 1º círculo. Para ativar: ação padrão (ou a do ritual) e Profissão DT 15, +5 por ativação na missão. Se passar, conjura a forma básica sem gastar PE; se falhar, ele enguiça. Uma ação de interlúdio de manutenção conserta e volta a DT para 15. Pode trocar o ritual no início de cada missão.' },
+  },
+  jovemMistico: {
+    livro: 'sah', nome: 'Jovem Místico', pericias: ['ocultismo', 'religiao'],
+    poder: { nome: 'A Culpa é das Estrelas', descricao: 'Escolha um número da sorte de 1 a 6. No início de cada cena, pode gastar 1 PE e rolar 1d6: se sair seu número, recebe +2 em testes de perícia até o fim da cena. Se não sair, na próxima vez escolhe mais um número da sorte. Ao acertar, volta a ter um número só.' },
+  },
+  legistaDoTurnoDaNoite: {
+    livro: 'sah', nome: 'Legista do Turno da Noite', pericias: ['ciencias', 'medicina'],
+    poder: { nome: 'Luto Habitual', descricao: 'Sofre metade do dano mental por presenciar cenas da rotina de um legista (morte, cadáveres, órgãos). Em testes de Medicina para primeiros socorros ou necropsia, pode gastar 2 PE para receber +5.' },
+  },
+  mateiro: {
+    livro: 'sah', nome: 'Mateiro', pericias: ['percepcao', 'sobrevivencia'],
+    poder: { nome: 'Mapa Celeste', descricao: 'Vendo o céu, sabe as direções e chega sem se perder a qualquer lugar onde já esteve. Em testes de Sobrevivência, pode gastar 2 PE para rolar de novo e ficar com o melhor. Em interlúdio, sono precário conta como normal.' },
+  },
+  mergulhador: {
+    livro: 'sah', nome: 'Mergulhador', pericias: ['atletismo', 'fortitude'],
+    poder: { nome: 'Fôlego de Nadador', descricao: 'Recebe +5 PV e prende a respiração pelo dobro das rodadas. Ao nadar (Atletismo), avança o deslocamento normal em vez da metade.' },
+    efeitos: { pvInicial: 5 },
+  },
+  motorista: {
+    livro: 'sah', nome: 'Motorista', pericias: ['pilotagem', 'reflexos'],
+    poder: { nome: 'Mãos no Volante', descricao: 'Não sofre penalidade em ataques por estar num veículo em movimento. Pilotando, em testes de Pilotagem ou de resistência, pode gastar 2 PE para receber +5.' },
+  },
+  nerdEntusiasta: {
+    livro: 'sah', nome: 'Nerd Entusiasta', pericias: ['ciencias', 'tecnologia'],
+    poder: { nome: 'O Inteligentão', descricao: 'O bônus da ação de interlúdio ler aumenta em +1 dado (de +1d6 para +2d6).' },
+  },
+  profetizado: {
+    livro: 'sah', nome: 'Profetizado', pericias: ['vontade'],
+    poder: { nome: 'Luta ou Fuga', descricao: 'Perícias: Vontade e mais uma à escolha, ligada à sua premonição de morte (o mestre define essa cena em segredo). Recebe +2 em Vontade. Quando surge uma referência à premonição, recebe +2 PE temporários até o fim da cena.' },
+  },
+  psicologo: {
+    livro: 'sah', nome: 'Psicólogo', pericias: ['intuicao', 'profissao'],
+    poder: { nome: 'Terapia', descricao: 'Profissão (psicólogo). Pode usar Profissão (psicólogo) como Diplomacia. 1x por rodada, quando você ou um aliado em alcance curto falha num teste de resistência contra dano mental, pode gastar 2 PE para fazer um teste de Profissão (psicólogo) no lugar.' },
+  },
+  reporterInvestigativo: {
+    livro: 'sah', nome: 'Repórter Investigativo', pericias: ['atualidades', 'investigacao'],
+    poder: { nome: 'Encontrar a Verdade', descricao: 'Pode usar Investigação no lugar de Diplomacia para persuadir e mudar atitude; nesse teste, pode gastar 2 PE para receber +5.' },
+  },
+};
+
+// Selo dos livros extras (o livro básico não tem selo)
+export const LIVROS = {
+  sah: { sigla: 'SaH', nome: 'Sobrevivendo ao Horror' },
 };
 
 // Contagem até a morte ou a loucura (livro p. 88 e 112): com PV 0 ou SAN 0,

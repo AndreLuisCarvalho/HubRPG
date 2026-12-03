@@ -95,6 +95,9 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin-top: 5px;
+
+  // Com 4 classes (o Sobrevivente do Sobrevivendo ao Horror): 2 × 2, para caber no celular
+  &:has(> :nth-child(4)) { grid-template-columns: repeat(2, 1fr); }
 }
 
 .classe {

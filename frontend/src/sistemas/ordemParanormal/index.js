@@ -18,15 +18,18 @@ export default {
     nome: c.nome,
     descricao: c.descricao,
     icone: c.icone,
+    selo: modelo.LIVROS[c.livro]?.sigla,
+    // Quando a trilha chega (para o texto "Escolher depois")
+    trilhaEm: c.estagios ? 'no estágio 2' : 'no NEX 10%',
   })),
   // Lista simples para telas genéricas (ex.: modal de nova ficha), em ordem alfabética
   origens: Object.entries(modelo.ORIGENS)
-    .map(([id, o]) => ({ id, nome: o.nome, poder: o.poder.nome }))
+    .map(([id, o]) => ({ id, nome: o.nome, poder: o.poder.nome, selo: modelo.LIVROS[o.livro]?.sigla }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
   // Trilhas de uma classe, para telas genéricas (modal de nova ficha)
   trilhas: (classe) => trilhasDaClasse(classe).map((t) => ({
-    id: t.id, nome: t.nome, descricao: t.descricao,
-    habilidades: t.habilidades.map(({ nex, nome }) => ({ nex, nome })),
+    id: t.id, nome: t.nome, descricao: t.descricao, selo: modelo.LIVROS[t.livro]?.sigla,
+    habilidades: t.habilidades.map(({ nex, nome }) => ({ nex, nome, rotulo: t.porEstagio ? `Estágio ${nex}` : `NEX ${nex}%` })),
   })),
   Ficha: FichaOrdemParanormal,
 

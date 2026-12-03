@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useRolagem } from '../../../../../components/Dados/rolagem';
-import { ATRIBUTOS, ATRIBUTO_MAX, ATRIBUTO_MIN, NEX } from '../../../modelo';
+import { ATRIBUTOS, ATRIBUTO_MAX, ATRIBUTO_MIN, ESTAGIOS, NEX } from '../../../modelo';
 import { formulaDoAtributo, pedidoAtributo } from '../../../rolagens';
 import styles from './CirculoAtributos.module.scss';
 
@@ -23,7 +23,8 @@ const ESTRELA = [0, 2, 4, 1, 3].map((i) => {
 const RAIO_NEX = 44;
 const VOLTA_NEX = 2 * Math.PI * RAIO_NEX;
 
-export default function CirculoAtributos({ atributos = {}, onAlterar, nex = 5, onAlterarNex }) {
+// estagio (sobrevivente): o núcleo mostra o estágio (1–5) no lugar do NEX
+export default function CirculoAtributos({ atributos = {}, onAlterar, nex = 5, onAlterarNex, estagio, onAlterarEstagio }) {
   const [editando, setEditando] = useState(false);
   const { rolar } = useRolagem();
 
@@ -41,7 +42,27 @@ export default function CirculoAtributos({ atributos = {}, onAlterar, nex = 5, o
           <polygon points={ESTRELA} className={styles.estrela} />
         </svg>
 
-        {/* Núcleo = NEX. O select invisível por cima abre a lista ao clicar */}
+        {/* Núcleo = NEX (ou estágio). O select invisível por cima abre a lista ao clicar */}
+        {estagio ? (
+          <label className={styles.nucleo} title="Mudar estágio">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle className={styles.trilho} cx="50" cy="50" r={RAIO_NEX} />
+              <circle
+                className={styles.progresso}
+                cx="50" cy="50" r={RAIO_NEX}
+                strokeDasharray={VOLTA_NEX}
+                strokeDashoffset={VOLTA_NEX * (1 - estagio / ESTAGIOS.length)}
+              />
+            </svg>
+            <span className={styles.nex}>
+              <b>{estagio}</b>
+              <small>Estágio</small>
+            </span>
+            <select value={estagio} onChange={(e) => onAlterarEstagio(Number(e.target.value))} aria-label="Estágio">
+              {ESTAGIOS.map((n) => <option key={n} value={n}>Estágio {n}</option>)}
+            </select>
+          </label>
+        ) : (
         <label className={styles.nucleo} title="Mudar NEX">
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <circle className={styles.trilho} cx="50" cy="50" r={RAIO_NEX} />
@@ -60,6 +81,7 @@ export default function CirculoAtributos({ atributos = {}, onAlterar, nex = 5, o
             {NEX.map((n) => <option key={n} value={n}>{n}%</option>)}
           </select>
         </label>
+        )}
 
         {ORDEM.map((id, i) => {
           const atributo = ATRIBUTOS.find((a) => a.id === id);
