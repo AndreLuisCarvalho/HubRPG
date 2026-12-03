@@ -180,7 +180,7 @@ export default function NovaFicha({ aberto, onFechar, onCriar, sistema, tipo, jo
                         onClick={() => escolherMonstro(m)}
                       >
                         <b>{m.nome}</b>
-                        <small>{m.nomeElemento} · {m.nomeTamanho}</small>
+                        <small>{m.nomeElemento} · {m.nomeTamanho}{m.livro === 'sah' && ' · SaH'}</small>
                         <span className={styles.vdMonstro}>VD {m.vd}</span>
                       </button>
                     </li>

@@ -78,7 +78,7 @@ export function monstroInicial(base = {}) {
     acoes: comUid(base.acoes, 'c'),
     enigma: base.enigma ?? '',
     // De onde veio (para mostrar "Livro p. 182"); monstro feito do zero não tem
-    fonte: base.id ? { catalogo: base.id, pagina: base.pagina } : null,
+    fonte: base.id ? { catalogo: base.id, pagina: base.pagina, ...(base.livro && { livro: base.livro }) } : null,
   };
 }
 

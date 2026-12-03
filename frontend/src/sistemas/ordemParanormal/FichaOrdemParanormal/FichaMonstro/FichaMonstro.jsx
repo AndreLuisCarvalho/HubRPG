@@ -39,7 +39,7 @@ export default function FichaMonstro({ ficha, onAlterarDados, onAlterarFicha }) 
       <Painel className={styles.painel}>
         <div className={styles.faixa}>
           <span>{[dados.tipo, tamanho].filter(Boolean).join(' · ')}</span>
-          {dados.fonte?.pagina && <small>Livro p. {dados.fonte.pagina}</small>}
+          {dados.fonte?.pagina && <small>{dados.fonte.livro === 'sah' ? 'Sobrevivendo ao Horror' : 'Livro'} p. {dados.fonte.pagina}</small>}
         </div>
 
         <div className={styles.quem}>
