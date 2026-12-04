@@ -4,6 +4,7 @@ import Contador from './Contador';
 import FundoDoCombate from './FundoDoCombate';
 import IconeCondicao from './IconeCondicao';
 import NoCampo from './NoCampo';
+import TecladoDosDados from '../../../../components/Dados/TecladoDosDados';
 import { condicaoPorId, corDaCondicao, rodadasRestantes, textoDaCondicao } from './condicoes';
 import { estadoAproximado, marcaDe } from './regrasCombate';
 import styles from './Palco.module.scss';
@@ -158,6 +159,8 @@ export default function Palco({
         {!lado('agentes').length && <li className={styles.vazio}>Nenhum agente</li>}
       </ul>
       {inspecao}
+      {/* Dados físicos: o teclado grande embaixo do campo (o alvo continua à vista) */}
+      {resolucao?.pedido && <TecladoDosDados key={resolucao.pedido.chave} pedido={resolucao.pedido} onResponder={onResponder} />}
     </div>
   );
 }

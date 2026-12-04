@@ -1,7 +1,5 @@
-import { useState } from 'react';
 import Dado3D from '../../../../components/Dados/Dado3D';
 import { aparencia } from '../../../../components/Dados/skins';
-import { comValores } from '../../../../components/Dados/formula';
 import styles from './NoCampo.module.scss';
 
 const CARIMBO = { acerto: 'Acerto', falha: 'Falha', critico: 'Crítico' };
@@ -13,8 +11,16 @@ const CARIMBO = { acerto: 'Acerto', falha: 'Falha', critico: 'Crítico' };
  *  - nos dados físicos, o mesmo lugar pede cada dado ("d20 que saiu?"), em sequência.
  * r: { chave, teste, carimbo, dano, pedido, estilo } (pedido = dados físicos esperando os valores)
  */
-export default function NoCampo({ r, onResponder }) {
-  if (r.pedido) return <Pedir key={r.pedido.chave} pedido={r.pedido} carimbo={r.carimbo} onResponder={onResponder} />;
+export default function NoCampo({ r }) {
+  // Dados físicos: o teclado fica embaixo do campo; aqui, só o aviso de que espera os dados
+  if (r.pedido) {
+    return (
+      <div className={styles.campo} data-tipo="esperando" role="status">
+        {r.pedido.tipo === 'dano' && r.carimbo && <em className={`${styles.carimbo} ${styles.fixo}`} data-tom={r.carimbo}>{CARIMBO[r.carimbo]}</em>}
+        <span className={styles.esperando}>✋ {r.pedido.tipo === 'dano' ? 'dano…' : 'd20…'}</span>
+      </div>
+    );
+  }
   const rolagem = r.dano ?? r.teste;
   if (!rolagem) return null;
   const ehDano = Boolean(r.dano);
@@ -55,49 +61,5 @@ function Dados({ rolagem, estilo, ehDano }) {
       })}
       {rolagem.dados.length > lista.length && <small>+{rolagem.dados.length - lista.length}</small>}
     </span>
-  );
-}
-
-// Dados físicos: um campo por dado, em cima da carta. ✓ confirma, 🎲 rola no app, ✕ desiste
-function Pedir({ pedido, carimbo, onResponder }) {
-  const [valores, setValores] = useState(() => pedido.dados.map(() => ''));
-  const valido = (v, i) => v !== '' && Number(v) >= 1 && Number(v) <= pedido.dados[i].lados;
-  const prontos = valores.every(valido);
-  const podeCancelar = pedido.podeCancelar !== false;
-  const mudar = (i, v) => setValores((l) => l.map((x, k) => (k === i ? v.replace(/\D/g, '').slice(0, 3) : x)));
-
-  function confirmar(e) {
-    e.preventDefault();
-    if (prontos) onResponder(comValores(valores, pedido.rolar));
-  }
-
-  return (
-    <form className={styles.pedir} onSubmit={confirmar} aria-label={pedido.titulo}>
-      {/* Pedindo o dano: o carimbo do teste continua à vista */}
-      {pedido.tipo === 'dano' && carimbo && <em className={`${styles.carimbo} ${styles.fixo}`} data-tom={carimbo}>{CARIMBO[carimbo]}</em>}
-      <span className={styles.pergunta}>
-        {pedido.tipo === 'dano' ? `Dano${pedido.mult > 1 ? ` ×${pedido.mult}` : ''} que saiu?` : `${pedido.dados.filter((d) => d.rotulo === 'd20').length > 1 ? 'd20s' : 'd20'} que saiu?`}
-        {pedido.tipo === 'teste' && pedido.dados.length > 1 && <small>{pedido.pior ? 'vale o menor' : 'vale o maior'}</small>}
-      </span>
-      <span className={styles.entradas}>
-        {pedido.dados.map((d, i) => (
-          <input
-            key={i}
-            value={valores[i]}
-            onChange={(e) => mudar(i, e.target.value)}
-            inputMode="numeric"
-            autoFocus={i === 0}
-            placeholder={d.rotulo}
-            aria-label={`${d.parte || d.rotulo} nº ${i + 1} (1 a ${d.lados})`}
-            data-erro={(valores[i] !== '' && !valido(valores[i], i)) || undefined}
-          />
-        ))}
-      </span>
-      <span className={styles.botoes}>
-        <button type="submit" className={styles.ok} disabled={!prontos} aria-label="Confirmar os dados">✓</button>
-        <button type="button" onClick={() => onResponder(pedido.rolar())} title="Rolar no app desta vez" aria-label="Rolar no app desta vez">🎲</button>
-        {podeCancelar && <button type="button" onClick={() => onResponder(null)} aria-label="Desistir">✕</button>}
-      </span>
-    </form>
   );
 }

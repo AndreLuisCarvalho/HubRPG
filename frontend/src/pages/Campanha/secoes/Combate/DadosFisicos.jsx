@@ -28,7 +28,7 @@ export function DadosDoAtor({ fisico, noCampo = null, children }) {
   const resolver = useRef(null);
 
   const valor = useMemo(() => {
-    // Com alvo no campo (ataque), pede em cima da carta dele; senão, abre a caixa. Espera o jogador
+    // Com alvo no campo (ataque), pede no teclado embaixo do campo; senão, abre a caixa. Espera o jogador
     const perguntar = (p) => (p.alvoId && noCampo ? noCampo.pedir(p.alvoId, p) : new Promise((resolve) => {
       resolver.current = resolve;
       setPedido(p);
