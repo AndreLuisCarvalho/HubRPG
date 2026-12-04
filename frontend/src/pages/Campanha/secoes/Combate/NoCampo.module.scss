@@ -45,6 +45,21 @@
   letter-spacing: 0.14em;
   color: #ff8a7d;
   animation: surgir 0.3s ease-out 0.95s both;
+
+  &[data-tipo='teste'] { color: var(--texto-suave); }
+}
+
+// Uma linha a mais (ex.: "−8 PV"); sozinha (sem dados), entra logo
+.texto {
+  @include fonte-ficha;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #fff;
+  white-space: nowrap;
+  animation: surgir 0.3s ease-out 1.1s both;
+
+  &[data-sozinho] { animation-delay: 0.15s; }
 }
 
 // Carimbo torto, como o do relatório: verde no acerto, vermelho na falha, dourado no crítico
@@ -64,6 +79,9 @@
 
   &[data-tom='falha'] { --tom: #e0675c; }
   &[data-tom='critico'] { --tom: #f0c045; }
+
+  // Sem dados antes (teste secreto de uma ameaça): carimba logo
+  &[data-sozinho] { animation-delay: 0.1s; }
 }
 
 // Já carimbado (pedindo o dano): sem a animação de novo
@@ -84,6 +102,6 @@
 @keyframes piscar { 50% { opacity: 0.45; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .total, .legenda, .carimbo { animation-duration: 1ms; animation-delay: 0s; }
+  .total, .legenda, .carimbo, .texto { animation-duration: 1ms; animation-delay: 0s; }
   .esperando { animation: none; }
 }
