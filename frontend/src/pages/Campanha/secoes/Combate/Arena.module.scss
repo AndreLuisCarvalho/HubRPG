@@ -255,7 +255,7 @@ $sangue: #b3261c;
   li[aria-current='true'] button { transform: scale(1.18); }
   li[aria-current='true'] .timelineRetrato {
     border-color: $ouro;
-    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 16px color-mix(in srgb, $ouro 70%, transparent);
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6);
   }
   li[aria-current='true'] small { color: $ouro; }
 
@@ -414,7 +414,6 @@ $sangue: #b3261c;
   li[data-vez] button {
     border-color: $ouro;
     background: color-mix(in srgb, $ouro 16%, transparent);
-    box-shadow: 0 0 12px color-mix(in srgb, $ouro 30%, transparent);
 
     strong { color: $ouro; }
   }
@@ -476,13 +475,11 @@ $sangue: #b3261c;
   align-content: start;
   gap: 10px;
   min-height: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--borda);
-  border-top: 3px solid var(--tom);
-  border-radius: 6px;
-  background:
-    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--tom) 16%, transparent), transparent 60%),
-    var(--superficie);
+  padding: 16px 18px;
+  // Como as fichas: fundo escuro do site com moldura dupla riscada à mão (sem brilho colorido)
+  @include moldura-a-mao(5px);
+  border-radius: 2px;
+  background: var(--superficie);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -501,8 +498,8 @@ $sangue: #b3261c;
     gap: 10px;
 
     > div { display: grid; flex: 1; min-width: 0; }
-    b { @include fonte-titulo; font-size: 1.2rem; line-height: 1.15; color: var(--texto); }
-    small { font-size: 0.72rem; color: var(--texto-suave); }
+    b { @include fonte-titulo; font-size: 1.3rem; line-height: 1.15; color: var(--texto); }
+    small { @include fonte-ficha; font-size: 0.66rem; letter-spacing: 0.18em; color: var(--texto-suave); }
 
     button {
       align-self: flex-start;
@@ -563,11 +560,18 @@ $sangue: #b3261c;
   flex: 0 0 auto;
   width: 38px;
   height: 50px;
-  border: 2px solid var(--tom);
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--tom) 18%, #0c0d10);
+  border: 1px solid var(--tinta-linha);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.25);
   font-size: 1.3rem;
   color: var(--tom);
+}
+
+// Divisor do painel (← argola →), o mesmo das fichas
+.bandejaDivisor {
+  @include divisor-flecha;
+  display: block;
+  margin: -2px 0 2px;
 }
 
 .bandejaArma { width: 30px; height: 30px; }
@@ -575,10 +579,11 @@ $sangue: #b3261c;
 .bandejaDica {
   margin: 0;
   padding: 4px 8px;
-  border-left: 2px solid #ff4b3e;
-  background: rgba(255, 75, 62, 0.08);
+  border-left: 2px solid var(--tinta-linha);
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.2);
   font-size: 0.76rem;
-  color: #ffc2bb;
+  color: var(--texto-suave);
 }
 
 @keyframes entrar { from { opacity: 0; transform: translateX(24px) rotate(2deg); } }
@@ -1169,7 +1174,7 @@ $sangue: #b3261c;
 
 @keyframes chamar {
   0%, 100% { box-shadow: 0 6px 18px rgba(217, 165, 74, 0.25), 0 0 0 0 rgba(240, 196, 107, 0.7); }
-  50% { box-shadow: 0 6px 18px rgba(217, 165, 74, 0.4), 0 0 0 10px rgba(240, 196, 107, 0); transform: scale(1.04); }
+  50% { transform: scale(1.04); }
 }
 
 .hudAviso[data-tom='fim'] {
@@ -1625,7 +1630,6 @@ $sangue: #b3261c;
     line-height: 1;
     letter-spacing: 0.06em;
     color: $ouro;
-    text-shadow: 0 0 24px color-mix(in srgb, $ouro 60%, transparent);
   }
 
   span {

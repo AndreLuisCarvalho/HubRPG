@@ -140,7 +140,7 @@ $ouro: #d9a54a;
 
     .face {
       border-color: $ouro;
-      box-shadow: 0 0 0 2px $ouro, 0 0 24px color-mix(in srgb, $ouro 70%, transparent), 0 10px 20px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 0 0 2px $ouro, 0 10px 20px rgba(0, 0, 0, 0.6);
     }
   }
 
@@ -201,7 +201,6 @@ $ouro: #d9a54a;
   font-size: calc(var(--lar) * 0.34);
   line-height: 1;
   color: var(--tom);
-  text-shadow: 0 0 12px color-mix(in srgb, var(--tom) 60%, transparent);
 }
 
 // O custo da carta no canto: P (padrão), M (movimento), P+M (completa), L (livre)
@@ -237,7 +236,6 @@ $ouro: #d9a54a;
   width: calc(var(--lar) * 0.6);
   height: calc(var(--lar) * 0.6);
   color: color-mix(in srgb, var(--tom) 80%, #fff);
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--tom) 55%, transparent));
 }
 
 // Só para ver (mestre na vez de um agente): apagadas, sem subir; o mouse ainda mostra o detalhe
@@ -269,7 +267,6 @@ $ouro: #d9a54a;
     aspect-ratio: 1;
     border: 2px solid rgba(200, 66, 58, 0.7);
     transform: rotate(45deg);
-    box-shadow: 0 0 14px rgba(200, 66, 58, 0.5);
   }
 }
 

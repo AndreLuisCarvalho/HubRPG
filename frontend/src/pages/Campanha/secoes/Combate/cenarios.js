@@ -5,7 +5,8 @@
  * O cenário também dá o tom da barra do turno (data-cenario na arena).
  */
 export const CENARIOS = [
-  { id: 'sangue', nome: 'Padrão', descricao: 'Escuro, com sangue nas bordas' },
+  // O id fica "sangue" (é o que os combates já salvos guardam); o desenho agora é o papel queimado
+  { id: 'sangue', nome: 'Padrão', descricao: 'Papel antigo, queimado nas bordas' },
   { id: 'galpao', nome: 'Galpão abandonado', descricao: 'Vigas, lâmpada balançando, poeira' },
   { id: 'floresta', nome: 'Floresta à noite', descricao: 'Árvores, neblina rasteira, lua' },
   { id: 'ritual', nome: 'Círculo ritual', descricao: 'Símbolos no chão, velas' },

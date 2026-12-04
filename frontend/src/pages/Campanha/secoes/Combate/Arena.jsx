@@ -26,6 +26,7 @@ import RolagemIniciativa from './RolagemIniciativa';
 import { ChaveDosDados, ehFisico } from './DadosFisicos';
 import { useModoDosDados } from '../../../../components/Dados/modoDosDados';
 import Timeline from './Timeline';
+import FiltroTraco from '../../../../sistemas/ordemParanormal/FichaOrdemParanormal/partes/FiltroTraco/FiltroTraco';
 import { usePresencaNoCampo } from './presencaNoCampo';
 import { montarRelatorio, relatorioPara, textoDaQueda } from './relatorio';
 import { baseDe, carregarLivros, cartasDaMao, miraDaCarta } from './acoesCombate';
@@ -749,6 +750,8 @@ export default function Arena({
       // O cenário dá o tom da barra do turno
       data-cenario={cenarioDe(dados.fundo)}
     >
+      {/* O traço "à mão" das molduras (o mesmo das fichas) */}
+      <FiltroTraco />
       {/* 1 · Topo: timeline de iniciativa */}
       <header className={estilo.topo}>
         <div className={estilo.topoTitulo}>
@@ -929,6 +932,7 @@ export default function Arena({
               </div>
               <button type="button" onClick={fecharAcao} aria-label="Recolher carta">✕</button>
             </header>
+            <i className={estilo.bandejaDivisor} aria-hidden="true" />
             {mira && <p className={estilo.bandejaDica}>{mira === 'varios' ? 'Clique nas cartas dos alvos no campo.' : 'Clique na carta do alvo no campo.'}</p>}
             <PainelAcao
               key={`${ator.id}-${carta.id}`}
