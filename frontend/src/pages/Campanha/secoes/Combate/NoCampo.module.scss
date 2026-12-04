@@ -69,76 +69,21 @@
 // Já carimbado (pedindo o dano): sem a animação de novo
 .fixo { animation: none; font-size: 0.6rem; }
 
-/* ---------- Dados físicos: digitar cada dado em cima da carta ---------- */
-.pedir {
-  z-index: 9;
-  min-width: 150px;
-  border: 1px solid var(--cor);
-}
-
-.pergunta {
-  display: grid;
-  justify-items: center;
+/* ---------- Dados físicos: o alvo avisa que espera os dados (o teclado fica embaixo) ---------- */
+.esperando {
   @include fonte-ficha;
   font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  color: var(--texto);
-  white-space: nowrap;
-
-  small { font-size: 0.6rem; color: var(--texto-suave); letter-spacing: 0.06em; }
-}
-
-.entradas {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px;
-  max-width: 180px;
-
-  input {
-    width: 38px;
-    height: 34px;
-    padding: 0;
-    border: 1px solid var(--borda);
-    border-radius: 4px;
-    background: #050507;
-    color: #fff;
-    @include fonte-titulo;
-    font-size: 1.1rem;
-    text-align: center;
-
-    &::placeholder { color: color-mix(in srgb, var(--texto-suave) 55%, transparent); font-size: 0.72rem; }
-    &:focus { outline: none; border-color: var(--cor); }
-    &[data-erro] { border-color: #e0675c; }
-  }
-}
-
-.botoes {
-  display: flex;
-  gap: 4px;
-
-  button {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 30px;
-    padding: 0;
-    border: 1px solid var(--borda);
-    border-radius: 4px;
-    background: none;
-    color: var(--texto);
-    font-size: 0.95rem;
-    cursor: pointer;
-
-    &:disabled { opacity: 0.4; cursor: default; }
-  }
-
-  .ok:not(:disabled) { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 35%, transparent); }
+  letter-spacing: 0.1em;
+  color: #f0c045;
+  animation: piscar 1.2s ease-in-out infinite;
 }
 
 @keyframes surgir { from { opacity: 0; transform: translateY(4px); } }
 @keyframes carimbar { from { opacity: 0; transform: rotate(-7deg) scale(2.2); } }
 
+@keyframes piscar { 50% { opacity: 0.45; } }
+
 @media (prefers-reduced-motion: reduce) {
   .total, .legenda, .carimbo { animation-duration: 1ms; animation-delay: 0s; }
+  .esperando { animation: none; }
 }

@@ -865,7 +865,7 @@ function AbaAtaque({
               : <p className={styles.ajuda}>Este ataque não tem dano cadastrado: use o dano à mão na carta do alvo.</p>
           )}
 
-          {dano?.rolando && <p className={styles.ajuda}>{dadosDoAtor.fisico ? 'Digite o dano em cima da carta do alvo.' : 'Rolando o dano…'}</p>}
+          {dano?.rolando && <p className={styles.ajuda}>{dadosDoAtor.fisico ? 'Toque no dano que saiu, embaixo do campo.' : 'Rolando o dano…'}</p>}
 
           {dano?.aplicado && (
             <div className={styles.dano}>

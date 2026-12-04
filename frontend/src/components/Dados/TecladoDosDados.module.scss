@@ -1,0 +1,204 @@
+@use '../../styles/mixins' as *;
+
+// A barra dos dados físicos: presa embaixo do campo, por cima das cartas de baixo
+.barra {
+  --tom: #f0c045;
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  z-index: 10;
+  display: grid;
+  gap: 8px;
+  width: min(560px, calc(100% - 16px));
+  padding: 8px 10px 10px;
+  border: 1px solid color-mix(in srgb, var(--tom) 55%, var(--borda));
+  border-top: 3px solid var(--tom);
+  border-radius: 8px;
+  background: rgba(12, 12, 16, 0.97);
+  box-shadow: 0 -6px 26px rgba(0, 0, 0, 0.65);
+  transform: translateX(-50%);
+  animation: subir 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  &[data-tipo='dano'] { --tom: #e0675c; }
+
+  // Solto (ficha, resistência, rituais): dentro da janela embaixo da tela, sem depender do campo
+  &[data-solto] {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    margin: 0 auto;
+    transform: none;
+    animation-name: subirSolto;
+  }
+
+  @include celular {
+    bottom: 4px;
+    width: calc(100% - 8px);
+    padding: 6px 6px 8px;
+    gap: 6px;
+  }
+}
+
+.topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mao { font-size: 1.1rem; }
+
+.pergunta {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.15;
+
+  b {
+    @include fonte-ficha;
+    font-size: 0.86rem;
+    letter-spacing: 0.06em;
+    color: #fff;
+  }
+
+  small {
+    overflow: hidden;
+    font-size: 0.7rem;
+    color: var(--texto-suave);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+// A fila dos dados: os já informados mostram o número; o da vez fica aceso
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    height: 26px;
+    padding: 0 5px;
+    border: 1px dashed var(--borda);
+    border-radius: 5px;
+    @include fonte-ficha;
+    font-size: 0.66rem;
+    color: var(--texto-suave);
+
+    &[data-feito] {
+      border: 1px solid var(--tom);
+      background: color-mix(in srgb, var(--tom) 22%, #0c0d10);
+      @include fonte-titulo;
+      font-size: 0.95rem;
+      color: #fff;
+    }
+
+    &[data-agora] {
+      border: 1px solid var(--tom);
+      color: var(--tom);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--tom) 30%, transparent);
+    }
+  }
+}
+
+.acoes {
+  display: flex;
+  gap: 4px;
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--borda);
+    border-radius: 5px;
+    background: none;
+    color: var(--texto);
+    font-size: 0.95rem;
+    cursor: pointer;
+
+    &:hover { border-color: var(--tom); }
+  }
+}
+
+// Até 20 números: um botão por número (--colunas vem do componente)
+.grade {
+  display: grid;
+  grid-template-columns: repeat(var(--colunas, 10), minmax(0, 1fr));
+  gap: 4px;
+}
+
+.grade button,
+.teclas button {
+  height: 42px;
+  padding: 0;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: #1a1b20;
+  color: #fff;
+  @include fonte-titulo;
+  font-size: 1.15rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.12s, border-color 0.12s, transform 0.08s;
+
+  &:hover { border-color: var(--tom); background: color-mix(in srgb, var(--tom) 18%, #1a1b20); }
+  &:active { transform: scale(0.94); background: color-mix(in srgb, var(--tom) 40%, #1a1b20); }
+
+  @include celular { height: 40px; font-size: 1.05rem; }
+}
+
+// 1 e 20 no d20: as pontas que mudam tudo (falha feia / crítico)
+.grade button[data-ponta='20'] { border-color: color-mix(in srgb, #f0c045 60%, var(--borda)); color: #f0c045; }
+.grade button[data-ponta='1'] { border-color: color-mix(in srgb, #e0675c 60%, var(--borda)); color: #ff8a7d; }
+
+// Acima de 20: visor + teclado de dígitos (2 linhas de 6)
+.digitos {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 6px;
+  align-items: stretch;
+}
+
+.visor {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--tom);
+  border-radius: 6px;
+  background: #050507;
+  color: #fff;
+  @include fonte-titulo;
+  font-size: 1.9rem;
+  line-height: 1;
+
+  span { font-family: inherit; font-size: 0.7rem; color: var(--texto-suave); }
+  &[data-erro] { border-color: #e0675c; color: #ff8a7d; }
+}
+
+.teclas {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+
+  .ok {
+    border-color: var(--tom);
+    background: color-mix(in srgb, var(--tom) 35%, #1a1b20);
+    font-size: 0.95rem;
+
+    &:disabled { opacity: 0.4; cursor: default; }
+  }
+}
+
+@keyframes subir { from { opacity: 0; transform: translate(-50%, 16px); } }
+@keyframes subirSolto { from { opacity: 0; transform: translateY(16px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .barra { animation: none; }
+}
