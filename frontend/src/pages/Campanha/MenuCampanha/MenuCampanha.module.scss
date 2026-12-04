@@ -198,20 +198,32 @@
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: 2px;
   font-size: 0.92rem;
-  color: var(--texto);
+  color: var(--texto-suave);
   text-decoration: none;
-  transition: background 0.15s;
+  transition: background 0.15s, color 0.15s;
 
-  &:hover { background: color-mix(in srgb, var(--cor) 12%, transparent); }
+  &:hover { background: rgba(217, 211, 196, 0.06); color: var(--texto); }
 
   @include celular { padding: 11px 10px; }   // alvo de toque maior
 }
 
+// A página aberta: sem caixa nem borda; o texto fica claro (giz) e a pontinha de flecha aponta para ele
 .ativo {
-  background: color-mix(in srgb, var(--cor) 22%, transparent);
-  box-shadow: inset 3px 0 0 var(--cor);
+  color: var(--tinta);
+  font-weight: 600;
+
+  .icone { color: var(--tinta); }
+
+  &::after {
+    content: '';
+    flex: 0 0 auto;
+    width: 14px;
+    height: 10px;
+    margin-left: auto;
+    background: $ponta-flecha center / 14px 10px no-repeat;
+  }
 }
 
 .icone {
@@ -233,7 +245,7 @@
   color: var(--texto-suave);
 }
 
-// Meus dados (🎲 / ✋), no alto da lista
+// Meus dados (Virtual / Físico), no alto da lista
 .dados {
   display: grid;
   gap: 2px;
@@ -244,13 +256,13 @@
   place-items: center;
   width: 100%;
   padding: 8px 0;
-  border: 1px solid var(--borda);
-  border-radius: 8px;
+  border: 1px solid var(--tinta-linha);
+  border-radius: 2px;
   background: none;
-  font-size: 1.05rem;
+  color: var(--tinta);
   cursor: pointer;
 
-  &:hover { border-color: var(--cor); }
+  &:hover { background: rgba(217, 211, 196, 0.08); }
 }
 
 /* ---------- Recolhido (só PC e tablet): faixa fina com os ícones ---------- */
@@ -286,6 +298,13 @@
   .item {
     justify-content: center;
     padding: 10px 0;
+  }
+
+  // Recolhido: sem a flecha (não cabe); a página aberta fica com o ícone em giz sobre um fundo leve
+  .ativo {
+    background: rgba(217, 211, 196, 0.08);
+
+    &::after { display: none; }
   }
 
   .icone {

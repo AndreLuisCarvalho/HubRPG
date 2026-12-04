@@ -741,8 +741,8 @@ function AbaAtaque({
     if (doPedido && reacao === 'nenhuma') reagiu = semResposta ? ' (não reagiu a tempo)' : ' (tomou o golpe)';
     // A rolagem no registro: "21 (1d20+5, d20 16)"; os jogadores veem a dos agentes, nunca a Defesa das ameaças
     const rolagem = `${teste.total} (${formula}, d20 ${teste.natural})`;
-    // O mestre vê quem rolou na mesa de verdade (✋)
-    const texto = `${ator.ver.nome} atacou ${alvo.ver.nome} com ${ataque.nome}: ${rolagem}${teste.fisico ? ' ✋' : ''} contra Defesa ${defesa}${reagiu}.`;
+    // O mestre vê quem rolou na mesa de verdade
+    const texto = `${ator.ver.nome} atacou ${alvo.ver.nome} com ${ataque.nome}: ${rolagem}${teste.fisico ? ' · dados físicos' : ''} contra Defesa ${defesa}${reagiu}.`;
     const nomeAlvo = alvo.oculto ? 'alguém' : alvo.ver.nome;
     let jogadores = `${ator.ver.nome} atacou ${nomeAlvo} com ${ataque.nome}${ator.lado === 'agentes' ? `: ${rolagem}` : ''}${reagiu}.`;
     if (ator.oculto) jogadores = null;

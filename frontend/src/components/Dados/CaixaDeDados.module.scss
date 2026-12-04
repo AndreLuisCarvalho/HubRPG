@@ -16,37 +16,52 @@
   &::backdrop { background: rgba(0, 0, 0, 0.35); }
 }
 
-// No formulário de novo combate: maior, ocupando a linha
+// No menu e no formulário de novo combate: maior, ocupando a linha
 .chave.chaveGrande {
   display: flex;
-  button { flex: 1; padding: 8px 12px; font-size: 0.85rem; }
+  button { flex: 1; justify-content: center; padding: 7px 10px; font-size: 0.8rem; }
 }
 
-// Chave "Virtual / Físico" do combate
+// Chave "Virtual / Físico": duas casas quadradas lado a lado, riscadas a giz (sem pílula)
 .chave {
   display: inline-flex;
   justify-self: start;
   flex: 0 0 auto;
-  border: 1px solid var(--borda);
-  border-radius: 999px;
-  overflow: hidden;
+  gap: 0;
+  border: 1px solid var(--tinta-linha);
+  border-radius: 2px;
 
   button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 3px 9px;
     border: 0;
+    border-radius: 0;
     background: none;
     color: var(--texto-suave);
+    @include fonte-ficha;
     font-size: 0.72rem;
+    letter-spacing: 0.1em;
     white-space: nowrap;
     cursor: pointer;
+    transition: background 0.15s, color 0.15s;
 
-    &[aria-checked='true'] { background: color-mix(in srgb, var(--cor) 24%, transparent); color: var(--texto); font-weight: 700; }
+    // A divisa entre as duas casas
+    & + button { border-left: 1px solid var(--tinta-linha); }
 
-    @include tablet { padding: 6px 12px; font-size: 0.82rem; }
+    &:hover { color: var(--texto); }
+
+    // Escolhida: a casa "acende" em giz (sem cor de destaque)
+    &[aria-checked='true'] { background: rgba(217, 211, 196, 0.12); color: var(--tinta); font-weight: 700; }
+
+    @include tablet { padding: 6px 12px; font-size: 0.8rem; }
   }
 }
 
-// No celular só os ícones (🎲 / ✋), para caber na barra do combate
+.iconeChave { flex: 0 0 auto; width: 16px; height: 16px; }
+
+// No celular só os ícones, para caber na barra do combate
 .textoChave {
   @include celular { display: none; }
 }

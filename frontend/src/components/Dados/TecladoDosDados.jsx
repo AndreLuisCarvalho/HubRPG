@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { comValores } from './formula';
+import { IconeFisico, IconeVirtual } from './IconesDosDados';
 import styles from './TecladoDosDados.module.scss';
 
 /*
@@ -73,7 +74,7 @@ export default function TecladoDosDados({ pedido, onResponder, solto = false }) 
       data-solto={solto || undefined}
     >
       <header className={styles.topo}>
-        <span className={styles.mao} aria-hidden="true">✋</span>
+        <IconeFisico className={styles.mao} tamanho={20} />
         <span className={styles.pergunta}>
           <small>{titulo}</small>
           <b>{passo.pergunta}</b>
@@ -81,7 +82,7 @@ export default function TecladoDosDados({ pedido, onResponder, solto = false }) 
         </span>
         <span className={styles.acoes}>
           {valores.length > 0 && <button type="button" onClick={voltar} title="Voltar um dado" aria-label="Voltar um dado">↩</button>}
-          <button type="button" onClick={() => onResponder(pedido.rolar())} title="Rolar no app desta vez" aria-label="Rolar no app desta vez">🎲</button>
+          <button type="button" onClick={() => onResponder(pedido.rolar())} title="Rolar no app desta vez" aria-label="Rolar no app desta vez"><IconeVirtual tamanho={17} /></button>
           {podeCancelar && <button type="button" onClick={() => onResponder(null)} title="Desistir" aria-label="Desistir">✕</button>}
         </span>
       </header>

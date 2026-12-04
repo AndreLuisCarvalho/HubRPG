@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { ChaveDosDados } from '../../../components/Dados/CaixaDeDados';
+import { IconeFisico, IconeVirtual } from '../../../components/Dados/IconesDosDados';
 import { useModoDosDados } from '../../../components/Dados/modoDosDados';
 import styles from './MenuCampanha.module.scss';
 
@@ -120,12 +121,12 @@ export default function MenuCampanha({ campanha }) {
               title={maoNaMesa ? 'Meus dados: físicos (toque para o app rolar)' : 'Meus dados: o app rola (toque para rolar na mesa)'}
               aria-label={maoNaMesa ? 'Meus dados: físicos. Trocar para virtual' : 'Meus dados: virtuais. Trocar para físico'}
             >
-              {maoNaMesa ? '✋' : '🎲'}
+              {maoNaMesa ? <IconeFisico tamanho={20} /> : <IconeVirtual tamanho={20} />}
             </button>
           ) : (
             <>
               <span className={styles.rotuloGrupo}>Meus dados</span>
-              <ChaveDosDados rotulo="Meus dados" fisico={maoNaMesa} onMudar={modoDosDados.escolher} grande titulo="Como você rola: no app (🎲) ou na mesa de verdade, digitando cada dado (✋)" />
+              <ChaveDosDados rotulo="Meus dados" fisico={maoNaMesa} onMudar={modoDosDados.escolher} grande titulo="Como você rola: no app (Virtual) ou na mesa de verdade, tocando cada dado (Físico)" />
             </>
           )}
         </div>

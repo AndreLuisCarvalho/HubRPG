@@ -660,14 +660,18 @@ $sangue: #b3261c;
     gap: 8px;
   }
 
-  em { font-size: 0.66rem; font-style: normal; font-weight: 700; letter-spacing: 0.06em; color: var(--cor-barra); }
+  em { @include fonte-ficha; font-size: 0.66rem; font-style: normal; font-weight: 700; letter-spacing: 0.1em; color: color-mix(in srgb, var(--cor-barra) 70%, var(--tinta)); }
 
+  // Barra fina num traço a giz, com a cor do recurso apagada (sem brilho)
   i {
     display: block;
-    height: 8px;
-    background: rgba(0, 0, 0, 0.55);
+    height: 6px;
+    padding: 1px;
+    border: 1px solid var(--tinta-linha);
+    border-radius: 1px;
+    background: rgba(0, 0, 0, 0.4);
 
-    b { display: block; height: 100%; background: var(--cor-barra); transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    b { display: block; height: 100%; background: color-mix(in srgb, var(--cor-barra) 72%, #2b2620); transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
   }
 
   strong {
@@ -880,21 +884,16 @@ $sangue: #b3261c;
   grid-template-columns: minmax(220px, 300px) minmax(0, 1fr) auto;
   align-items: end;
   gap: 14px;
-  padding: 6px 14px 10px;
-  border: 1px solid var(--borda);
-  border-top: 2px solid $agentes;
-  border-radius: 4px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, $agentes 10%, transparent), transparent 70%),
-    var(--superficie);
+  position: relative;
+  padding: 10px 16px 12px;
+  // Como as fichas: fundo do site e moldura dupla riscada à mão (sem faixa colorida)
+  @include moldura-a-mao(4px);
+  border-radius: 2px;
+  background: var(--superficie);
 
   > .hudQuem, > .hudFim { align-self: center; }
 
-  &[data-lado='ameacas'] {
-    border-top-color: $ameacas;
-    background: linear-gradient(180deg, color-mix(in srgb, $ameacas 12%, transparent), transparent 70%), var(--superficie);
-  }
-  &[data-modo='preparo'] { align-items: center; border-top-color: $ouro; }
+  &[data-modo='preparo'] { align-items: center; }
 
   // Telas estreitas: quem age e o fim do turno em cima, a mão embaixo
   @media (max-width: 900px) {
@@ -963,20 +962,15 @@ $sangue: #b3261c;
   }
 }
 
-// A borda de cima da barra continua com a cor de quem está na vez
-.arena[data-cenario] > .hud { border-top-color: $agentes; }
-.arena[data-cenario] > .hud[data-lado='ameacas'] { border-top-color: $ameacas; }
-.arena[data-cenario] > .hud[data-modo='preparo'] { border-top-color: $ouro; }
-
 .hudAviso {
   justify-self: center;
   margin: 0;
   padding: 2px 12px;
-  border: 1px dashed color-mix(in srgb, $agentes 70%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, $agentes 12%, transparent);
+  border: 1px dashed var(--tinta-linha);
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.2);
   font-size: 0.74rem;
-  color: #b9d3f2;
+  color: var(--texto-suave);
   text-align: center;
 }
 
@@ -992,16 +986,18 @@ $sangue: #b3261c;
     gap: 8px;
     min-height: 40px;
     padding: 6px 14px;
-    border: 1px solid color-mix(in srgb, $sangue 70%, var(--borda));
-    border-radius: 4px;
-    background: linear-gradient(180deg, rgba(179, 38, 28, 0.22), rgba(179, 38, 28, 0.08));
+    border: 1px solid var(--tinta-linha);
+    border-radius: 2px;
+    background: rgba(217, 211, 196, 0.05);
     color: var(--texto);
     @include fonte-ficha;
     font-size: 0.82rem;
     font-weight: 700;
+    letter-spacing: 0.1em;
     cursor: pointer;
 
-    span { color: #ff8a7d; }
+    span { color: var(--tinta); }
+    &:hover:not(:disabled) { background: rgba(217, 211, 196, 0.12); }
     &:disabled { opacity: 0.45; cursor: default; }
   }
 
@@ -1017,24 +1013,49 @@ $sangue: #b3261c;
   > small { font-size: 0.8rem; color: var(--texto-suave); }
 }
 
+// Retrato 3x4 de dossiê: foto com a borda de papel, um pouco torta, presa por um clipe
 .hudRetrato {
+  position: relative;
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 62px;
-  height: 62px;
-  border: 2px solid $agentes;
-  border-radius: 50%;
-  overflow: hidden;
-  background: #0d0e10;
+  width: 54px;
+  height: 70px;
+  border: 3px solid #cdc3ae;
+  border-bottom-width: 7px;
+  border-radius: 1px;
+  background: #121110;
+  color: #9fb6d6;
   @include fonte-titulo;
   font-size: 1.6rem;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
+  transform: rotate(-2.5deg);
 
-  img { width: 100%; height: 100%; object-fit: cover; }
+  img { width: 100%; height: 100%; object-fit: cover; filter: sepia(0.25) contrast(1.05); }
 
-  &[data-lado='ameacas'] { border-color: $ameacas; color: #e2675d; }
+  // O clipe de metal prendendo a foto
+  &::after {
+    content: '';
+    position: absolute;
+    top: -9px;
+    left: 9px;
+    width: 9px;
+    height: 24px;
+    border: 2px solid #a7a7a2;
+    border-radius: 6px;
+    pointer-events: none;
+  }
 
-  @include celular { width: 46px; height: 46px; font-size: 1.2rem; }
+  &[data-lado='ameacas'] { color: #e2675d; }
+
+  @include celular {
+    width: 38px;
+    height: 50px;
+    border-width: 2px 2px 5px;
+    font-size: 1.15rem;
+
+    &::after { top: -7px; left: 6px; width: 7px; height: 18px; }
+  }
 }
 
 .hudFicha {
@@ -1083,35 +1104,52 @@ $sangue: #b3261c;
   justify-content: flex-end;
   gap: 6px;
 
+  // Cada ação: um quadradinho a giz com o nome; gasta, ganha um X riscado à mão
   button {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 3px 10px 3px 6px;
-    border: 1px solid color-mix(in srgb, $ouro 55%, transparent);
-    border-radius: 999px;
-    background: color-mix(in srgb, $ouro 10%, transparent);
+    padding: 3px 8px 3px 5px;
+    border: 0;
+    background: none;
     color: var(--texto);
     @include fonte-ficha;
     font-size: 0.68rem;
+    letter-spacing: 0.1em;
     cursor: pointer;
 
     i {
-      width: 10px;
-      height: 10px;
-      border: 2px solid $ouro;
-      border-radius: 50%;
-      background: $ouro;
+      position: relative;
+      width: 15px;
+      height: 15px;
+      border: 1px solid var(--tinta);
+      border-radius: 1px;
+      outline: 1px solid var(--tinta-fraca);
+      outline-offset: 2px;
     }
 
-    // Gasta: apagada e riscada
-    &[aria-pressed='true'] {
-      border-color: var(--borda);
-      background: none;
-      color: var(--texto-suave);
-      text-decoration: line-through;
+    // O X: dois traços tortos, como caneta
+    i::before,
+    i::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: -2px;
+      width: 19px;
+      height: 2px;
+      border-radius: 1px;
+      background: #c8423a;
+      opacity: 0;
+      transition: opacity 0.12s;
+    }
 
-      i { background: none; border-color: var(--texto-suave); }
+    i::before { transform: translateY(-50%) rotate(43deg); }
+    i::after { transform: translateY(-50%) rotate(-47deg); }
+
+    &[aria-pressed='true'] {
+      color: var(--texto-suave);
+
+      i::before, i::after { opacity: 1; }
     }
   }
 }
@@ -1147,23 +1185,24 @@ $sangue: #b3261c;
   gap: 6px;
 }
 
-// Finalizar turno: o botão redondo e dourado do canto
+// Finalizar turno: contorno a giz com linha dupla, como o botão principal do painel
 .hudFinalizar {
-  min-height: 52px;
+  min-height: 48px;
   padding: 10px 22px;
-  border: 1px solid #f0c46b;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #e3b356, #b8862f);
-  color: #1b1408;
+  border: 1px solid var(--tinta);
+  border-radius: 2px;
+  outline: 1px solid var(--tinta-fraca);
+  outline-offset: 3px;
+  background: rgba(217, 211, 196, 0.06);
+  color: var(--texto);
   @include fonte-ficha;
-  font-size: 0.95rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  box-shadow: 0 6px 18px rgba(217, 165, 74, 0.25);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
   cursor: pointer;
-  transition: filter 0.15s, transform 0.15s;
+  transition: background 0.15s, transform 0.15s;
 
-  &:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+  &:hover:not(:disabled) { background: rgba(217, 211, 196, 0.14); }
   &:disabled { opacity: 0.5; cursor: default; }
 
   // Acabaram as ações: pulsa chamando para passar a vez
@@ -1172,19 +1211,16 @@ $sangue: #b3261c;
   @include celular { min-height: 44px; padding: 8px 14px; font-size: 0.8rem; }
 }
 
-@keyframes chamar {
-  0%, 100% { box-shadow: 0 6px 18px rgba(217, 165, 74, 0.25), 0 0 0 0 rgba(240, 196, 107, 0.7); }
-  50% { transform: scale(1.04); }
-}
+// Acabaram as ações: o botão "respira" chamando para passar a vez (sem brilho)
+@keyframes chamar { 50% { transform: scale(1.04); } }
 
 .hudAviso[data-tom='fim'] {
-  border-color: color-mix(in srgb, $ouro 70%, transparent);
-  background: color-mix(in srgb, $ouro 12%, transparent);
-  color: #f3d79a;
+  border-color: color-mix(in srgb, $ouro 60%, transparent);
+  color: #e7cf9a;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hudFinalizar[data-pronto] { animation: none; outline: 2px solid #f0c46b; outline-offset: 2px; }
+  .hudFinalizar[data-pronto] { animation: none; outline-color: var(--tinta); }
 }
 
 .rotuloCurto { display: none; }
@@ -1212,7 +1248,8 @@ $sangue: #b3261c;
     .hudFicha > .hudLink, .hudLembrete { grid-column: 1 / -1; }
   }
 
-  .hudRetrato { width: 34px; height: 34px; font-size: 1rem; }
+  .hudRetrato { width: 32px; height: 42px; border-width: 2px 2px 4px; font-size: 1rem; }
+  .hudRetrato::after { top: -6px; left: 5px; width: 6px; height: 15px; }
   .hudTitulo { font-size: 1.02rem; }
   .hudFicha > small { display: none; }
 
@@ -1241,14 +1278,15 @@ $sangue: #b3261c;
     flex-wrap: nowrap;
     gap: 4px;
 
-    button { justify-content: center; width: 30px; height: 30px; padding: 0; gap: 0; }
-    i { display: none; }
+    // A letra dentro do quadradinho; gasta, o X risca por cima
+    button { position: relative; justify-content: center; width: 30px; height: 30px; padding: 0; gap: 0; }
+    button i { position: absolute; inset: 5px; width: auto; height: auto; }
+    button i::before, button i::after { left: -3px; width: calc(100% + 6px); }
   }
   .rotuloLongo { display: none; }
   .rotuloCurto { display: inline; font-size: 0.78rem; font-weight: 800; }
-  .hudEconomia button[aria-pressed='true'] .rotuloCurto { text-decoration: line-through; }
 
-  .hudFinalizar { min-height: 38px; padding: 6px 12px; font-size: 0.74rem; letter-spacing: 0.04em; }
+  .hudFinalizar { min-height: 38px; padding: 6px 12px; font-size: 0.74rem; letter-spacing: 0.1em; outline-offset: 2px; }
   // "◂ voltar um turno" do mestre vira só a seta, antes das bolinhas
   .hudFim > .hudLink {
     order: -1;
@@ -1294,7 +1332,8 @@ $sangue: #b3261c;
   gap: 10px;
   padding: 6px 12px;
 
-  .hudRetrato { width: 34px; height: 34px; font-size: 1rem; }
+  .hudRetrato { width: 30px; height: 40px; border-width: 2px 2px 4px; font-size: 1rem; }
+  .hudRetrato::after { top: -6px; left: 5px; width: 6px; height: 15px; }
 }
 
 .hudFinaTexto {

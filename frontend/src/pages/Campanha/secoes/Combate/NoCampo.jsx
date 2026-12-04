@@ -1,5 +1,6 @@
 import Dado3D from '../../../../components/Dados/Dado3D';
 import { aparencia } from '../../../../components/Dados/skins';
+import { IconeFisico, IconeVirtual } from '../../../../components/Dados/IconesDosDados';
 import styles from './NoCampo.module.scss';
 
 // O texto e a cor de cada carimbo (verde = deu certo, vermelho = não, dourado = crítico)
@@ -36,7 +37,7 @@ export default function NoCampo({ r }) {
     return (
       <div className={styles.campo} data-tipo="esperando" role="status">
         {r.carimbo && <Carimbo tipo={r.carimbo} fixo />}
-        <span className={styles.aguarde}>Aguarde {r.aguardando} fazendo o teste <span aria-hidden="true">🎲</span></span>
+        <span className={styles.aguarde}>Aguarde {r.aguardando} fazendo o teste <IconeVirtual tamanho={12} className={styles.iconeLinha} /></span>
       </div>
     );
   }
@@ -44,7 +45,7 @@ export default function NoCampo({ r }) {
     return (
       <div className={styles.campo} data-tipo="esperando" role="status">
         {r.pedido.tipo === 'dano' && r.carimbo && <Carimbo tipo={r.carimbo} fixo />}
-        <span className={styles.esperando}>✋ {r.pedido.tipo === 'dano' ? 'dano…' : 'd20…'}</span>
+        <span className={styles.esperando}><IconeFisico tamanho={13} className={styles.iconeLinha} /> {r.pedido.tipo === 'dano' ? 'dano…' : 'd20…'}</span>
       </div>
     );
   }
