@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
+import { ChaveDosDados } from '../../../components/Dados/CaixaDeDados';
+import { useModoDosDados } from '../../../components/Dados/modoDosDados';
 import styles from './MenuCampanha.module.scss';
 
 // O mesmo critério do mixin "celular" do SCSS: lá o menu é a barra do topo e não recolhe
@@ -59,6 +61,9 @@ export default function MenuCampanha({ campanha }) {
   const celular = useCelular();
   const [recolhidoSalvo, setRecolhidoSalvo] = useState(() => localStorage.getItem(CHAVE_RECOLHIDO) === '1');
   const recolhido = recolhidoSalvo && !celular;
+  // Como esta tela rola os dados (ficha e combate): no app ou na mesa de verdade
+  const modoDosDados = useModoDosDados();
+  const maoNaMesa = Boolean(modoDosDados.fisico);
 
   function alternarRecolhido() {
     const novo = !recolhidoSalvo;
@@ -105,6 +110,26 @@ export default function MenuCampanha({ campanha }) {
       </div>
 
       <div id="itens-campanha" className={styles.itens}>
+        {/* Meus dados: 🎲 o app rola / ✋ eu rolo na mesa e digito (recolhido: um botão que alterna) */}
+        <div className={styles.dados}>
+          {recolhido ? (
+            <button
+              type="button"
+              className={styles.dadosRecolhido}
+              onClick={() => modoDosDados.escolher(!maoNaMesa)}
+              title={maoNaMesa ? 'Meus dados: físicos (toque para o app rolar)' : 'Meus dados: o app rola (toque para rolar na mesa)'}
+              aria-label={maoNaMesa ? 'Meus dados: físicos. Trocar para virtual' : 'Meus dados: virtuais. Trocar para físico'}
+            >
+              {maoNaMesa ? '✋' : '🎲'}
+            </button>
+          ) : (
+            <>
+              <span className={styles.rotuloGrupo}>Meus dados</span>
+              <ChaveDosDados rotulo="Meus dados" fisico={maoNaMesa} onMudar={modoDosDados.escolher} grande titulo="Como você rola: no app (🎲) ou na mesa de verdade, digitando cada dado (✋)" />
+            </>
+          )}
+        </div>
+
         {/* Grupo sem nenhum item para esta conta (ex.: "Mestre" para o jogador) não aparece */}
         {GRUPOS.filter((grupo) => grupo.itens.some((item) => mestre || !item.soMestre)).map((grupo, i) => (
           <div key={i} className={styles.grupo}>

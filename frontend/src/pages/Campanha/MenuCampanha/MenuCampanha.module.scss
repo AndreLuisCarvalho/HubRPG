@@ -233,6 +233,26 @@
   color: var(--texto-suave);
 }
 
+// Meus dados (🎲 / ✋), no alto da lista
+.dados {
+  display: grid;
+  gap: 2px;
+}
+
+.dadosRecolhido {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 8px 0;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: none;
+  font-size: 1.05rem;
+  cursor: pointer;
+
+  &:hover { border-color: var(--cor); }
+}
+
 /* ---------- Recolhido (só PC e tablet): faixa fina com os ícones ---------- */
 .recolhido {
   gap: 14px;

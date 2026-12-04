@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Seletor from '../../../../components/Seletor/Seletor';
 import { useRolagem } from '../../../../components/Dados/rolagem';
 import { lerFormula } from '../../../../components/Dados/formula';
@@ -29,7 +29,7 @@ export default function PainelAcao(props) {
   const base = baseDe(ator, props.fichas, livro);
   return (
     // As rolagens de quem age passam pelos dados do agente (virtuais ou físicos)
-    <DadosDoAtor fisico={props.fisico}>
+    <DadosDoAtor fisico={props.fisico} noCampo={props.noCampo}>
       <div className={styles.painel}>
         {!livro && ator.catalogo && <p className={styles.ajuda}>Abrindo o bestiário…</p>}
         {aba === 'atacar' && <AbaAtaque {...props} base={base} />}
@@ -555,10 +555,14 @@ function EsperaDaReacao({ chave, nome, esquiva, bloqueio, onResponder, onCancela
 /* ---------- Atacar ---------- */
 function AbaAtaque({
   ator, participantes, fichas, livro, rodada, base, mestre, alvoIds, setAlvoIds, aplicar, mudarRecursos, onFechar, escolha,
-  pedidoReacao,
+  pedidoReacao, noCampo,
 }) {
-  const { rolar } = useRolagem();
   const dadosDoAtor = useDadosDoAtor();
+  // O resultado aparece em cima da carta do alvo, no campo (sem a janela de dados cobrindo)
+  const campo = noCampo ?? { mostrar: () => {} };
+  // O dano que vem sozinho depois do acerto só sai se este ataque ainda vale (painel aberto, resultado não virado)
+  const ataqueVivo = useRef(null);
+  useEffect(() => () => { ataqueVivo.current = null; }, []);
   const ataques = ataquesDe(base);
   const outros = participantes.filter((p) => p.id !== ator.id);
   const [ataqueId, setAtaqueId] = useState(escolha ?? ataques[0]?.id ?? '');
@@ -646,33 +650,28 @@ function AbaAtaque({
     const reacao = tipo;
     const formula = comAjuste(ataque.formula, Number(ajuste) || 0);
     // Depois da reação do alvo não dá para desistir (o pedido já se fechou)
-    const teste = await dadosDoAtor.teste(formula, { titulo: `${ataque.nome} → ${alvo.ver.nome}`, podeCancelar: !doPedido });
-    if (!teste) return;
+    const chave = novoId();
+    ataqueVivo.current = chave;
+    campo.mostrar({ alvoId: alvo.id, chave, estilo: ator.ver.estilo });
+    const teste = await dadosDoAtor.teste(formula, { titulo: `${ataque.nome} → ${alvo.ver.nome}`, podeCancelar: !doPedido, alvoId: alvo.id });
+    if (!teste) { campo.mostrar(null); return; }
     const esquiva = reacao === 'esquiva' && reacoes.esquiva ? reacoes.esquiva.bonus : 0;
     const defesa = Number(alvo.ver.defesa) + esquiva;
     const acertou = teste.total >= defesa;
     const critico = acertou && teste.natural >= (ataque.critico?.margem ?? 20);
     setResultado({ teste, defesa, acertou, critico, formula });
-    setDano(null);
+    // Acertou com dano: já fica "rolando" (sem o botão "Rolar dano" na pausa até o dano cair)
+    setDano(acertou && ataque.partes.length ? { rolando: true } : null);
 
-    const carimbos = [{ texto: acertou ? 'Acerto' : 'Falha', tom: acertou ? 'acerto' : 'falha' }];
-    if (critico) carimbos.push({ texto: 'Crítico', tom: 'critico' });
-    rolar({
-      titulo: ataque.nome,
-      subtitulo: `${ator.ver.nome} → ${alvo.ver.nome}`,
-      formula,
-      tipo: 'teste',
-      resultado: teste,
-      carimbos,
-      nota: escondido ? null : `${teste.total} contra Defesa ${defesa}${esquiva ? ` (com esquiva +${esquiva})` : ''}`,
-      estilo: ator.ver.estilo,
-    });
+    // Os dados caem em cima da carta do alvo e o carimbo marca o resultado
+    campo.mostrar({ alvoId: alvo.id, chave, estilo: ator.ver.estilo, teste, carimbo: critico ? 'critico' : acertou ? 'acerto' : 'falha' });
 
     let reagiu = reacao !== 'nenhuma' ? ` (${reacao})` : '';
     if (doPedido && reacao === 'nenhuma') reagiu = semResposta ? ' (não reagiu a tempo)' : ' (tomou o golpe)';
     // A rolagem no registro: "21 (1d20+5, d20 16)"; os jogadores veem a dos agentes, nunca a Defesa das ameaças
     const rolagem = `${teste.total} (${formula}, d20 ${teste.natural})`;
-    const texto = `${ator.ver.nome} atacou ${alvo.ver.nome} com ${ataque.nome}: ${rolagem} contra Defesa ${defesa}${reagiu}.`;
+    // O mestre vê quem rolou na mesa de verdade (✋)
+    const texto = `${ator.ver.nome} atacou ${alvo.ver.nome} com ${ataque.nome}: ${rolagem}${teste.fisico ? ' ✋' : ''} contra Defesa ${defesa}${reagiu}.`;
     const nomeAlvo = alvo.oculto ? 'alguém' : alvo.ver.nome;
     let jogadores = `${ator.ver.nome} atacou ${nomeAlvo} com ${ataque.nome}${ator.lado === 'agentes' ? `: ${rolagem}` : ''}${reagiu}.`;
     if (ator.oculto) jogadores = null;
@@ -687,6 +686,13 @@ function AbaAtaque({
         };
       },
     });
+
+    // Acertou: o dano vem em seguida, sem outro toque (o carimbo aparece antes; no físico, pede os dados)
+    if (acertou && ataque.partes.length) {
+      await new Promise((ok) => { setTimeout(ok, 1700); });   // os dados param e o carimbo bate (~1,4 s)
+      if (ataqueVivo.current !== chave) return;   // fechou o painel ou o mestre virou o resultado
+      rolarDano({ critico, reacao, chave });
+    }
   }
 
   // Desistir do ataque enquanto espera: o pedido some da tela do jogador
@@ -695,37 +701,37 @@ function AbaAtaque({
     aplicar({ semGasto: true, mudarDados: ({ pedidoReacao: _pedido, ...d }) => d });
   }
 
-  async function rolarDano() {
-    const mult = resultado.critico ? ataque.critico?.mult ?? 2 : 1;
-    const rolagem = await dadosDoAtor.danos(ataque.partes, mult, { titulo: `Dano de ${ataque.nome}` });
-    if (!rolagem) return;
+  // Logo depois do ataque (opcoes) ou pelo botão "Rolar dano" (sem opcoes: o resultado na tela)
+  async function rolarDano(opcoes = null) {
+    const critico = opcoes ? opcoes.critico : resultado.critico;
+    const reacaoUsada = opcoes ? opcoes.reacao : reacao;
+    const chave = opcoes?.chave ?? novoId();
+    const mult = critico ? ataque.critico?.mult ?? 2 : 1;
+    setDano({ rolando: true });
+    const rolagem = await dadosDoAtor.danos(ataque.partes, mult, { titulo: `Dano de ${ataque.nome}`, alvoId: alvo.id });
+    if (!rolagem) { setDano(null); return; }   // desistiu no físico: fica o botão "Rolar dano"
     const calculo = calcularDano(rolagem.partes, defesasContraDano(baseAlvo), {
-      rdExtra: reacao === 'bloqueio' && reacoes.bloqueio && ataque.corpo !== false ? reacoes.bloqueio.rd : 0,
+      rdExtra: reacaoUsada === 'bloqueio' && reacoes.bloqueio && ataque.corpo !== false ? reacoes.bloqueio.rd : 0,
       temSan: temSan(alvo),
     });
-    rolar({
-      titulo: ataque.nome,
-      subtitulo: mult > 1 ? `Dano crítico ×${mult}` : 'Dano',
-      partes: ataque.partes,
-      tipo: 'dano',
-      mult,
-      resultado: rolagem,
-      nota: escondido ? null : `Depois das resistências de ${alvo.ver.nome}: ${calculo.pv} PV${calculo.san ? ` e ${calculo.san} SAN` : ''}`,
-      estilo: ator.ver.estilo,
-    });
-    // Jogadores: o dano entra sozinho (as resistências são descontadas por trás)
-    if (!mestre) {
-      aplicar(mudarRecursos(alvo, { pv: -calculo.pv, san: -calculo.san }, detalheDoDano(calculo), ator.id));
-      setDano({ aplicado: true, total: rolagem.total });
-      return;
-    }
-    setDano({ calculo, pv: calculo.pv, san: calculo.san });
+    if (opcoes && ataqueVivo.current !== chave) return;   // fechou o painel enquanto digitava
+    ataqueVivo.current = null;
+    campo.mostrar((a) => ({ ...(a ?? {}), alvoId: alvo.id, chave, estilo: ator.ver.estilo, dano: rolagem, pedido: null }));
+    // O dano entra sozinho para todos (as resistências são descontadas por trás); o mestre pode desfazer.
+    // Guarda o que de fato saiu do PV/SAN normal (não passa de zero; o temporário gasta primeiro)
+    const perdido = (rid, qtd) => {
+      const r = alvo.ver.recursos.find((x) => x.id === rid);
+      return Math.min(r?.atual ?? 0, Math.max(0, qtd - (r?.temporario ?? 0)));
+    };
+    const perdeu = { pv: perdido('pv', calculo.pv), san: perdido('san', calculo.san) };
+    aplicar(mudarRecursos(alvo, { pv: -calculo.pv, san: -calculo.san }, detalheDoDano(calculo), ator.id));
+    setDano({ aplicado: true, total: rolagem.total, calculo, mult, perdeu });
   }
 
-  function confirmar() {
-    const deltas = { pv: -(Number(dano.pv) || 0), san: -(Number(dano.san) || 0) };
-    aplicar(mudarRecursos(alvo, deltas, detalheDoDano(dano.calculo), ator.id));
-    onFechar();
+  // Mestre: devolve o que o golpe tirou (o PV/SAN volta e o registro anota)
+  function desfazer() {
+    aplicar(mudarRecursos(alvo, { pv: dano.perdeu.pv, san: dano.perdeu.san }, 'golpe desfeito pelo mestre', ator.id));
+    setDano({ ...dano, desfeito: true });
   }
 
   if (!ataques.length) {
@@ -841,36 +847,36 @@ function AbaAtaque({
               {resultado.critico ? 'Crítico' : resultado.acertou ? 'Acerto' : 'Falha'}
             </em>
           </div>
-          {mestre && !dano?.aplicado && (
+          {/* Mestre: antes do dano, pode virar o resultado */}
+          {mestre && !dano && (
             <button
               type="button"
               className={styles.discreto}
-              onClick={() => { setResultado({ ...resultado, acertou: !resultado.acertou, critico: false }); setDano(null); }}
+              onClick={() => { ataqueVivo.current = null; setResultado({ ...resultado, acertou: !resultado.acertou, critico: false }); setDano(null); }}
             >
               Contar como {resultado.acertou ? 'falha' : 'acerto'}
             </button>
           )}
 
+          {/* O dano vem sozinho logo depois do acerto; o botão fica para quem desistiu no físico (ou virou o resultado) */}
           {resultado.acertou && !dano && (
             ataque.partes.length
-              ? <button type="button" className={styles.grande} onClick={rolarDano}>Rolar dano{resultado.critico ? ` ×${ataque.critico?.mult ?? 2}` : ''}</button>
+              ? <button type="button" className={styles.grande} onClick={() => rolarDano()}>Rolar dano{resultado.critico ? ` ×${ataque.critico?.mult ?? 2}` : ''}</button>
               : <p className={styles.ajuda}>Este ataque não tem dano cadastrado: use o dano à mão na carta do alvo.</p>
           )}
 
-          {dano?.aplicado && (
-            <div className={styles.rodape}>
-              <span className={styles.ajuda}>{dano.total} de dano rolado. O golpe já foi aplicado em {alvo.ver.nome}.</span>
-              <button type="button" className={styles.primario} onClick={onFechar}>Fechar</button>
-            </div>
-          )}
+          {dano?.rolando && <p className={styles.ajuda}>{dadosDoAtor.fisico ? 'Digite o dano em cima da carta do alvo.' : 'Rolando o dano…'}</p>}
 
-          {dano && !dano.aplicado && (
+          {dano?.aplicado && (
             <div className={styles.dano}>
-              <ContaDoDano calculo={dano.calculo} />
+              {/* O mestre vê a conta (rolado → resistências → o que saiu); o jogador, só o que rolou */}
+              {mestre ? <ContaDoDano calculo={dano.calculo} /> : <span className={styles.ajuda}>{dano.total} de dano{dano.mult > 1 ? ` (crítico ×${dano.mult})` : ''}.</span>}
               <div className={styles.rodape}>
-                <Numero rotulo="PV a tirar" valor={dano.pv} min={0} onMudar={(v) => setDano({ ...dano, pv: v })} />
-                {temSan(alvo) && <Numero rotulo="SAN a tirar" valor={dano.san} min={0} onMudar={(v) => setDano({ ...dano, san: v })} />}
-                <button type="button" className={styles.perigo} onClick={confirmar}>Confirmar dano</button>
+                {mestre && !dano.desfeito && (
+                  <button type="button" className={styles.discreto} onClick={desfazer} title="Devolve o PV/SAN que o golpe tirou">Desfazer golpe</button>
+                )}
+                {dano.desfeito && <span className={styles.ajuda}>Golpe desfeito. Use o dano à mão na carta, se precisar.</span>}
+                <button type="button" className={styles.primario} onClick={onFechar}>Fechar</button>
               </div>
             </div>
           )}

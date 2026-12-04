@@ -150,6 +150,23 @@ $chegada: cubic-bezier(0.3, 1.25, 0.55, 1);   // passa um tiquinho do ponto e as
 @keyframes acender { from { opacity: 0; } }
 @keyframes apagar { to { opacity: 0.55; } }
 
+/* Rápido: os dados pequenos que caem sobre a carta no campo do combate (sem a mesa) */
+$rapida: 0.95s;
+@media (prefers-reduced-motion: no-preference) {
+  .rapido.rolando .voo,
+  .rapido.rolando .giro,
+  .rapido.rolando .sombra { animation-duration: $rapida; }
+  .rapido.rolando .voo { animation-name: vooCurto; }
+  .rapido.destaque .sombra,
+  .rapido.apagado .face::after { animation-delay: calc(var(--atraso) + #{$rapida} - 0.1s); }
+}
+
+// Cai de pouco acima da carta (o voo normal vem de meia tela)
+@keyframes vooCurto {
+  from { transform: translate3d(0, -60px, 0) scale(1.4); }
+  to { transform: translate3d(0, 0, 0) scale(1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rolando .voo,
   .rolando .giro,

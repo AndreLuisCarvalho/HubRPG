@@ -112,6 +112,8 @@ $ouro: #d9a54a;
   &[data-vez] { z-index: 2; transform: translateY(-8px) scale(1.1); }
   &[data-lado='ameacas'][data-vez] { transform: translateY(8px) scale(1.1); }
   &[data-oculto] { opacity: 0.55; }
+  // O ataque resolvido em cima desta carta fica por cima das vizinhas
+  &[data-nocampo] { z-index: 8; }
 
   // A carta com o mouse (e a dica dela) fica por cima de tudo no campo: a outra fileira,
   // a faixa "Escolha o alvo" e os avisos. Vem depois do [data-vez] para valer também na carta da vez.

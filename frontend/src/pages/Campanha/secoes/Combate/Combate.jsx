@@ -325,12 +325,13 @@ function FormCombate({ sessoes, onCriar, onCancelar }) {
         />
       </div>
       <div className={styles.campo}>
-        <span>Dados</span>
-        <ChaveDosDados fisico={fisico} onMudar={setFisico} grande />
+        <span>Iniciativa</span>
+        <ChaveDosDados rotulo="Iniciativa" fisico={fisico} onMudar={setFisico} grande />
         <small className={styles.dicaCampo}>
           {fisico
-            ? 'Todos rolam na mesa de verdade (mestre também) e digitam cada dado; o app faz as contas.'
-            : 'O app rola os dados de todos.'}
+            ? 'Cada jogador rola a iniciativa na mesa de verdade e digita o dado.'
+            : 'O app rola a iniciativa de todos.'}
+          {' '}No resto do combate, cada um escolhe 🎲 ou ✋ na própria tela.
         </small>
       </div>
       {erro && <p className="erro">{erro}</p>}

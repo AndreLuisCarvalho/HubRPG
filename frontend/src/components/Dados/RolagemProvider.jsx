@@ -1,4 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { CaixaDeDados, pedidoDeDano, pedidoDeTeste } from './CaixaDeDados';
+import { useModoDosDados } from './modoDosDados';
 import { RolagemContexto } from './rolagem';
 
 // A mesa (dados 3D, ~190 KB com o three.js). Baixa de fundo logo depois de abrir a campanha,
@@ -25,28 +27,55 @@ export function baixarDeFundo(...carregadores) {
 
 const LIMITE_HISTORICO = 8;
 
+// Dados físicos: a caixa para digitar os dados deste pedido (null se não há dado a rolar)
+function caixaDoPedido(p) {
+  const info = { titulo: p.titulo, sobretitulo: p.subtitulo };
+  if (p.tipo === 'dano') return pedidoDeDano(p.partes ?? [{ formula: p.formula }], p.mult ?? 1, info);
+  return pedidoDeTeste(p.formula, info);
+}
+
 /** Dá a mesa de dados para tudo o que estiver dentro. As rolagens ficam só neste navegador. */
 export default function RolagemProvider({ children }) {
   const [pedido, setPedido] = useState(null);
+  // Dados físicos: o pedido espera os valores digitados antes de ir para a mesa
+  const [fisico, setFisico] = useState(null);
   const [historico, setHistorico] = useState([]);
+  const { fisico: maoNaMesa } = useModoDosDados();
 
   // Os dados 3D descem de fundo assim que a campanha abre
   useEffect(() => baixarDeFundo(carregarMesa), []);
 
-  const aberta = Boolean(pedido);
-  const valor = useMemo(() => ({
-    disponivel: true,
-    aberta,   // a mesa está na tela (o combate segura os avisos enquanto isso)
+  const aberta = Boolean(pedido || fisico);
+  const valor = useMemo(() => {
     // "chave" nova a cada pedido: a mesa recomeça do zero
-    rolar: (novo) => setPedido((atual) => ({ ...novo, chave: (atual?.chave ?? 0) + 1 })),
-  }), [aberta]);
+    const mostrar = (novo) => setPedido((atual) => ({ ...novo, chave: (atual?.chave ?? 0) + 1 }));
+    return {
+      disponivel: true,
+      aberta,   // a mesa está na tela (o combate segura os avisos enquanto isso)
+      // Quem já rolou (o combate) manda "resultado"; senão, no físico, primeiro a caixa
+      rolar: (novo) => {
+        const caixa = maoNaMesa && !novo.resultado && caixaDoPedido(novo);
+        if (!caixa) return mostrar(novo);
+        setPedido(null);
+        setFisico({ novo, caixa });
+      },
+      mostrar,
+    };
+  }, [aberta, maoNaMesa]);
   // Estáveis: a mesa usa dentro de um efeito
   const registrar = useCallback((r) => setHistorico((h) => [r, ...h].slice(0, LIMITE_HISTORICO)), []);
   const fechar = useCallback(() => setPedido(null), []);
 
+  function digitou(resultado) {
+    const { novo } = fisico;
+    setFisico(null);
+    if (resultado) valor.mostrar({ ...novo, resultado });
+  }
+
   return (
     <RolagemContexto.Provider value={valor}>
       {children}
+      {fisico && <CaixaDeDados key={fisico.novo.titulo} pedido={fisico.caixa} onPronto={digitou} />}
       {pedido && (
         <Suspense fallback={null}>
           <MesaDeDados
