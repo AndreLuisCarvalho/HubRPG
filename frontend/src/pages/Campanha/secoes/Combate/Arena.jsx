@@ -787,7 +787,7 @@ export default function Arena({
             rotulo="Meus dados"
             fisico={meusDadosFisicos}
             onMudar={modoDosDados.escolher}
-            titulo="Como você rola: no app (🎲) ou na mesa de verdade, digitando cada dado (✋)"
+            titulo="Como você rola: no app (Virtual) ou na mesa de verdade, tocando cada dado (Físico)"
           />
           {chaveVisao}
           <button

@@ -96,6 +96,9 @@
   animation: piscar 1.2s ease-in-out infinite;
 }
 
+// Ícone (dado/mão) no meio do texto
+.iconeLinha { display: inline-block; vertical-align: -2px; }
+
 @keyframes surgir { from { opacity: 0; transform: translateY(4px); } }
 @keyframes carimbar { from { opacity: 0; transform: rotate(-7deg) scale(2.2); } }
 

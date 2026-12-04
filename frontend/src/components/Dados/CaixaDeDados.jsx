@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { lerFormula, qtdDeD20, quaisDados, rolarDanos, rolarTeste } from './formula';
 import TecladoDosDados from './TecladoDosDados';
+import { IconeFisico, IconeVirtual } from './IconesDosDados';
 import styles from './CaixaDeDados.module.scss';
 
 /*
@@ -66,8 +67,12 @@ export function CaixaDeDados({ pedido, onPronto }) {
 export function ChaveDosDados({ fisico, onMudar, grande = false, rotulo = 'Dados', titulo }) {
   return (
     <div className={`${styles.chave} ${grande ? styles.chaveGrande : ''}`} role="radiogroup" aria-label={rotulo} title={titulo}>
-      <button type="button" role="radio" aria-checked={!fisico} onClick={() => onMudar(false)} aria-label={`${rotulo}: virtual`}>🎲<span className={styles.textoChave}> Virtual</span></button>
-      <button type="button" role="radio" aria-checked={Boolean(fisico)} onClick={() => onMudar(true)} aria-label={`${rotulo}: físico`}>✋<span className={styles.textoChave}> Físico</span></button>
+      <button type="button" role="radio" aria-checked={!fisico} onClick={() => onMudar(false)} aria-label={`${rotulo}: virtual`}>
+        <IconeVirtual className={styles.iconeChave} /><span className={styles.textoChave}>Virtual</span>
+      </button>
+      <button type="button" role="radio" aria-checked={Boolean(fisico)} onClick={() => onMudar(true)} aria-label={`${rotulo}: físico`}>
+        <IconeFisico className={styles.iconeChave} /><span className={styles.textoChave}>Físico</span>
+      </button>
     </div>
   );
 }

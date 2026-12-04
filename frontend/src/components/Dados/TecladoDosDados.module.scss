@@ -46,7 +46,7 @@
   min-width: 0;
 }
 
-.mao { font-size: 1.1rem; }
+.mao { flex: 0 0 auto; color: var(--tom); }
 
 .pergunta {
   display: grid;

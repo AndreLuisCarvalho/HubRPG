@@ -4,6 +4,7 @@ import Seletor from '../../../../components/Seletor/Seletor';
 import { api } from '../../../../services/api';
 import { useConta } from '../../../../conta/conta';
 import { useAoMudar } from '../../../../services/tempoReal';
+import { IconeFisico } from '../../../../components/Dados/IconesDosDados';
 import { pedidoDeAbrir, useVisao } from '../../visao';
 import Arena from './Arena';
 import { COMBATE_NOVO, novoId, ordenarPorIniciativa, verParticipante } from './regrasCombate';
@@ -182,7 +183,7 @@ export default function Combate({ campanha }) {
   // Adiou: um aviso para reabrir a caixa
   const avisoIniciativa = !pendente && pendentes.length > 0 && (
     <button type="button" className={styles.avisoIniciativa} onClick={() => setAdiadas([])}>
-      ✋ Role a iniciativa de {pendentes.length > 1 ? `${pendentes.length} agentes` : pendentes[0].ver.nome} nos dados físicos
+      <IconeFisico tamanho={16} /> Role a iniciativa de {pendentes.length > 1 ? `${pendentes.length} agentes` : pendentes[0].ver.nome} nos dados físicos
     </button>
   );
 
@@ -331,7 +332,7 @@ function FormCombate({ sessoes, onCriar, onCancelar }) {
           {fisico
             ? 'Cada jogador rola a iniciativa na mesa de verdade e digita o dado.'
             : 'O app rola a iniciativa de todos.'}
-          {' '}No resto do combate, cada um escolhe 🎲 ou ✋ na própria tela.
+          {' '}No resto do combate, cada um escolhe Virtual ou Físico na própria tela.
         </small>
       </div>
       {erro && <p className="erro">{erro}</p>}
