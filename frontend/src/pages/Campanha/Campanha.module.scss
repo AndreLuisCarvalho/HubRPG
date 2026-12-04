@@ -6,14 +6,21 @@
   display: grid;
   // Menu encolhe um pouco em telas médias; minmax(0, …) impede rolagem para o lado
   grid-template-columns: clamp(200px, 17vw, 260px) minmax(0, 1fr);
+  // Uma linha só, travada na altura da tela: nada (nem o menu) estica a página
+  grid-template-rows: minmax(0, 1fr);
   height: 100dvh;
+  transition: grid-template-columns 0.2s ease;
   position: relative;
+
+  // Menu recolhido (só os ícones): a coluna dele fica fina e a página ganha o espaço
+  &:has(> [data-recolhido]) { grid-template-columns: 60px minmax(0, 1fr); }
   isolation: isolate;   // o fundo com z-index: -1 fica atrás só deste layout
   animation: aparecer 0.6s ease both;   // continua o mergulho saindo do preto
 
   // Celular: barra do menu no topo e o resto da tela para o conteúdo
   @include celular {
-    grid-template-columns: 1fr;
+    &,
+    &:has(> [data-recolhido]) { grid-template-columns: 1fr; }   // no celular o menu nunca recolhe
     grid-template-rows: auto minmax(0, 1fr);
   }
 }

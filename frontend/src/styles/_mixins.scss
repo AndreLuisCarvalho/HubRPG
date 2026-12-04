@@ -5,6 +5,11 @@ $celular: 800px;
   @media (max-width: $celular), (orientation: landscape) and (max-height: 540px) and (pointer: coarse) { @content; }
 }
 
+// Tablet: tela de toque grande, que usa o layout do PC; aqui os ícones e alvos de toque crescem
+@mixin tablet {
+  @media (pointer: coarse) and (min-width: #{$celular + 1}) and (min-height: 541px) { @content; }
+}
+
 // Só o celular deitado (o combate põe o campo e a barra lado a lado)
 @mixin deitado {
   @media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) { @content; }

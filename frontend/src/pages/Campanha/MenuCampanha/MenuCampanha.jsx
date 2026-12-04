@@ -1,6 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import styles from './MenuCampanha.module.scss';
+
+// O mesmo critério do mixin "celular" do SCSS: lá o menu é a barra do topo e não recolhe
+const CELULAR = '(max-width: 800px), (orientation: landscape) and (max-height: 540px) and (pointer: coarse)';
+const CHAVE_RECOLHIDO = 'hubrpg:menuRecolhido';
+
+function useCelular() {
+  const [celular, setCelular] = useState(() => window.matchMedia(CELULAR).matches);
+  useEffect(() => {
+    const consulta = window.matchMedia(CELULAR);
+    const mudar = () => setCelular(consulta.matches);
+    consulta.addEventListener('change', mudar);
+    return () => consulta.removeEventListener('change', mudar);
+  }, []);
+  return celular;
+}
 
 const GRUPOS = [
   {
@@ -40,11 +55,37 @@ export default function MenuCampanha({ campanha }) {
   const mestre = campanha.papel === 'mestre';
   // No celular a lista vira uma gaveta; no PC ela fica sempre à mostra
   const [aberto, setAberto] = useState(false);
+  // PC e tablet: o menu pode recolher para uma faixa só com os ícones (lembrado neste aparelho)
+  const celular = useCelular();
+  const [recolhidoSalvo, setRecolhidoSalvo] = useState(() => localStorage.getItem(CHAVE_RECOLHIDO) === '1');
+  const recolhido = recolhidoSalvo && !celular;
+
+  function alternarRecolhido() {
+    const novo = !recolhidoSalvo;
+    setRecolhidoSalvo(novo);
+    if (novo) localStorage.setItem(CHAVE_RECOLHIDO, '1');
+    else localStorage.removeItem(CHAVE_RECOLHIDO);
+  }
 
   return (
-    <nav className={`${styles.menu} ${aberto ? styles.aberto : ''}`}>
+    // data-recolhido: o layout da campanha estreita a coluna do menu (Campanha.module.scss)
+    <nav className={`${styles.menu} ${aberto ? styles.aberto : ''} ${recolhido ? styles.recolhido : ''}`} data-recolhido={recolhido || undefined}>
       <div className={styles.topo}>
-        <Link to="/" className={styles.voltar}>← Menu <kbd>Esc</kbd></Link>
+        <div className={styles.linhaTopo}>
+          <Link to="/" className={styles.voltar} title="Voltar ao menu (Esc)">
+            ←<span className={styles.textoVoltar}> Menu <kbd>Esc</kbd></span>
+          </Link>
+          <button
+            type="button"
+            className={styles.recolher}
+            onClick={alternarRecolhido}
+            aria-pressed={recolhido}
+            aria-label={recolhido ? 'Abrir o menu lateral' : 'Recolher o menu lateral'}
+            title={recolhido ? 'Abrir o menu' : 'Recolher o menu'}
+          >
+            {recolhido ? '»' : '«'}
+          </button>
+        </div>
 
         <header className={styles.cabecalho}>
           <span className={styles.sistema}>{campanha.sistema || 'Sistema livre'}</span>
@@ -76,9 +117,11 @@ export default function MenuCampanha({ campanha }) {
                 end={!item.caminho}   // "Visão geral" só fica ativa na página exata
                 onClick={() => setAberto(false)}   // escolheu uma seção: fecha a gaveta
                 className={({ isActive }) => `${styles.item} ${isActive ? styles.ativo : ''}`}
+                title={recolhido ? item.rotulo : undefined}   // recolhido: o nome aparece ao passar o mouse
+                aria-label={recolhido ? item.rotulo : undefined}
               >
                 <span className={styles.icone} aria-hidden="true">{item.icone}</span>
-                {item.rotulo}
+                <span className={styles.rotulo}>{item.rotulo}</span>
                 {item.emBreve && <span className={styles.emBreve}>breve</span>}
               </NavLink>
             ))}

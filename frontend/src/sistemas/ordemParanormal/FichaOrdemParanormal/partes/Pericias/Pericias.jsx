@@ -73,10 +73,16 @@ export default function Pericias({ dados, onAlterarDados, className = '' }) {
           const comKit = temKit(dados, p.id);
 
           return (
-            <li key={p.id} className={`${styles.pericia} ${nivel > 0 ? styles.treinada : ''}`}>
+            <li
+              key={p.id}
+              className={`${styles.pericia} ${nivel > 0 ? styles.treinada : ''}`}
+              title={`Rolar ${p.nome}: ${dadosDoTeste(dados, p.id)}`}
+              // Tocar em qualquer lugar da linha rola; os losangos (e o vão entre eles) e a maleta não
+              onClick={(e) => { if (!e.target.closest(`button, .${styles.losangos}`)) rolar(pedidoPericia(dados, p.id)); }}
+            >
+              {/* O dado continua como botão para quem usa teclado */}
               <button
                 className={styles.rolar}
-                title={`Rolar ${p.nome}: ${dadosDoTeste(dados, p.id)}`}
                 aria-label={`Rolar ${p.nome}`}
                 onClick={() => rolar(pedidoPericia(dados, p.id))}
               >

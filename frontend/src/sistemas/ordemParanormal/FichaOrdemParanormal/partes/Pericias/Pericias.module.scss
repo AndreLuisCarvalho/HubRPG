@@ -70,9 +70,12 @@
   padding: 0 8px;
   border-radius: 3px;
   font-size: 0.84rem;
+  cursor: pointer;   // a linha inteira rola o teste
   transition: background 0.15s;
 
-  &:hover { background: rgba(255, 255, 255, 0.03); }
+  &:hover { background: rgba(255, 255, 255, 0.05); }
+  &:hover .rolar { color: var(--texto); transform: rotate(-12deg) scale(1.15); }
+  &:active { background: color-mix(in srgb, var(--cor) 22%, transparent); }
 }
 
 .treinada {
@@ -222,4 +225,35 @@
 @container (min-width: 521px) and (max-width: 680px) {
   .dados { display: none; }
   .pericia { grid-template-columns: 16px minmax(0, 1fr) auto 30px; }
+}
+
+// Tablet: linhas altas para o dedo, dado/losangos/maleta maiores; a lista rola dentro do painel
+@include tablet {
+  .lista {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-flow: row;
+    grid-auto-rows: 40px;
+    overflow-y: auto;
+  }
+
+  @container (min-width: 521px) {
+    .lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  // Sem a coluna dos dados: o nome precisa do espaço (vem depois das regras acima e ganha delas)
+  .dados { display: none; }
+  .pericia {
+    grid-template-columns: 20px minmax(0, 1fr) auto 28px;
+    gap: 8px;
+    padding: 0 6px;
+    font-size: 0.9rem;
+  }
+
+  .rolar { width: 20px; height: 20px; }
+  .nome .kit { margin-left: 6px; svg { width: 16px; height: 16px; } }
+  .losangos { gap: 7px; }
+  .losango { width: 14px; height: 14px; }
+  .bonus { font-size: 0.95rem; }
+  .filtro button { padding: 6px 14px; font-size: 0.72rem; }
 }
