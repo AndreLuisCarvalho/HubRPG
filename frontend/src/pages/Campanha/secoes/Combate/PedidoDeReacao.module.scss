@@ -23,7 +23,7 @@ $ouro: #d9a54a;
   border-top: 3px solid #ff3b2f;
   border-radius: 8px;
   background: linear-gradient(180deg, #211012, #121316 55%);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 20px 50px rgba(0, 0, 0, 0.7), 0 0 40px rgba(255, 59, 47, 0.18);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 20px 50px rgba(0, 0, 0, 0.7);
   animation: golpe 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 
@@ -108,7 +108,7 @@ $ouro: #d9a54a;
   &:hover, &:focus-visible {
     outline: none;
     transform: translateY(-4px);
-    box-shadow: 0 0 0 2px var(--tom), 0 0 22px color-mix(in srgb, var(--tom) 55%, transparent);
+    box-shadow: 0 0 0 2px var(--tom);
   }
 }
 
@@ -116,7 +116,6 @@ $ouro: #d9a54a;
   font-size: 2.2rem;
   line-height: 1;
   color: var(--tom);
-  text-shadow: 0 0 14px color-mix(in srgb, var(--tom) 60%, transparent);
 }
 
 .nota { margin: 0; font-size: 0.72rem; color: var(--texto-suave); text-align: center; }

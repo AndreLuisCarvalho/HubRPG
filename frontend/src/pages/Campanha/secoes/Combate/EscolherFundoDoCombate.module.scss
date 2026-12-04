@@ -59,7 +59,7 @@ $ouro: #d9a54a;
 
   &[aria-checked='true'] {
     border-color: $ouro;
-    box-shadow: 0 0 0 1px $ouro, 0 0 16px color-mix(in srgb, $ouro 35%, transparent);
+    box-shadow: 0 0 0 1px $ouro;
   }
 }
 

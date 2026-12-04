@@ -35,6 +35,8 @@ export default function FundoDoCombate({ fundo, combateId, className = '' }) {
     <div className={`${styles.fundo} ${className}`} data-cena={cena} aria-hidden="true">
       {cena === 'imagem' && (imagem ? <ImagemEnquadrada src={imagem} enquadre={fundo.enquadre} /> : null)}
       {cena !== 'imagem' && <Cena id={cena} />}
+      {/* O papel queimado: é o próprio fundo no padrão; nos outros cenários, translúcido por cima */}
+      <i className={styles.papel} />
       <i className={styles.vinheta} />
     </div>
   );
@@ -46,7 +48,7 @@ export function Cena({ id }) {
   if (id === 'floresta') return <Floresta />;
   if (id === 'ritual') return <Ritual />;
   if (id === 'chuva') return <Chuva />;
-  return <i className={styles.sangue} />;
+  return <i className={styles.tapete} />;
 }
 
 function Galpao() {

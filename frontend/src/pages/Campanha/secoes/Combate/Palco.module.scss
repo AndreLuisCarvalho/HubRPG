@@ -3,7 +3,9 @@
 $agentes: #4f8fd6;
 $ameacas: #c8423a;
 $ouro: #d9a54a;
-// Ruído (feTurbulence) para o fundo manchado
+// Textura das cartas (sem ficarem lisas): grão fino e riscos leves, como cartão gasto
+$grao: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+$fibras: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02 0.5' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.4 0.75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
 
 /* =========================================================
  * Campo de duelo: ameaças em cima, divisa no meio, agentes embaixo
@@ -17,16 +19,31 @@ $ouro: #d9a54a;
   height: 100%;
   min-height: 0;
   padding: 40px 18px 14px;
-  border: 1px solid #2a1414;
+  border: 1px solid #1a140e;
   border-radius: 4px;
   overflow: hidden;
   isolation: isolate;
+
+  // Moldura dupla riscada a giz, como nas fichas (vale em qualquer cenário)
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 8px;
+    z-index: 0;
+    border: 1px solid var(--tinta-linha);
+    border-radius: 3px;
+    outline: 1px solid var(--tinta-fraca);
+    outline-offset: -5px;
+    pointer-events: none;
+
+    @include celular { inset: 4px; outline: none; }
+  }
 
   // Celular: a carta cresce até onde o campo deixa (largura e altura): duas fileiras sempre cabem,
   // com o painel da carta aberto ou não (100cqh = a altura do campo)
   @include celular {
     container-type: size;
-    --carta: clamp(40px, min(22vw, calc((100cqh - 36px) / 2.9)), 108px);
+    --carta: clamp(40px, min(22vw, calc((100cqh - 72px) / 2.95)), 108px);
     padding: 32px 6px 6px;
   }
 
@@ -43,33 +60,36 @@ $ouro: #d9a54a;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 14px 16px;
+  // Cartas mais afastadas (cada uma tem a sua área riscada no tapete)
+  gap: 30px 48px;
   min-height: 0;
   margin: 0;
-  padding: 10px 0;
+  padding: 16px 0;
   list-style: none;
 
   &[data-lado='ameacas'] { align-content: flex-end; }
   &[data-lado='agentes'] { align-content: flex-start; }
 
-  @include celular { gap: 10px 8px; padding: 4px 0; }
+  @include celular { gap: 14px 16px; padding: 6px 0; }
 }
 
-// A linha do meio do campo
+// A linha do meio do campo: traço a giz com o losango, como os divisores das fichas
 .divisa {
   position: relative;
-  height: 2px;
-  margin: 4px 8%;
-  background: linear-gradient(90deg, transparent, rgba(217, 165, 74, 0.55), transparent);
+  height: 1px;
+  margin: 24px 10%;
+  background: linear-gradient(90deg, transparent, var(--tinta-linha) 12%, var(--tinta-linha) 88%, transparent);
+
+  @include celular { margin: 18px 8%; }
 
   span {
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 12px;
-    height: 12px;
-    border: 2px solid rgba(217, 165, 74, 0.7);
-    background: #1c0706;
+    width: 9px;
+    height: 9px;
+    border: 1px solid var(--tinta-linha);
+    background: #241d15;
     transform: translate(-50%, -50%) rotate(45deg);
   }
 }
@@ -129,56 +149,53 @@ $ouro: #d9a54a;
   width: var(--carta);
   aspect-ratio: 5 / 7;
   padding: 4px;
-  border: 2px solid color-mix(in srgb, var(--el) 80%, #000);
-  border-radius: 7px;
+  border: 2px solid color-mix(in srgb, var(--el) 55%, #1a1712);
+  border-radius: 6px;
+  // Cartão escuro gasto: grão, fibras e um tom leve do lado (azul agentes, vermelho ameaças)
   background:
-    linear-gradient(160deg, color-mix(in srgb, var(--el) 30%, #15161a), #0c0d10 60%);
+    $grao,
+    $fibras,
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.05), transparent 55%),
+    linear-gradient(165deg, color-mix(in srgb, var(--el) 16%, #1a1916), #0f0e0c 70%);
+  background-blend-mode: overlay, multiply, normal, normal;
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 10px 20px rgba(0, 0, 0, 0.6);
+    inset 0 0 0 1px rgba(217, 211, 196, 0.08),
+    inset 0 0 14px rgba(0, 0, 0, 0.55),
+    0 8px 16px rgba(0, 0, 0, 0.55);
   color: #f2eee6;
   cursor: pointer;
-  transition: filter 0.3s, box-shadow 0.3s;
+  transition: filter 0.3s, border-color 0.2s;
 
-  &:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  // A área da carta riscada a giz no tapete (acompanha a carta)
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -7px;
+    z-index: -1;
+    border: 1px dashed var(--tinta-linha);
+    border-radius: 6px;
+    pointer-events: none;
+
+    @include celular { inset: -5px; }
+  }
+
+  &:focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
 
   .carta[data-caido] & { filter: grayscale(1) brightness(0.7); }
   .carta[data-oculto] & { border-style: dashed; }
 
-  // Na vez: moldura acesa pulsando
-  .carta[data-vez] & {
-    border-color: $ouro;
-    box-shadow:
-      inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-      0 0 0 2px $ouro,
-      0 0 26px color-mix(in srgb, $ouro 65%, transparent),
-      0 12px 24px rgba(0, 0, 0, 0.6);
-    animation: vez 2.2s ease-in-out infinite;
-  }
+  // Na vez: moldura dourada (sem brilho)
+  .carta[data-vez] & { border-color: $ouro; }
+  .carta[data-vez] &::before { border-style: solid; border-color: color-mix(in srgb, $ouro 70%, transparent); }
 
-  // Alvo escolhido (mira)
-  .carta[data-alvo] & {
-    border-color: #ff4b3e;
-    box-shadow: 0 0 0 2px #ff4b3e, 0 0 26px rgba(255, 75, 62, 0.7), 0 10px 20px rgba(0, 0, 0, 0.6);
-    animation: mira 1s ease-in-out infinite;
-  }
+  // Alvo escolhido (mira): moldura vermelha e a área tracejada em vermelho
+  .carta[data-alvo] & { border-color: #c8423a; }
+  .carta[data-alvo] &::before { border-color: #c8423a; }
 
-  .carta[data-selecionado] & { outline: 2px solid rgba(255, 255, 255, 0.85); outline-offset: 3px; }
+  .carta[data-selecionado] & { outline: 2px solid var(--tinta); outline-offset: 3px; }
 
-  .palco[data-mirando] &:hover { border-color: #ff8a7d; transform: translateY(-3px); }
+  .palco[data-mirando] &:hover { border-color: #e0675c; transform: translateY(-3px); }
 }
-
-@keyframes vez {
-  50% {
-    box-shadow:
-      inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-      0 0 0 2px $ouro,
-      0 0 40px color-mix(in srgb, $ouro 85%, transparent),
-      0 12px 24px rgba(0, 0, 0, 0.6);
-  }
-}
-
-@keyframes mira { 50% { box-shadow: 0 0 0 4px #ff4b3e, 0 0 36px rgba(255, 75, 62, 0.85), 0 10px 20px rgba(0, 0, 0, 0.6); } }
 
 .cabeca {
   display: flex;
@@ -208,7 +225,6 @@ $ouro: #d9a54a;
   border: 1px solid rgba(0, 0, 0, 0.7);
   border-radius: 50%;
   background: var(--el);
-  box-shadow: 0 0 6px var(--el);
 }
 
 .arte {
@@ -418,22 +434,19 @@ $ouro: #d9a54a;
   z-index: 3;
   translate: -50% 0;
   padding: 1px 7px;
-  background: #ff4b3e;
-  color: #1a0504;
+  background: #c8423a;
+  color: #fff3ef;
   @include fonte-ficha;
   font-size: 0.56rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
-  box-shadow: 0 0 12px rgba(255, 75, 62, 0.6);
   animation: piscar 1.2s ease-in-out infinite;
 }
 
-.carta:has(.naMira) .face {
-  border-color: #ff4b3e;
-  box-shadow: 0 0 0 2px rgba(255, 75, 62, 0.7), 0 0 22px rgba(255, 75, 62, 0.45), 0 10px 20px rgba(0, 0, 0, 0.6);
-}
+.carta:has(.naMira) .face { border-color: #c8423a; }
+.carta:has(.naMira) .face::before { border-color: #c8423a; }
 
 .setas {
   position: absolute;
@@ -446,11 +459,10 @@ $ouro: #d9a54a;
 
   path {
     fill: none;
-    stroke: #ff4b3e;
-    stroke-width: 3;
+    stroke: #d0493f;
+    stroke-width: 2.5;
     stroke-linecap: round;
     stroke-dasharray: 10 7;
-    filter: drop-shadow(0 0 4px rgba(255, 75, 62, 0.8));
     animation: correr 0.6s linear infinite;
   }
 }
