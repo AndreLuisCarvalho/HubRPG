@@ -66,22 +66,37 @@ export default function Arena({
   const [livro, setLivro] = useState(null);         // bestiário e rituais (chegam depois)
   // Último golpe de cada participante (anima o número saltando e a tremida)
   const [golpes, setGolpes] = useState({});
-  // Ataque resolvido no campo: o que aparece em cima da carta do alvo (só nesta tela)
-  const [resolucao, setResolucao] = useState(null);
+  // Rolagens resolvidas no campo: o que aparece em cima de cada carta (só nesta tela), por id
+  const [resolucoes, setResolucoes] = useState({});
   const respostaNoCampo = useRef(null);
   const noCampo = useMemo(() => ({
-    mostrar: (r) => setResolucao((a) => (typeof r === 'function' ? r(a) : r)),
-    // Dados físicos: pede os valores em cima da carta do alvo e espera (null = desistiu)
+    // Ataque: o campo inteiro passa a ser este resultado (um alvo só; null limpa)
+    mostrar: (r) => setResolucoes((m) => {
+      const novo = typeof r === 'function' ? r(Object.values(m)[0] ?? null) : r;
+      return novo ? { [novo.alvoId]: novo } : {};
+    }),
+    // Uma carta só, sem mexer nas outras (resistências, perícia, dano de ritual); null tira
+    marcar: (id, r) => setResolucoes((m) => {
+      const novo = typeof r === 'function' ? r(m[id] ?? null) : r;
+      if (novo) return { ...m, [id]: { chave: novoId(), ...novo, alvoId: id } };
+      const { [id]: _tirado, ...resto } = m;
+      return resto;
+    }),
+    limpar: () => setResolucoes({}),
+    // Dados físicos: pede os valores no teclado embaixo do campo; a carta avisa que espera (null = desistiu)
     pedir: (alvoId, pedido) => new Promise((resolve) => {
       respostaNoCampo.current?.(null);
       respostaNoCampo.current = resolve;
-      setResolucao((a) => ({ ...(a?.alvoId === alvoId ? a : { alvoId, chave: novoId() }), pedido: { ...pedido, chave: novoId() } }));
+      setResolucoes((m) => ({
+        ...m,
+        [alvoId]: { ...(m[alvoId] ?? { chave: novoId() }), alvoId, pedido: { ...pedido, chave: novoId() } },
+      }));
     }),
   }), []);
   function responderNoCampo(resultado) {
     const resolver = respostaNoCampo.current;
     respostaNoCampo.current = null;
-    setResolucao((a) => a && { ...a, pedido: null });
+    setResolucoes((m) => Object.fromEntries(Object.entries(m).map(([id, r]) => [id, { ...r, pedido: null }])));
     resolver?.(resultado);
   }
   const [queda, setQueda] = useState(0);
@@ -119,14 +134,15 @@ export default function Arena({
     if (aba) return;
     respostaNoCampo.current?.(null);
     respostaNoCampo.current = null;
-    setResolucao(null);
+    setResolucoes({});
   }, [aba, atorId]);
-  // Terminado o golpe, o resultado fica um pouco em cima da carta e some sozinho
+  // Terminado tudo (ninguém esperando dados), os resultados ficam um pouco em cima das cartas e somem
   useEffect(() => {
-    if (!resolucao || resolucao.pedido) return undefined;
-    const t = setTimeout(() => setResolucao(null), 5000);
+    const lista = Object.values(resolucoes);
+    if (!lista.length || lista.some((r) => r.pedido)) return undefined;
+    const t = setTimeout(() => setResolucoes({}), 5000);
     return () => clearTimeout(t);
-  }, [resolucao]);
+  }, [resolucoes]);
 
   // Faixa de turno: cruza a tela quando a vez muda; "Combate!" quando a luta começa
   const antes = useRef({ estado, vez: dados.vez, rodada: dados.rodada });
@@ -830,7 +846,7 @@ export default function Arena({
             ultimoAtaque={ultimoAtaque}
             rodada={dados.rodada || 1}
             mira={miraVisivel}
-            resolucao={resolucao}
+            resolucoes={resolucoes}
             onResponder={responderNoCampo}
             onEscolher={clicarNoPalco}
             onIniciativa={mudarIniciativa}
@@ -1016,6 +1032,7 @@ export default function Arena({
         <PedidoDeResistencia
           key={dados.pedidoResistencia.id}
           fisico={meusDadosFisicos}
+          noCampo={noCampo}
           pedido={dados.pedidoResistencia}
           participantes={vistos}
           fichas={fichas}

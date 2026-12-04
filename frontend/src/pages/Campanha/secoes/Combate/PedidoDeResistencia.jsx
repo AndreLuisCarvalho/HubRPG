@@ -12,12 +12,12 @@ import styles from './PedidoDeResistencia.module.scss';
  * O jogador recebe só Resistiu/Falhou e segue para o dano.
  * pedido: { id, autor, nome, fonte, pericia, dt, efeito, alvos, respostas }
  */
-export default function PedidoDeResistencia({ fisico = false, ...props }) {
-  // Combate nos dados físicos: o "Rolar" abre a caixa para digitar os dados da ameaça
-  return <DadosDoAtor fisico={fisico}><Pedido {...props} /></DadosDoAtor>;
+export default function PedidoDeResistencia({ fisico = false, noCampo = null, ...props }) {
+  // O "Rolar" resolve no campo: os dados caem na carta da ameaça (no físico, o teclado embaixo do campo)
+  return <DadosDoAtor fisico={fisico} noCampo={noCampo}><Pedido {...props} noCampo={noCampo} /></DadosDoAtor>;
 }
 
-function Pedido({ pedido, participantes, fichas, livro, onResponder, onDescartar }) {
+function Pedido({ pedido, participantes, fichas, livro, onResponder, onDescartar, noCampo }) {
   const autor = participantes.find((p) => p.id === pedido.autor);
   const faltam = pedido.alvos
     .map((id) => participantes.find((p) => p.id === id))
@@ -45,6 +45,7 @@ function Pedido({ pedido, participantes, fichas, livro, onResponder, onDescartar
             p={p}
             pedido={pedido}
             formula={formulaDeResistencia(baseDe(p, fichas, livro), pedido.pericia)}
+            noCampo={noCampo}
             onResponder={(total) => onResponder(p, total)}
           />
         ))}
@@ -53,31 +54,40 @@ function Pedido({ pedido, participantes, fichas, livro, onResponder, onDescartar
   );
 }
 
-function LinhaDoAlvo({ p, pedido, formula, onResponder }) {
+function LinhaDoAlvo({ p, pedido, formula, noCampo, onResponder }) {
   const { rolar } = useRolagem();
   const dadosDoAtor = useDadosDoAtor();
   const [valor, setValor] = useState('');
+  const pericia = nomeDaPericia(pedido.pericia);
 
   async function rolarAgora() {
-    const teste = await dadosDoAtor.teste(lerFormula(formula) ? formula : '1d20', { titulo: `Resistência de ${p.ver.nome} (DT ${pedido.dt})` });
-    if (!teste) return;
-    const passou = teste.total >= pedido.dt;
-    rolar({
-      titulo: `Resistência de ${p.ver.nome}`,
-      subtitulo: `${nomeDaPericia(pedido.pericia)} · DT ${pedido.dt}`,
-      formula,
-      tipo: 'teste',
-      resultado: teste,
-      carimbos: [{ texto: passou ? 'Resistiu' : 'Falhou', tom: passou ? 'acerto' : 'falha' }],
-      estilo: p.ver.estilo,
+    const teste = await dadosDoAtor.teste(lerFormula(formula) ? formula : '1d20', {
+      titulo: `Resistência de ${p.ver.nome} (DT ${pedido.dt})`, alvoId: noCampo ? p.id : undefined,
     });
+    if (!teste) { noCampo?.marcar(p.id, null); return; }
+    const passou = teste.total >= pedido.dt;
+    if (noCampo) {
+      noCampo.marcar(p.id, { teste, estilo: p.ver.estilo, legenda: pericia, carimbo: passou ? 'resistiu' : 'falhou' });
+    } else {
+      rolar({
+        titulo: `Resistência de ${p.ver.nome}`,
+        subtitulo: `${pericia} · DT ${pedido.dt}`,
+        formula,
+        tipo: 'teste',
+        resultado: teste,
+        carimbos: [{ texto: passou ? 'Resistiu' : 'Falhou', tom: passou ? 'acerto' : 'falha' }],
+        estilo: p.ver.estilo,
+      });
+    }
     onResponder(teste.total);
   }
 
+  // Digitou o total da mesa: a carta só carimba
   function digitado(e) {
     e.preventDefault();
     const n = parseInt(valor, 10);
     if (Number.isNaN(n)) return;
+    noCampo?.marcar(p.id, { carimbo: n >= pedido.dt ? 'resistiu' : 'falhou', texto: `${pericia} ${n}` });
     onResponder(n);
   }
 

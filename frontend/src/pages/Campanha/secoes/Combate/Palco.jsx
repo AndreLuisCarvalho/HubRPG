@@ -19,8 +19,10 @@ const semMovimento = () => window.matchMedia?.('(prefers-reduced-motion: reduce)
  */
 export default function Palco({
   participantes, vez, mestre, preparando, mirando, alvos, selecionado, golpes, avisos = null, ultimoAtaque, inspecao,
-  onEscolher, onIniciativa, fundo = null, combateId, rodada = 1, mira = null, resolucao = null, onResponder,
+  onEscolher, onIniciativa, fundo = null, combateId, rodada = 1, mira = null, resolucoes = {}, onResponder,
 }) {
+  // Dados físicos: no máximo uma carta espera os dados por vez (o teclado é dela)
+  const esperando = Object.values(resolucoes).find((r) => r.pedido);
   const cartas = useRef(new Map());
   const palco = useRef(null);
   const visto = useRef(ultimoAtaque?.id);
@@ -123,8 +125,8 @@ export default function Palco({
       rodada={rodada}
       selecionado={p.id === selecionado}
       golpe={golpes[p.id]}
-      // O ataque resolvido em cima da carta do alvo (dados, carimbo, dados físicos)
-      noCampo={resolucao?.alvoId === p.id ? <NoCampo r={resolucao} onResponder={onResponder} /> : null}
+      // A rolagem resolvida em cima da carta (dados, total, carimbo; nos físicos, "esperando")
+      noCampo={resolucoes[p.id] ? <NoCampo r={resolucoes[p.id]} /> : null}
       registrar={(el) => (el ? cartas.current.set(p.id, el) : cartas.current.delete(p.id))}
       onEscolher={() => onEscolher(p)}
       onIniciativa={(v) => onIniciativa(p, v)}
@@ -160,7 +162,7 @@ export default function Palco({
       </ul>
       {inspecao}
       {/* Dados físicos: o teclado grande embaixo do campo (o alvo continua à vista) */}
-      {resolucao?.pedido && <TecladoDosDados key={resolucao.pedido.chave} pedido={resolucao.pedido} onResponder={onResponder} />}
+      {esperando && <TecladoDosDados key={esperando.pedido.chave} pedido={esperando.pedido} onResponder={onResponder} />}
     </div>
   );
 }

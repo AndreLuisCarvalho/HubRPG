@@ -163,6 +163,7 @@ export default function Dados3D({ dados, rodada, tamanho, duracao, etiqueta, onF
       });
 
       m.ajustar = [() => {
+        if (!area.current) return;   // a mesa já fechou (o redimensionar chegou depois)
         const novos = alvos();
         objetos.forEach((o) => { o.destino = novos[o.i]; });
       }];

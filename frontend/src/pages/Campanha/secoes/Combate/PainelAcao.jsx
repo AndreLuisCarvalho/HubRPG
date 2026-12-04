@@ -85,7 +85,7 @@ const ACOES_LIVRES = ['Padrão', 'Movimento', 'Completa', 'Livre', 'Reação'];
  */
 function AbaItem({
   ator, participantes, fichas, livro, rodada, vez, base, mestre, alvoIds, setAlvoIds, aplicar, mudarRecursos, onMudarFicha, onFechar,
-  itemUid, pedidoResistencia,
+  itemUid, pedidoResistencia, noCampo,
 }) {
   const { rolar } = useRolagem();
   const dadosDoAtor = useDadosDoAtor();
@@ -107,6 +107,10 @@ function AbaItem({
   // Jogador contra ameaça: a resistência dela é do mestre; o item só acontece quando ele responder
   const mestreResiste = useResistenciaDoMestre(pedidoResistencia, (respostas, id) => usarComEfeito(respostas, id));
   const doMestre = efeito?.resiste ? alvosOuEu.filter((p) => resistePeloMestre(p, mestre)) : [];
+  // Usando (resistências e rolagem caindo no campo): a chave da vez; fechou o painel = para
+  const sequencia = useRef(null);
+  const [usando, setUsando] = useState(false);
+  useEffect(() => () => { sequencia.current = null; }, []);
 
   if (!itens.length && !feito) {
     return <p className={styles.vazio}>{ator.ver.nome} não tem itens para usar (as armas ficam na carta Atacar).</p>;
@@ -140,50 +144,75 @@ function AbaItem({
     usarComEfeito();
   }
 
-  // respostas: as resistências que o mestre rolou ({ [id]: { total, passou } }); pedidoId: o pedido a tirar
+  /*
+   * Usar o item, resolvido no campo como o ritual:
+   *  1. a resistência de cada alvo cai na carta dele (Resistiu/Falhou; no virtual, todas de uma vez);
+   *  2. a rolagem do item (uma só para todos, como numa explosão) cai na carta de quem usou;
+   *  3. o efeito entra na hora e cada alvo mostra o que perdeu/ganhou (jogadores não veem o número
+   *     das ameaças); o mestre pode desfazer o dano.
+   * respostas: as resistências que o mestre rolou ({ [id]: { total, passou } }); pedidoId: o pedido a tirar.
+   * Desistir no meio (ou fechar o painel): nada é gasto nem aplicado.
+   */
   async function usarComEfeito(respostas = null, pedidoId = null) {
-    // A rolagem do item (uma só para todos os alvos, como numa explosão): virtual ou nos dados físicos
+    const chave = novoId();
+    sequencia.current = chave;
+    setUsando(true);
+    const parar = (alvoId) => {
+      if (alvoId) noCampo?.marcar(alvoId, null);
+      if (pedidoId) aplicar({ semGasto: true, mudarDados: semPedido(pedidoId) });
+      if (sequencia.current === chave) setUsando(false);
+    };
     const partes = efeito.rolar ? [{ formula: efeito.rolar, rotulo: efeito.tipoDano ? nomeDoTipo(efeito.tipoDano) : 'cura' }] : [];
-    const rolagem = partes.length
-      ? await dadosDoAtor.danos(partes, 1, { titulo: item.nome, podeCancelar: !respostas })
-      : null;
-    if (partes.length && !rolagem) return;   // desistiu de digitar os dados: nada é gasto
-
     const emQuem = alvosOuEu.filter((p) => p.id !== ator.id).map((p) => (p.oculto && !mestre ? 'alguém' : p.ver.nome));
     const abertura = `${ator.ver.nome} usou ${item.nome}${emQuem.length ? ` em ${emQuem.join(', ')}` : ''}.`;
     const entradas = [[abertura, ator.oculto ? null : abertura, 'acao']];
+
+    // 1 · Resistências
+    const passaram = {};
+    if (efeito.resiste) {
+      const pericia = efeito.resiste.pericia.charAt(0).toUpperCase() + efeito.resiste.pericia.slice(1);
+      for (const alvo of alvosOuEu) {
+        if (respostas?.[alvo.id]) {
+          // O mestre já rolou (e registrou) a resistência desta ameaça: aqui só o carimbo
+          passaram[alvo.id] = respostas[alvo.id].passou;
+          noCampo?.marcar(alvo.id, { carimbo: passaram[alvo.id] ? 'resistiu' : 'falhou', segredo: !mestre });
+          continue;
+        }
+        const formula = formulaDeResistencia(baseDe(alvo, fichas, livro), efeito.resiste.pericia);
+        const teste = await dadosDoAtor.teste(formula, {
+          titulo: `Resistência de ${alvo.ver.nome} (${pericia}, DT ${dt})`, podeCancelar: !respostas, alvoId: noCampo ? alvo.id : undefined,
+        });
+        if (!teste || sequencia.current !== chave) return parar(!teste && alvo.id);
+        const passou = teste.total >= dt;
+        passaram[alvo.id] = passou;
+        noCampo?.marcar(alvo.id, { teste, estilo: alvo.ver.estilo, legenda: pericia, carimbo: passou ? 'resistiu' : 'falhou' });
+        const texto = `${alvo.ver.nome} rolou ${pericia}: ${teste.total} contra DT ${dt} — ${passou ? 'passou' : 'falhou'}.`;
+        entradas.push([texto, alvo.oculto ? null : `${alvo.ver.nome} ${passou ? 'resistiu' : 'não resistiu'} (${pericia}).`, 'acao', passou ? 'sucesso' : 'fracasso']);
+      }
+    }
+
+    // 2 · A rolagem do item, na carta de quem usou (depois que os carimbos batem)
+    let rolagem = null;
+    if (partes.length) {
+      if (efeito.resiste && alvosOuEu.length) await esperar(1600);
+      if (sequencia.current !== chave) return parar();
+      rolagem = await dadosDoAtor.danos(partes, 1, { titulo: item.nome, podeCancelar: !respostas, alvoId: noCampo ? ator.id : undefined });
+      if (!rolagem || sequencia.current !== chave) return parar(!rolagem && ator.id);
+      const legenda = efeito.efeito === 'cura' ? 'cura' : 'dano';
+      if (noCampo) noCampo.marcar(ator.id, (a) => ({ ...(a ?? {}), dano: rolagem, estilo: ator.ver.estilo, legenda }));
+      else rolar({ titulo: item.nome, subtitulo: efeito.efeito === 'cura' ? 'Cura' : 'Dano', partes, tipo: 'dano', resultado: rolagem, estilo: ator.ver.estilo });
+    }
+
+    // 3 · O efeito em cada alvo
     const efeitos = [];
     const condicoes = {};   // id do alvo → condição nova
     const linhas = [];
-
-    if (rolagem) {
-      rolar({
-        titulo: item.nome,
-        subtitulo: efeito.efeito === 'cura' ? 'Cura' : 'Dano',
-        partes,
-        tipo: 'dano',
-        resultado: rolagem,
-        estilo: ator.ver.estilo,
-      });
-    }
-
+    const perdeu = {};
     for (const alvo of alvosOuEu) {
       const nome = alvo.ver.nome;
-      // Teste de resistência do alvo contra a DT do item
-      let passou = false;
-      if (efeito.resiste && respostas?.[alvo.id]) {
-        // O mestre já rolou (e registrou) a resistência desta ameaça
-        passou = respostas[alvo.id].passou;
-      } else if (efeito.resiste) {
-        const formula = formulaDeResistencia(baseDe(alvo, fichas, livro), efeito.resiste.pericia);
-        const pericia = efeito.resiste.pericia.charAt(0).toUpperCase() + efeito.resiste.pericia.slice(1);
-        // Dados físicos: a resistência de cada alvo também é digitada (o dano já foi rolado: não dá para desistir)
-        const teste = await dadosDoAtor.teste(formula, { titulo: `Resistência de ${nome} (${pericia}, DT ${dt})`, podeCancelar: false });
-        passou = teste.total >= dt;
-        const texto = `${nome} rolou ${pericia}: ${teste.total} contra DT ${dt} — ${passou ? 'passou' : 'falhou'}.`;
-        entradas.push([texto, alvo.oculto ? null : `${nome} ${passou ? 'resistiu' : 'não resistiu'} (${pericia}).`, 'acao', passou ? 'sucesso' : 'fracasso']);
-      }
+      const passou = Boolean(passaram[alvo.id]);
       const anulou = passou && efeito.resiste?.efeito === 'anula';
+      const naCarta = [];   // o que aparece em cima da carta do alvo
 
       if (rolagem && !anulou) {
         if (efeito.efeito === 'cura') {
@@ -191,15 +220,21 @@ function AbaItem({
           efeitos.push(...r.efeitos);
           entradas.push(...r.entradas);
           linhas.push(`${nome}: +${rolagem.total} PV`);
+          naCarta.push(`+${rolagem.total} PV`);
         } else {
           const calculo = calcularDano(rolagem.partes, defesasContraDano(baseDe(alvo, fichas, livro)), {
             metade: passou && efeito.resiste?.efeito === 'metade',
             temSan: temSan(alvo),
           });
+          perdeu[alvo.id] = { pv: perdaReal(alvo, 'pv', calculo.pv), san: perdaReal(alvo, 'san', calculo.san) };
           const r = mudarRecursos(alvo, { pv: -calculo.pv, san: -calculo.san }, detalheDoDano(calculo), ator.id);
           efeitos.push(...r.efeitos);
           entradas.push(...r.entradas);
-          linhas.push(`${nome}: ${calculo.pv} PV${calculo.san ? ` e ${calculo.san} SAN` : ''}${passou ? ' (metade)' : ''}`);
+          // Jogadores não veem quanto uma ameaça perdeu (entregaria as resistências dela)
+          linhas.push(secreto(alvo, mestre)
+            ? `${nome}: atingido${passou ? ' (metade)' : ''}`
+            : `${nome}: ${calculo.pv} PV${calculo.san ? ` e ${calculo.san} SAN` : ''}${passou ? ' (metade)' : ''}`);
+          if (!secreto(alvo, mestre)) naCarta.push(textoDaPerda(calculo.pv, calculo.san));
         }
       } else if (anulou) {
         linhas.push(`${nome}: resistiu`);
@@ -212,9 +247,12 @@ function AbaItem({
         const texto = `${nome} ficou ${nomeCondicao}${c.rodadas ? ` (${c.rodadas} rodada${c.rodadas > 1 ? 's' : ''})` : ''}.`;
         entradas.push([texto, alvo.oculto ? null : texto, 'condicao']);
         if (!rolagem) linhas.push(`${nome}: ${nomeCondicao}`);
+        naCarta.push(nomeCondicao);
       }
+      if (naCarta.length) noCampo?.marcar(alvo.id, (a) => ({ ...(a ?? {}), texto: naCarta.join(' · ') }));
     }
 
+    sequencia.current = null;
     gastarUso();
     aplicar({
       efeitos,
@@ -228,7 +266,23 @@ function AbaItem({
       },
     });
     // Guarda o nome: o item gasto sai do inventário antes do resumo aparecer
-    setFeito({ nome: item.nome, total: rolagem?.total ?? null, linhas });
+    setUsando(false);
+    setFeito({ nome: item.nome, total: rolagem?.total ?? null, linhas, perdeu });
+  }
+
+  // Mestre: devolve o dano que o item tirou de cada alvo (condições ficam: tira na carta, se precisar)
+  function desfazer() {
+    const efeitos = [];
+    const entradas = [];
+    for (const [id, p] of Object.entries(feito.perdeu)) {
+      const alvo = participantes.find((x) => x.id === id);   // o PV de agora, não o de quando usou
+      if (!alvo) continue;
+      const r = mudarRecursos(alvo, { pv: p.pv, san: p.san }, `${feito.nome} desfeito pelo mestre`, ator.id);
+      efeitos.push(...r.efeitos);
+      entradas.push(...r.entradas);
+    }
+    aplicar({ efeitos, entradas });
+    setFeito((f) => ({ ...f, desfeito: true }));
   }
 
   // Item sem efeito no livro: registra; dano ou cura à mão, se precisar
@@ -275,6 +329,10 @@ function AbaItem({
         </div>
         {feito.linhas.length > 0 && <ul className={styles.listaItem}>{feito.linhas.map((l) => <li key={l}>{l}</li>)}</ul>}
         <div className={styles.rodape}>
+          {mestre && Object.keys(feito.perdeu ?? {}).length > 0 && !feito.desfeito && (
+            <button type="button" className={styles.discreto} onClick={desfazer} title="Devolve o PV/SAN que o item tirou">Desfazer dano</button>
+          )}
+          {feito.desfeito && <span className={styles.ajuda}>Dano desfeito.</span>}
           <button type="button" className={styles.primario} onClick={onFechar}>Fechar</button>
         </div>
       </div>
@@ -335,6 +393,8 @@ function AbaItem({
             respostas={mestreResiste.pedido?.respostas}
             onCancelar={() => aplicar({ semGasto: true, mudarDados: mestreResiste.cancelar() })}
           />
+        ) : usando ? (
+          <p className={styles.ajuda}>{dadosDoAtor.fisico ? 'Toque nos dados que saíram, embaixo do campo.' : 'Rolando…'}</p>
         ) : efeito
           ? (
             <button type="button" className={styles.grande} onClick={usar} disabled={!alvosOuEu.length}>
@@ -463,6 +523,17 @@ const caido = (p) => (pvDe(p)?.maximo ?? 0) > 0 && pvDe(p)?.atual === 0;
 const temSan = (p) => p.ver.recursos.some((r) => r.id === 'san');
 // Visão Jogadores: números das ameaças (Defesa, resistências, testes) ficam escondidos
 const secreto = (p, mestre) => !mestre && p?.lado === 'ameacas';
+
+const esperar = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
+
+// O que de fato sai do PV/SAN de alguém (não passa de zero; o temporário gasta primeiro)
+function perdaReal(alvo, recursoId, qtd) {
+  const r = alvo.ver.recursos.find((x) => x.id === recursoId);
+  return Math.min(r?.atual ?? 0, Math.max(0, (Number(qtd) || 0) - (r?.temporario ?? 0)));
+}
+
+// "−8 PV", "−8 PV −2 SAN" ou "sem dano" (o que aparece em cima da carta do alvo)
+const textoDaPerda = (pv, san) => [pv ? `−${pv} PV` : '', san ? `−${san} SAN` : ''].filter(Boolean).join(' ') || 'sem dano';
 
 // Texto longo que, no celular, fica em 2 linhas com "ver texto" (no computador aparece inteiro)
 function TextoRecolhido({ children, className }) {
@@ -891,7 +962,7 @@ function AbaAtaque({
 /* ---------- Ritual ---------- */
 function AbaRitual({
   ator, participantes, fichas, livro, base, mestre, alvoIds, setAlvoIds, aplicar, mudarRecursos, onFechar, escolha,
-  pedidoResistencia,
+  pedidoResistencia, noCampo,
 }) {
   const { rolar } = useRolagem();
   const dadosDoAtor = useDadosDoAtor();
@@ -906,11 +977,20 @@ function AbaRitual({
   const [etapa, setEtapa] = useState(null);   // depois de conjurar: { resistencias, rolagem, porAlvo }
   const [erro, setErro] = useState('');
 
+  // A sequência depois de conjurar (resistências → dano): a chave da vez; fechou o painel = para
+  const sequencia = useRef(null);
+  useEffect(() => () => { sequencia.current = null; }, []);
+
   // Resistência de ameaça pedida ao mestre: quando ele responde todas, junta com as rolagens daqui
-  // (etapa.locais) e tira o pedido do combate
+  // (etapa.locais), tira o pedido do combate, carimba as cartas e segue para o dano
   const mestreResiste = useResistenciaDoMestre(pedidoResistencia, (respostas, id) => {
-    setEtapa((e) => ({ ...e, resistencias: { ...(e?.locais ?? {}), ...respostas } }));
+    const juntas = { ...(etapa?.locais ?? {}), ...respostas };
+    setEtapa((e) => ({ ...e, resistencias: juntas }));
     aplicar({ semGasto: true, mudarDados: semPedido(id) });
+    Object.entries(respostas).forEach(([alvoId, r]) => {
+      noCampo?.marcar(alvoId, { carimbo: r.passou ? 'resistiu' : 'falhou', segredo: !mestre });
+    });
+    seguirParaDano(juntas, sequencia.current);
   });
 
   if (!livro) return <p className={styles.ajuda}>Abrindo o grimório…</p>;
@@ -942,50 +1022,63 @@ function AbaRitual({
     aplicar({ efeitos: [{ id: ator.id, deltas: { pe: -forma.custo } }], entradas: [[texto, jogadores, 'ritual']] });
     setEtapa({ resistencias: null, rolagem: null, porAlvo: {} });
     setErro('');
+    // Daqui em diante vai sozinho, como o ataque: resistências em cada alvo e, depois, o dano
+    const chave = novoId();
+    sequencia.current = chave;
+    if (resistencia && listaAlvos.length) rolarResistencias(chave);
+    else seguirParaDano(null, chave, 500);
   }
 
-  async function rolarResistencias() {
+  /*
+   * Os testes de resistência: cada um cai na carta do alvo com Resistiu/Falhou (no virtual, todos de
+   * uma vez; no físico, o teclado pede um alvo por vez). Ameaças contra jogador: o mestre rola.
+   * Desistir no meio (ou fechar o painel) para a sequência; o botão "Rolar resistências" fica.
+   */
+  async function rolarResistencias(chave = sequencia.current) {
     const resistencias = {};
     const entradas = [];
-    // Jogador contra ameaça: quem rola é o mestre (o teste dela é segredo); os outros rolam aqui
     const doMestre = listaAlvos.filter((p) => resistePeloMestre(p, mestre));
+    const nomePericia = resistencia.pericia.charAt(0).toUpperCase() + resistencia.pericia.slice(1);
+    setEtapa((e) => ({ ...e, rolando: true }));
     for (const alvo of listaAlvos.filter((p) => !doMestre.includes(p))) {
       const formula = formulaDeResistencia(baseDe(alvo, fichas, livro), resistencia.pericia);
-      // Dados físicos: digita a resistência de cada alvo (desistir no meio cancela as resistências)
-      const teste = await dadosDoAtor.teste(formula, { titulo: `Resistência de ${alvo.ver.nome} (${resistencia.texto}, DT ${ritual.dt})` });
-      if (!teste) return;
+      const teste = await dadosDoAtor.teste(formula, {
+        titulo: `Resistência de ${alvo.ver.nome} (${resistencia.texto}, DT ${ritual.dt})`,
+        alvoId: noCampo ? alvo.id : undefined,
+      });
+      if (!teste || sequencia.current !== chave) {
+        if (!teste) noCampo?.marcar(alvo.id, null);
+        if (sequencia.current === chave) setEtapa((e) => ({ ...e, rolando: false }));
+        return;
+      }
       const passou = teste.total >= ritual.dt;
-      resistencias[alvo.id] = { total: teste.total, passou, teste, formula };
-      const nomePericia = resistencia.pericia.charAt(0).toUpperCase() + resistencia.pericia.slice(1);
+      resistencias[alvo.id] = { total: teste.total, passou };
+      noCampo?.marcar(alvo.id, { teste, estilo: alvo.ver.estilo, legenda: nomePericia, carimbo: passou ? 'resistiu' : 'falhou' });
       const texto = `${alvo.ver.nome} ${passou ? 'resistiu' : 'não resistiu'}: ${nomePericia} ${teste.total} contra DT ${ritual.dt}.`;
       entradas.push([texto, alvo.oculto ? null : `${alvo.ver.nome} ${passou ? 'resistiu' : 'não resistiu'} ao ritual.`, 'acao', passou ? 'sucesso' : 'fracasso']);
     }
-    // Um alvo só: a resistência rola na mesa (menos para os jogadores contra ameaça: o teste dela é segredo)
-    if (listaAlvos.length === 1 && !doMestre.length) {
-      const [alvo] = listaAlvos;
-      const r = resistencias[alvo.id];
-      rolar({
-        titulo: `Resistência de ${alvo.ver.nome}`,
-        subtitulo: `${resistencia.texto} · DT ${ritual.dt}`,
-        formula: r.formula,
-        tipo: 'teste',
-        resultado: r.teste,
-        carimbos: [{ texto: r.passou ? 'Resistiu' : 'Falhou', tom: r.passou ? 'acerto' : 'falha' }],
-        estilo: alvo.ver.estilo,
-      });
-    }
     if (doMestre.length) {
-      // Pede ao mestre; as que já rolaram aqui esperam junto
+      // Pede ao mestre; as que já rolaram aqui esperam junto (quando ele responder, segue para o dano)
       const { mudarDados } = mestreResiste.pedir({
         autor: ator.id, nome: ritual.nome, fonte: 'ritual', pericia: resistencia.pericia, dt: ritual.dt,
         efeito: resistencia.texto, alvos: doMestre.map((p) => p.id),
       });
       aplicar({ entradas, semGasto: true, mudarDados });
-      setEtapa((e) => ({ ...e, locais: resistencias }));
+      setEtapa((e) => ({ ...e, locais: resistencias, rolando: false }));
       return;
     }
     aplicar({ entradas });
-    setEtapa((e) => ({ ...e, resistencias, porAlvo: e.rolagem ? danoPorAlvo(e.rolagem, resistencias) : e.porAlvo }));
+    setEtapa((e) => ({ ...e, resistencias, rolando: false }));
+    seguirParaDano(resistencias, chave);
+  }
+
+  // Depois das resistências (o carimbo bate), o dano vem sozinho, se o ritual tiver dano
+  async function seguirParaDano(resistencias, chave, atraso = 1600) {
+    if (!partes.length || !listaAlvos.length || !chave) return;
+    setEtapa((e) => ({ ...e, rolando: true }));
+    await esperar(atraso);
+    if (sequencia.current !== chave) return;
+    rolarDano(resistencias, chave);
   }
 
   function cancelarEspera() {
@@ -1008,40 +1101,59 @@ function AbaRitual({
 
   const partes = partesParaRolar(lerDanos(danoTexto, ritual?.elemento));
 
-  async function rolarDano() {
-    const rolagem = await dadosDoAtor.danos(partes, 1, { titulo: `Dano de ${ritual.nome}` });
-    if (!rolagem) return;
-    rolar({
-      titulo: ritual.nome,
-      subtitulo: 'Dano do ritual',
-      partes,
-      tipo: 'dano',
-      resultado: rolagem,
-      estilo: ator.ver.estilo,
+  /*
+   * O dano: os dados caem na carta de quem conjurou e o dano entra na hora para todos (o mestre
+   * pode desfazer). Cada alvo mostra o que perdeu; jogadores não veem o número das ameaças.
+   */
+  async function rolarDano(resistencias = etapa?.resistencias, chave = sequencia.current) {
+    setEtapa((e) => ({ ...e, rolando: true }));
+    const rolagem = await dadosDoAtor.danos(partes, 1, { titulo: `Dano de ${ritual.nome}`, alvoId: noCampo ? ator.id : undefined });
+    if (chave && sequencia.current !== chave) return;   // fechou o painel enquanto rolava
+    if (!rolagem) { noCampo?.marcar(ator.id, null); setEtapa((e) => ({ ...e, rolando: false })); return; }
+    if (noCampo) noCampo.marcar(ator.id, { dano: rolagem, estilo: ator.ver.estilo });
+    else rolar({ titulo: ritual.nome, subtitulo: 'Dano do ritual', partes, tipo: 'dano', resultado: rolagem, estilo: ator.ver.estilo });
+    const porAlvo = danoPorAlvo(rolagem, resistencias);
+    const perdeu = aplicarDano(porAlvo);
+    // O que cada alvo perdeu aparece em cima da carta dele (depois que os dados param)
+    listaAlvos.forEach((alvo) => {
+      const d = porAlvo[alvo.id];
+      if (!d || d.anulou || secreto(alvo, mestre)) return;
+      noCampo?.marcar(alvo.id, (a) => ({ ...(a ?? {}), texto: textoDaPerda(d.pv, d.san) }));
     });
-    const porAlvo = danoPorAlvo(rolagem, etapa.resistencias);
-    // Jogadores: aplica na hora, sem mostrar a conta
-    if (!mestre) {
-      aplicarDano(porAlvo, false);
-      setEtapa((e) => ({ ...e, rolagem, porAlvo, aplicado: true }));
-      return;
-    }
-    setEtapa((e) => ({ ...e, rolagem, porAlvo }));
+    sequencia.current = null;
+    setEtapa((e) => ({ ...e, rolagem, porAlvo, perdeu, aplicado: true, rolando: false }));
   }
 
-  function aplicarDano(porAlvo = etapa.porAlvo, fechar = true) {
+  // Aplica o dano em cada alvo e devolve o que de fato saiu (para o "Desfazer")
+  function aplicarDano(porAlvo) {
     const efeitos = [];
     const entradas = [];
+    const perdeu = {};
     for (const alvo of listaAlvos) {
       const d = porAlvo[alvo.id];
-      if (!d) continue;
-      const deltas = { pv: -(Number(d.pv) || 0), san: -(Number(d.san) || 0) };
-      const r = mudarRecursos(alvo, deltas, d.calculo ? detalheDoDano(d.calculo) : '', ator.id);
+      if (!d || d.anulou) continue;
+      perdeu[alvo.id] = { pv: perdaReal(alvo, 'pv', d.pv), san: perdaReal(alvo, 'san', d.san) };
+      const r = mudarRecursos(alvo, { pv: -d.pv, san: -d.san }, d.calculo ? detalheDoDano(d.calculo) : '', ator.id);
       efeitos.push(...r.efeitos);
       entradas.push(...r.entradas);
     }
     aplicar({ efeitos, entradas });
-    if (fechar) onFechar();
+    return perdeu;
+  }
+
+  // Mestre: devolve o que o ritual tirou de cada alvo
+  function desfazer() {
+    const efeitos = [];
+    const entradas = [];
+    for (const alvo of listaAlvos) {
+      const p = etapa.perdeu?.[alvo.id];
+      if (!p) continue;
+      const r = mudarRecursos(alvo, { pv: p.pv, san: p.san }, `${ritual.nome} desfeito pelo mestre`, ator.id);
+      efeitos.push(...r.efeitos);
+      entradas.push(...r.entradas);
+    }
+    aplicar({ efeitos, entradas });
+    setEtapa((e) => ({ ...e, desfeito: true }));
   }
 
   if (etapa) {
@@ -1054,7 +1166,9 @@ function AbaRitual({
         <TextoRecolhido className={styles.efeito}>{forma.texto}</TextoRecolhido>
 
         {resistencia && listaAlvos.length > 0 && (
-          etapa.resistencias ? (
+          etapa.rolando && !etapa.resistencias ? (
+            <p className={styles.ajuda}>{dadosDoAtor.fisico ? 'Toque nos dados de cada resistência, embaixo do campo.' : 'Rolando as resistências…'}</p>
+          ) : etapa.resistencias ? (
             <ul className={styles.resistencias}>
               {listaAlvos.map((p) => (
                 <li key={p.id}>
@@ -1073,41 +1187,37 @@ function AbaRitual({
               onCancelar={cancelarEspera}
             />
           ) : (
-            <button type="button" className={styles.primario} onClick={rolarResistencias}>
+            <button type="button" className={styles.primario} onClick={() => rolarResistencias()}>
               Rolar resistências ({resistencia.texto}, DT {ritual.dt})
             </button>
           )
         )}
 
+        {/* O dano vem sozinho depois das resistências; o botão fica para quem desistiu no físico */}
         {partes.length > 0 && listaAlvos.length > 0 && !etapa.rolagem && !precisaResistir && (
-          <button type="button" className={styles.primario} onClick={rolarDano}>Rolar dano ({danoTexto})</button>
+          etapa.rolando
+            ? <p className={styles.ajuda}>{dadosDoAtor.fisico ? 'Toque nos dados do dano, embaixo do campo.' : 'Rolando o dano…'}</p>
+            : <button type="button" className={styles.primario} onClick={() => rolarDano()}>Rolar dano ({danoTexto})</button>
         )}
 
         {etapa.aplicado && (
-          <div className={styles.rodape}>
-            <span className={styles.ajuda}>{etapa.rolagem.total} de dano rolado. O efeito já foi aplicado.</span>
-            <button type="button" className={styles.primario} onClick={onFechar}>Fechar</button>
-          </div>
-        )}
-
-        {etapa.rolagem && !etapa.aplicado && (
           <div className={styles.dano}>
-            {listaAlvos.map((alvo) => {
+            {/* O mestre vê a conta de cada alvo; o jogador, só o total rolado */}
+            {mestre ? listaAlvos.map((alvo) => {
               const d = etapa.porAlvo[alvo.id];
-              const mudar = (campo, v) => setEtapa((e) => ({ ...e, porAlvo: { ...e.porAlvo, [alvo.id]: { ...d, [campo]: v } } }));
               return (
                 <div key={alvo.id} className={styles.porAlvo}>
                   <h4>{alvo.ver.nome}</h4>
-                  {d.anulou ? <p className={styles.ajuda}>Resistiu: o ritual não tem efeito.</p> : <ContaDoDano calculo={d.calculo} />}
-                  <div className={styles.rodape}>
-                    <Numero rotulo="PV" valor={d.pv} min={0} onMudar={(v) => mudar('pv', v)} />
-                    {temSan(alvo) && <Numero rotulo="SAN" valor={d.san} min={0} onMudar={(v) => mudar('san', v)} />}
-                  </div>
+                  {d?.anulou ? <p className={styles.ajuda}>Resistiu: o ritual não tem efeito.</p> : d && <ContaDoDano calculo={d.calculo} />}
                 </div>
               );
-            })}
+            }) : <span className={styles.ajuda}>{etapa.rolagem.total} de dano rolado. O efeito já foi aplicado.</span>}
             <div className={styles.rodape}>
-              <button type="button" className={styles.perigo} onClick={() => aplicarDano()}>Aplicar dano</button>
+              {mestre && !etapa.desfeito && (
+                <button type="button" className={styles.discreto} onClick={desfazer} title="Devolve o PV/SAN que o ritual tirou">Desfazer dano</button>
+              )}
+              {etapa.desfeito && <span className={styles.ajuda}>Dano desfeito. Use o dano à mão na carta, se precisar.</span>}
+              <button type="button" className={styles.primario} onClick={onFechar}>Fechar</button>
             </div>
           </div>
         )}
@@ -1183,7 +1293,7 @@ function AbaRitual({
 }
 
 /* ---------- Teste de perícia ---------- */
-function AbaTeste({ ator, base, aplicar }) {
+function AbaTeste({ ator, base, aplicar, noCampo }) {
   const { rolar } = useRolagem();
   const dadosDoAtor = useDadosDoAtor();
   const pericias = periciasDe(base);
@@ -1197,20 +1307,29 @@ function AbaTeste({ ator, base, aplicar }) {
 
   async function rolarTesteDaPericia() {
     const formula = comAjuste(pericia.formula, Number(ajuste) || 0);
-    const teste = await dadosDoAtor.teste(lerFormula(formula) ? formula : '1d20', { titulo: `${pericia.nome} de ${ator.ver.nome}` });
-    if (!teste) return;
+    // No campo: os dados caem na carta de quem rola (no físico, o teclado pede embaixo do campo)
+    const teste = await dadosDoAtor.teste(lerFormula(formula) ? formula : '1d20', {
+      titulo: `${pericia.nome} de ${ator.ver.nome}`, alvoId: noCampo ? ator.id : undefined,
+    });
+    if (!teste) { noCampo?.marcar(ator.id, null); return; }
     const temDt = dt !== '' && dt != null;
     const passou = temDt ? teste.total >= Number(dt) : null;
     setUltimo({ total: teste.total, passou });
-    rolar({
-      titulo: pericia.nome,
-      subtitulo: `Teste de ${ator.ver.nome}${temDt ? ` · DT ${dt}` : ''}`,
-      formula,
-      tipo: 'teste',
-      resultado: teste,
-      carimbos: temDt ? [{ texto: passou ? 'Sucesso' : 'Fracasso', tom: passou ? 'acerto' : 'falha' }] : [],
-      estilo: ator.ver.estilo,
-    });
+    if (noCampo) {
+      noCampo.marcar(ator.id, {
+        teste, estilo: ator.ver.estilo, legenda: pericia.nome, carimbo: temDt ? (passou ? 'sucesso' : 'fracasso') : null,
+      });
+    } else {
+      rolar({
+        titulo: pericia.nome,
+        subtitulo: `Teste de ${ator.ver.nome}${temDt ? ` · DT ${dt}` : ''}`,
+        formula,
+        tipo: 'teste',
+        resultado: teste,
+        carimbos: temDt ? [{ texto: passou ? 'Sucesso' : 'Fracasso', tom: passou ? 'acerto' : 'falha' }] : [],
+        estilo: ator.ver.estilo,
+      });
+    }
     const texto = `${ator.ver.nome} rolou ${pericia.nome}: ${teste.total} (${formula}, d20 ${teste.natural})${temDt ? ` contra DT ${dt}` : ''}.`;
     let jogadores = texto;
     if (ator.oculto) jogadores = null;
