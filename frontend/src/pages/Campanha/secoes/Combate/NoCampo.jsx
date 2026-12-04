@@ -31,6 +31,15 @@ function Carimbo({ tipo, fixo = false, sozinho = false }) {
  *  - texto: uma linha a mais embaixo (ex.: "−8 PV" no alvo de um ritual)
  */
 export default function NoCampo({ r }) {
+  // Outra pessoa tocando os dados físicos (presença): a carta pede para esperar
+  if (r.aguardando && !r.pedido) {
+    return (
+      <div className={styles.campo} data-tipo="esperando" role="status">
+        {r.carimbo && <Carimbo tipo={r.carimbo} fixo />}
+        <span className={styles.aguarde}>Aguarde {r.aguardando} fazendo o teste <span aria-hidden="true">🎲</span></span>
+      </div>
+    );
+  }
   if (r.pedido) {
     return (
       <div className={styles.campo} data-tipo="esperando" role="status">

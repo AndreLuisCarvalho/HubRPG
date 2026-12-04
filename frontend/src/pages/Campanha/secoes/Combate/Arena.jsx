@@ -26,6 +26,7 @@ import RolagemIniciativa from './RolagemIniciativa';
 import { ChaveDosDados, ehFisico } from './DadosFisicos';
 import { useModoDosDados } from '../../../../components/Dados/modoDosDados';
 import Timeline from './Timeline';
+import { usePresencaNoCampo } from './presencaNoCampo';
 import { montarRelatorio, relatorioPara, textoDaQueda } from './relatorio';
 import { baseDe, carregarLivros, cartasDaMao, miraDaCarta } from './acoesCombate';
 import { condicaoPorId, venceu } from './condicoes';
@@ -101,6 +102,10 @@ export default function Arena({
   }
   const [queda, setQueda] = useState(0);
   const dados = combate.dados;
+  // O combate mais recente desta tela: quem salva depois de esperar (dados rolando, pausa do carimbo)
+  // parte dele, e não do que havia quando a ação começou (senão apagaria o que entrou no meio)
+  const ultimosDados = useRef(dados);
+  ultimosDados.current = dados;
   const { participantes, estado } = dados;
   const preparando = estado === 'preparando';
   // Iniciativa: o mestre marca ao criar o combate se ela é rolada na mesa de verdade
@@ -210,6 +215,7 @@ export default function Arena({
   const logVisto = useRef(new Set((dados.log ?? []).map((e) => e.id)));
   const salvar = (novo) => {
     (novo.log ?? []).forEach((e) => logVisto.current.add(e.id));
+    ultimosDados.current = novo;
     onSalvar({ dados: novo });
   };
 
@@ -242,7 +248,8 @@ export default function Arena({
    * mais as entradas do registro e outra mudança qualquer no combate (mudarDados).
    */
   function aplicar({ efeitos = [], entradas = [], mudarDados = (d) => d }) {
-    let lista = participantes;
+    const atual = ultimosDados.current;
+    let lista = atual.participantes;
     let fichasDepois = fichas;
     const novosGolpes = {};
     const quedas = [];
@@ -288,7 +295,7 @@ export default function Arena({
     }
 
     // Vitória: a última ameaça caiu (ou, se alguém voltou a ficar de pé, o carimbo sai)
-    let novo = mudarDados({ ...dados, participantes: lista });
+    let novo = mudarDados({ ...atual, participantes: lista });
     const fim = [];
     if (andamento) {
       const vistosDepois = novo.participantes.map((p) => ({ ...p, ver: verParticipante(p, fichasDepois) }));
@@ -719,6 +726,16 @@ export default function Arena({
   const meu = meus.find((p) => p.id === daVez?.id) ?? meus.find((p) => p.id === ultimoMeu.current) ?? meus[0] ?? null;
   ultimoMeu.current = meu?.id ?? null;
 
+  // Presença: o que esta tela rola vai para as outras; o que as outras rolam aparece aqui
+  const remotas = usePresencaNoCampo({
+    resolucoes,
+    campo: dados.campo,
+    publicar: (campo) => salvar({ ...ultimosDados.current, campo }),
+    quem: agindo && ator ? { id: ator.id, nome: ator.ver.nome } : { id: null, nome: mestre ? 'o mestre' : (meu?.ver.nome ?? 'Alguém') },
+    mestre,
+    participantes: vistos,
+  });
+
   const inspecao = vistos.find((p) => p.id === inspecionado && (mestre || !p.oculto));
   const verRelatorio = encerrado && dados.relatorio && !verPalco;
   const rotuloAcao = carta?.nome;
@@ -847,6 +864,7 @@ export default function Arena({
             rodada={dados.rodada || 1}
             mira={miraVisivel}
             resolucoes={resolucoes}
+            remotas={remotas}
             onResponder={responderNoCampo}
             onEscolher={clicarNoPalco}
             onIniciativa={mudarIniciativa}
