@@ -1,4 +1,4 @@
-@use '../../../../styles/mixins' as *;
+@use '../../styles/mixins' as *;
 
 .caixa { display: grid; gap: 12px; }
 
@@ -99,5 +99,13 @@
     cursor: pointer;
 
     &[aria-checked='true'] { background: color-mix(in srgb, var(--cor) 24%, transparent); color: var(--texto); font-weight: 700; }
+
+    @include tablet { padding: 6px 12px; font-size: 0.82rem; }
   }
 }
+
+// No celular só os ícones (🎲 / ✋), para caber na barra do combate
+.textoChave {
+  @include celular { display: none; }
+}
+.chaveGrande .textoChave { display: inline; }

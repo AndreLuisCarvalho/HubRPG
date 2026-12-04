@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Modal from '../../../../components/Modal/Modal';
 import { definirContagem } from '../../../../sistemas/ordemParanormal/regras';
 import AdicionarParticipantes from './AdicionarParticipantes';
@@ -24,6 +24,7 @@ import RelatorioCombate from './RelatorioCombate';
 import NovoEspolio from './NovoEspolio';
 import RolagemIniciativa from './RolagemIniciativa';
 import { ChaveDosDados, ehFisico } from './DadosFisicos';
+import { useModoDosDados } from '../../../../components/Dados/modoDosDados';
 import Timeline from './Timeline';
 import { montarRelatorio, relatorioPara, textoDaQueda } from './relatorio';
 import { baseDe, carregarLivros, cartasDaMao, miraDaCarta } from './acoesCombate';
@@ -65,11 +66,33 @@ export default function Arena({
   const [livro, setLivro] = useState(null);         // bestiário e rituais (chegam depois)
   // Último golpe de cada participante (anima o número saltando e a tremida)
   const [golpes, setGolpes] = useState({});
+  // Ataque resolvido no campo: o que aparece em cima da carta do alvo (só nesta tela)
+  const [resolucao, setResolucao] = useState(null);
+  const respostaNoCampo = useRef(null);
+  const noCampo = useMemo(() => ({
+    mostrar: (r) => setResolucao((a) => (typeof r === 'function' ? r(a) : r)),
+    // Dados físicos: pede os valores em cima da carta do alvo e espera (null = desistiu)
+    pedir: (alvoId, pedido) => new Promise((resolve) => {
+      respostaNoCampo.current?.(null);
+      respostaNoCampo.current = resolve;
+      setResolucao((a) => ({ ...(a?.alvoId === alvoId ? a : { alvoId, chave: novoId() }), pedido: { ...pedido, chave: novoId() } }));
+    }),
+  }), []);
+  function responderNoCampo(resultado) {
+    const resolver = respostaNoCampo.current;
+    respostaNoCampo.current = null;
+    setResolucao((a) => a && { ...a, pedido: null });
+    resolver?.(resultado);
+  }
   const [queda, setQueda] = useState(0);
   const dados = combate.dados;
   const { participantes, estado } = dados;
   const preparando = estado === 'preparando';
-  const fisico = ehFisico(dados);   // escolhido ao criar o combate: todos rolam na mesa de verdade
+  // Iniciativa: o mestre marca ao criar o combate se ela é rolada na mesa de verdade
+  const fisico = ehFisico(dados);
+  // As outras rolagens: cada tela escolhe 🎲/✋ (quem nunca escolheu segue o combate)
+  const modoDosDados = useModoDosDados();
+  const meusDadosFisicos = modoDosDados.fisico ?? fisico;
   const andamento = estado === 'andamento';
   const encerrado = estado === 'encerrado';
 
@@ -90,6 +113,20 @@ export default function Arena({
   const visiveis = mestre ? vistos : vistos.filter((p) => !p.oculto);
   const daVez = vistos.find((p) => p.id === dados.vez);
   const aba = carta?.aba ?? null;
+
+  // A carta da ação fechou (ou mudou quem age): o que estava em cima do alvo some
+  useEffect(() => {
+    if (aba) return;
+    respostaNoCampo.current?.(null);
+    respostaNoCampo.current = null;
+    setResolucao(null);
+  }, [aba, atorId]);
+  // Terminado o golpe, o resultado fica um pouco em cima da carta e some sozinho
+  useEffect(() => {
+    if (!resolucao || resolucao.pedido) return undefined;
+    const t = setTimeout(() => setResolucao(null), 5000);
+    return () => clearTimeout(t);
+  }, [resolucao]);
 
   // Faixa de turno: cruza a tela quando a vez muda; "Combate!" quando a luta começa
   const antes = useRef({ estado, vez: dados.vez, rodada: dados.rodada });
@@ -702,10 +739,20 @@ export default function Arena({
           onEscolher={(p) => setInspecionado((atual) => (atual === p.id ? null : p.id))}
         />
         <div className={estilo.topoAcoes}>
-          {/* Virtual ou físico: o mestre ainda troca enquanto prepara; depois todos veem como ficou */}
-          {mestre && preparando ? (
-            <ChaveDosDados fisico={fisico} onMudar={trocarFisico} />
-          ) : fisico && <span className={estilo.seloFisico} title="Neste combate todos rolam nos dados físicos">✋ Físico</span>}
+          {/* Iniciativa virtual ou física: o mestre ainda troca enquanto prepara */}
+          {mestre && preparando && (
+            <span className={estilo.iniciativaDados}>
+              <small>Iniciativa</small>
+              <ChaveDosDados rotulo="Iniciativa" fisico={fisico} onMudar={trocarFisico} titulo="Como os agentes rolam a iniciativa neste combate" />
+            </span>
+          )}
+          {/* Como ESTA tela rola os dados (ataques, dano, testes): cada um escolhe o seu */}
+          <ChaveDosDados
+            rotulo="Meus dados"
+            fisico={meusDadosFisicos}
+            onMudar={modoDosDados.escolher}
+            titulo="Como você rola: no app (🎲) ou na mesa de verdade, digitando cada dado (✋)"
+          />
           {chaveVisao}
           <button
             type="button"
@@ -783,6 +830,8 @@ export default function Arena({
             ultimoAtaque={ultimoAtaque}
             rodada={dados.rodada || 1}
             mira={miraVisivel}
+            resolucao={resolucao}
+            onResponder={responderNoCampo}
             onEscolher={clicarNoPalco}
             onIniciativa={mudarIniciativa}
             inspecao={inspecao && !aba && (
@@ -856,7 +905,8 @@ export default function Arena({
               pedidoResistencia={dados.pedidoResistencia}
               ator={ator}
               mestre={mestre}
-              fisico={fisico}
+              fisico={meusDadosFisicos}
+              noCampo={noCampo}
               // Jogadores não miram em quem está oculto
               participantes={mestre ? vistos : visiveis}
               fichas={fichas}
@@ -965,7 +1015,7 @@ export default function Arena({
       {mestre && andamento && dados.pedidoResistencia && (
         <PedidoDeResistencia
           key={dados.pedidoResistencia.id}
-          fisico={fisico}
+          fisico={meusDadosFisicos}
           pedido={dados.pedidoResistencia}
           participantes={vistos}
           fichas={fichas}

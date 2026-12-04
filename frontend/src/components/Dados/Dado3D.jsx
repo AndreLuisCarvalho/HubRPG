@@ -27,7 +27,7 @@ const contorno = (pontos, k = 1) =>
  */
 export default function Dado3D({
   lados = 20, valor, tamanho = 96, tipo = 'teste', estado = 'rolando', lancamento = {}, usado = true, destaque = false,
-  cor, corNumero, numeracao,
+  cor, corNumero, numeracao, rapido = false,
 }) {
   const { forma, faces } = poliedro(lados);
   const raio = tamanho / 2;
@@ -49,6 +49,7 @@ export default function Dado3D({
     tipo === 'dano' ? styles.dano : '',
     usado ? '' : styles.apagado,
     destaque ? styles.destaque : '',
+    rapido ? styles.rapido : '',   // pequeno e ligeiro, sobre a carta do campo
   ].join(' ');
 
   return (

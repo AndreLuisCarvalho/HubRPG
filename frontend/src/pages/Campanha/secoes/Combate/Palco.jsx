@@ -3,6 +3,7 @@ import { ELEMENTOS } from '../../../../sistemas/ordemParanormal/modelo';
 import Contador from './Contador';
 import FundoDoCombate from './FundoDoCombate';
 import IconeCondicao from './IconeCondicao';
+import NoCampo from './NoCampo';
 import { condicaoPorId, corDaCondicao, rodadasRestantes, textoDaCondicao } from './condicoes';
 import { estadoAproximado, marcaDe } from './regrasCombate';
 import styles from './Palco.module.scss';
@@ -17,7 +18,7 @@ const semMovimento = () => window.matchMedia?.('(prefers-reduced-motion: reduce)
  */
 export default function Palco({
   participantes, vez, mestre, preparando, mirando, alvos, selecionado, golpes, avisos = null, ultimoAtaque, inspecao,
-  onEscolher, onIniciativa, fundo = null, combateId, rodada = 1, mira = null,
+  onEscolher, onIniciativa, fundo = null, combateId, rodada = 1, mira = null, resolucao = null, onResponder,
 }) {
   const cartas = useRef(new Map());
   const palco = useRef(null);
@@ -121,6 +122,8 @@ export default function Palco({
       rodada={rodada}
       selecionado={p.id === selecionado}
       golpe={golpes[p.id]}
+      // O ataque resolvido em cima da carta do alvo (dados, carimbo, dados físicos)
+      noCampo={resolucao?.alvoId === p.id ? <NoCampo r={resolucao} onResponder={onResponder} /> : null}
       registrar={(el) => (el ? cartas.current.set(p.id, el) : cartas.current.delete(p.id))}
       onEscolher={() => onEscolher(p)}
       onIniciativa={(v) => onIniciativa(p, v)}
@@ -161,7 +164,7 @@ export default function Palco({
 
 /* ---------- Uma carta no campo ---------- */
 function Carta({
-  p, daVez, mestre, preparando, mirando, alvo, naMira, rodada, selecionado, golpe, registrar, onEscolher, onIniciativa,
+  p, daVez, mestre, preparando, mirando, alvo, naMira, rodada, selecionado, golpe, noCampo, registrar, onEscolher, onIniciativa,
 }) {
   const face = useRef(null);
   const { ver } = p;
@@ -215,6 +218,7 @@ function Carta({
       data-oculto={p.oculto || undefined}
       data-alvo={alvo || undefined}
       data-selecionado={selecionado || undefined}
+      data-nocampo={noCampo ? true : undefined}
       style={cor ? { '--el': cor } : undefined}
     >
       <div ref={registrar} className={styles.movel}>
@@ -278,6 +282,8 @@ function Carta({
             />
           </label>
         )}
+
+        {noCampo}
 
         {golpe && (
           <span key={golpe.chave} className={styles.golpe} data-tipo={golpe.delta < 0 ? 'dano' : 'cura'} aria-hidden="true">
