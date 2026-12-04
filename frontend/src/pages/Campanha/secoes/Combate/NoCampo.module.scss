@@ -99,9 +99,21 @@
 @keyframes surgir { from { opacity: 0; transform: translateY(4px); } }
 @keyframes carimbar { from { opacity: 0; transform: rotate(-7deg) scale(2.2); } }
 
+// Presença: outra pessoa rolando nos dados físicos
+.aguarde {
+  max-width: calc(var(--carta) * 0.95);
+  @include fonte-ficha;
+  font-size: 0.66rem;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: #f0c045;
+  animation: piscar 1.2s ease-in-out infinite;
+}
+
 @keyframes piscar { 50% { opacity: 0.45; } }
 
 @media (prefers-reduced-motion: reduce) {
   .total, .legenda, .carimbo, .texto { animation-duration: 1ms; animation-delay: 0s; }
-  .esperando { animation: none; }
+  .esperando, .aguarde { animation: none; }
 }

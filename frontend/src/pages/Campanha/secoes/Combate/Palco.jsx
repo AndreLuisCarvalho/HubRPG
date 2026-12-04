@@ -19,8 +19,10 @@ const semMovimento = () => window.matchMedia?.('(prefers-reduced-motion: reduce)
  */
 export default function Palco({
   participantes, vez, mestre, preparando, mirando, alvos, selecionado, golpes, avisos = null, ultimoAtaque, inspecao,
-  onEscolher, onIniciativa, fundo = null, combateId, rodada = 1, mira = null, resolucoes = {}, onResponder,
+  onEscolher, onIniciativa, fundo = null, combateId, rodada = 1, mira = null, resolucoes = {}, remotas = {}, onResponder,
 }) {
+  // Em cada carta: o que esta tela rolou ou, senão, o que veio de outra tela (presença)
+  const noCampoDe = (id) => resolucoes[id] ?? remotas[id];
   // Dados físicos: no máximo uma carta espera os dados por vez (o teclado é dela)
   const esperando = Object.values(resolucoes).find((r) => r.pedido);
   const cartas = useRef(new Map());
@@ -126,7 +128,7 @@ export default function Palco({
       selecionado={p.id === selecionado}
       golpe={golpes[p.id]}
       // A rolagem resolvida em cima da carta (dados, total, carimbo; nos físicos, "esperando")
-      noCampo={resolucoes[p.id] ? <NoCampo r={resolucoes[p.id]} /> : null}
+      noCampo={noCampoDe(p.id) ? <NoCampo r={noCampoDe(p.id)} /> : null}
       registrar={(el) => (el ? cartas.current.set(p.id, el) : cartas.current.delete(p.id))}
       onEscolher={() => onEscolher(p)}
       onIniciativa={(v) => onIniciativa(p, v)}
