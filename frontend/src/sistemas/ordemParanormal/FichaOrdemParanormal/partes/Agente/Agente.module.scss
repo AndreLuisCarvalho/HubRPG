@@ -357,6 +357,18 @@ input.tag {
   }
 }
 
+// Tablet: ícones e números de Defesa, Esquiva, Bloqueio… maiores
+@include tablet {
+  .atributo {
+    gap: 6px;
+    padding: 12px 2px;
+
+    svg { width: 28px; height: 28px; }
+    b { font-size: 1.6rem; }
+    span { font-size: 0.64rem; }
+  }
+}
+
 // Card que é botão (Defesa, Deslocamento): mesmo visual, mas clicável
 .editavel {
   font: inherit;
@@ -408,6 +420,10 @@ input.tag {
   font-size: 0.62rem;
   letter-spacing: 0.12em;
   color: var(--texto-suave);
+}
+
+@include tablet {
+  .resumo { padding: 12px; font-size: 0.9rem; }
 }
 
 .camposDefesa {

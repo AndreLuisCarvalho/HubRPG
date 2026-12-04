@@ -61,3 +61,11 @@
 }
 
 .compacto .parte input { height: 28px; font-size: 0.88rem; }
+
+// Tablet: campos mais altos e × maior
+@include tablet {
+  .parte { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr) 34px; }
+  .editor .parte input { height: 38px; }
+  .remover { width: 34px; height: 34px; font-size: 1.3rem; }
+  .mais { padding: 8px 14px; font-size: 0.78rem; }
+}
