@@ -7,7 +7,8 @@
  *   revelacoes: [{ id, texto }]                         o que os agentes precisam descobrir
  *   pistas:     [{ id, texto, cenaId, pericia, dt, revelacaoId }],
  *   npcs:       [{ id, fichaId, sabe, esconde, reacao }],
- *   confrontos: [{ id, nome, tatica, cenaId, fichas: [ids], livro: [{ id, qtd }], combateId }],
+ *   confrontos: [{ id, nome, tatica, cenaId, fichas: [ids], quantos: { fichaId: n }, livro: [{ id, qtd }], combateId }],
+ *               quantos: 2+ de uma ficha = cópias no combate (Biscoito 1…6), cada uma com o próprio PV
  *               (antes era um só, "confronto": vira o 1º da lista ao abrir)
  *   climax:     { texto, sucesso, fracasso, recompensas },
  * }
@@ -26,7 +27,7 @@ export const ETAPAS = [
 ];
 
 export const novoConfronto = (base = {}) => ({
-  id: novoId(), nome: '', tatica: '', cenaId: null, fichas: [], livro: [], combateId: null, ...base,
+  id: novoId(), nome: '', tatica: '', cenaId: null, fichas: [], quantos: {}, livro: [], combateId: null, ...base,
 });
 
 // Missões antigas tinham um confronto só: vira o 1º da lista (se tinha algo preenchido)

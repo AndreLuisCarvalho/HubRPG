@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ELEMENTOS } from '../../../../sistemas/ordemParanormal/modelo';
-import { copiasDoLivro, daFicha } from './regrasCombate';
+import { copiasDoLivro, entrarComFicha } from './regrasCombate';
 import styles from './Combate.module.scss';
 
 const normalizar = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -14,9 +14,11 @@ const ABAS = [
 /**
  * Escolher quem entra: agentes (fichas de jogador), fichas de monstros/NPCs e criaturas do livro
  * (em cópias numeradas). Quem já está na luta não aparece de novo.
+ * Ficha de monstro/NPC: "Quantos" — 2 ou mais entram como cópias (Biscoito 1, 2…), cada uma com o
+ * próprio PV e a iniciativa do grupo. Cópias já na luta não escondem a ficha (dá para pôr mais).
  */
 export default function AdicionarParticipantes({ fichas, participantes, onAdicionar, onCancelar }) {
-  const naLuta = new Set(participantes.map((p) => p.fichaId).filter(Boolean));
+  const naLuta = new Set(participantes.filter((p) => !p.copia).map((p) => p.fichaId).filter(Boolean));
   const agentes = fichas.filter((f) => f.tipo === 'jogador' && !naLuta.has(f.id));
   const outras = fichas.filter((f) => f.tipo !== 'jogador' && !naLuta.has(f.id));
 
@@ -25,6 +27,7 @@ export default function AdicionarParticipantes({ fichas, participantes, onAdicio
   const [marcadas, setMarcadas] = useState(() => new Set(agentes.map((f) => f.id)));
   const [ladoDe, setLadoDe] = useState({});        // fichaId → 'agentes' | 'ameacas' (NPC pode ser aliado)
   const [livro, setLivro] = useState({});          // id do monstro → quantidade
+  const [qtdFicha, setQtdFicha] = useState({});    // fichaId → quantas cópias (1 = a própria ficha)
   const [oculto, setOculto] = useState(false);
   const [monstros, setMonstros] = useState(null);
   const [busca, setBusca] = useState('');
@@ -47,12 +50,15 @@ export default function AdicionarParticipantes({ fichas, participantes, onAdicio
   const mudarQtd = (id, passo) => setLivro((l) => ({ ...l, [id]: Math.max(0, Math.min(20, (l[id] ?? 0) + passo)) }));
 
   const totalLivro = Object.values(livro).reduce((s, n) => s + n, 0);
-  const total = marcadas.size + totalLivro;
+  const quantasDa = (id) => qtdFicha[id] ?? 1;
+  const total = [...marcadas].reduce((s, id) => s + quantasDa(id), 0) + totalLivro;
+  const mudarQtdFicha = (id, passo) => setQtdFicha((q) => ({ ...q, [id]: Math.max(1, Math.min(20, (q[id] ?? 1) + passo)) }));
 
   function confirmar() {
     const daLista = fichas
       .filter((f) => marcadas.has(f.id))
-      .map((f) => ({ ...daFicha(f, ladoDe[f.id] ?? ladoPadrao(f)), oculto: f.tipo !== 'jogador' && oculto }));
+      .flatMap((f) => entrarComFicha(f, quantasDa(f.id), participantes, ladoDe[f.id] ?? ladoPadrao(f))
+        .map((p) => ({ ...p, oculto: f.tipo !== 'jogador' && oculto })));
     let todos = [...participantes, ...daLista];
     const doLivro = [];
     for (const m of monstros ?? []) {
@@ -78,6 +84,13 @@ export default function AdicionarParticipantes({ fichas, participantes, onAdicio
           <small>{{ jogador: 'Agente', npc: 'NPC', monstro: 'Monstro' }[f.tipo]}</small>
         </span>
       </label>
+      {comLado && marcadas.has(f.id) && (
+        <span className={styles.quantidade} title="2 ou mais: cópias numeradas, cada uma com a própria vida">
+          <button type="button" onClick={() => mudarQtdFicha(f.id, -1)} disabled={quantasDa(f.id) <= 1} aria-label={`Menos ${f.nome}`}>−</button>
+          <b>{quantasDa(f.id)}</b>
+          <button type="button" onClick={() => mudarQtdFicha(f.id, 1)} aria-label={`Mais ${f.nome}`}>+</button>
+        </span>
+      )}
       {comLado && marcadas.has(f.id) && (
         <div className={styles.ladoEscolha} role="radiogroup" aria-label={`Lado de ${f.nome}`}>
           {[['agentes', 'Aliado'], ['ameacas', 'Inimigo']].map(([id, rotulo]) => (

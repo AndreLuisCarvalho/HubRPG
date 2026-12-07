@@ -62,7 +62,7 @@ const lerJson = (t) => {
  * fichas: { id: dados } das fichas da campanha (para saber se o oculto ainda está de pé).
  */
 function caidoOculto(p, fichas) {
-  if (p.catalogo) return Number(p.pv) <= 0;
+  if (p.catalogo || p.copia) return Number(p.pv) <= 0;   // cópia (livro ou ficha): o PV mora nela
   const d = fichas[p.fichaId];
   if (!d) return false;
   if (d.modelo === 'monstro') return (d.pvMax ?? 0) > 0 && (d.pv ?? 0) === 0;
