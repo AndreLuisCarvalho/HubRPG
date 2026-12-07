@@ -11,6 +11,7 @@ import { FundoOutroLado } from '../../components';
 import RolagemProvider, { baixarDeFundo } from '../../components/Dados/RolagemProvider';
 import { obterSistema } from '../../sistemas';
 import { definirPapel } from './visao';
+import { anotarRegrasMedo } from '../../sistemas/ordemParanormal/medo';
 import AvisosTempoReal from './AvisosTempoReal';
 import SomParaTodos from './SomParaTodos';
 import ImagemParaTodos from './ImagemParaTodos';
@@ -32,6 +33,8 @@ export default function Campanha() {
   const navigate = useNavigate();
   const [campanha, setCampanha] = useState(null);
   const [erro, setErro] = useState('');
+  // Regras de medo (Sobrevivendo ao Horror): as regras do sistema leem daqui (cartões, combate)
+  anotarRegrasMedo(campanha?.regras_medo);
 
   useEffect(() => {
     // Pelo endereço da URL (só o exato abre). O papel (mestre/jogador) fica anotado antes das

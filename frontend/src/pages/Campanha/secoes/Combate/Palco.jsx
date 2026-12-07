@@ -179,7 +179,7 @@ function Carta({
   const pv = ver.recursos.find((r) => r.id === 'pv');
   const estado = estadoAproximado(pv);
   const marca = marcaDe(p);
-  const caiu = estado.id === 'caido' || Boolean(marca && !marca.startsWith('Enlouquecendo'));
+  const caiu = estado.id === 'caido' || Boolean(marca && !marca.startsWith('Enlouquecendo') && marca !== 'Com medo');
   // Ameaça para os jogadores: só o estado aproximado, a menos que o mestre a tenha revelado
   const segredo = ameaca && !mestre && !p.aberto;
   const cor = ELEMENTOS[ver.elemento]?.cor;
