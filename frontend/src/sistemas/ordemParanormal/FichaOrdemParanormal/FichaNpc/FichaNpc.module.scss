@@ -1,25 +1,37 @@
 @use '../../../../styles/mixins' as *;
 
-// PC: identidade à esquerda, combate à direita, os dois com a altura toda da tela
-// (como a ficha completa) · celular: um embaixo do outro, a página rola
+// PC: identidade à esquerda, combate à direita, os dois com a altura que sobra na tela
+// (a página não rola: o que passar rola dentro do painel) · celular: um embaixo do outro, a página rola
 .npc {
   position: relative;
-  flex: 1 0 auto;   // no mínimo a altura da tela; cresce se o conteúdo for maior
+  flex: 1 1 0;
+  min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
   gap: 14px;
 
   @include celular {
     flex: none;
     grid-template-columns: 1fr;
+    grid-template-rows: none;
     align-items: start;
     gap: 10px;
   }
 }
 
+// O conteúdo de cada painel rola por dentro (a moldura fica parada)
+.rola {
+  overflow-y: auto;
+  margin-right: -10px;
+  padding-right: 10px;
+
+  @include celular { overflow: visible; margin-right: 0; padding-right: 0; }
+}
+
 /* ---------- Identidade ---------- */
-.identidade { gap: 14px; }
+.identidade, .identidade .rola { gap: 14px; }
 
 // Personalidade e Motivação dividem o espaço que sobra no painel
 .campoGrande {
@@ -27,13 +39,13 @@
   min-height: 110px;
   grid-template-rows: auto minmax(0, 1fr);
 
-  textarea { height: 100%; resize: none; }
+  textarea { height: 100%; max-height: none; resize: none; }
 
   @include celular {
     flex: none;
     min-height: 0;
 
-    textarea { height: auto; resize: vertical; }
+    textarea { height: auto; max-height: min(45vh, 420px); resize: vertical; }
   }
 }
 
@@ -124,7 +136,7 @@
 }
 
 /* ---------- Combate ---------- */
-.combate { gap: 16px; }
+.combate, .combate .rola { gap: 16px; }
 
 .numeros {
   display: flex;
@@ -197,8 +209,13 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 0;
+  padding: 4px 6px;
   border-bottom: 1px solid var(--borda);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background 0.15s;
+
+  &:hover { background: var(--tinta-fraca); }
 
   > span { flex: 1; min-width: 0; font-size: 0.9rem; }
 }

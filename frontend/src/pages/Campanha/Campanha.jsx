@@ -13,6 +13,7 @@ import { obterSistema } from '../../sistemas';
 import { definirPapel } from './visao';
 import AvisosTempoReal from './AvisosTempoReal';
 import SomParaTodos from './SomParaTodos';
+import ImagemParaTodos from './ImagemParaTodos';
 
 // Leitor do livro: só baixa ao abrir a seção
 const Livro = lazy(() => import('./secoes/Livro/Livro'));
@@ -76,6 +77,8 @@ export default function Campanha() {
       <FundoOutroLado />
         <MenuCampanha campanha={campanha} />
 
+        {/* Foto de ficha que o mestre mostra para todos (o botão fica na foto ampliada) */}
+        <ImagemParaTodos campanha={campanha}>
         {/* Mesa de dados: dentro da paleta, para os dados terem as cores do sistema */}
         <RolagemProvider>
         <main className={styles.conteudo}>
@@ -99,6 +102,7 @@ export default function Campanha() {
           </Routes>
         </main>
         </RolagemProvider>
+        </ImagemParaTodos>
         <AvisosTempoReal campanha={campanha} onAtualizar={setCampanha} />
         <SomParaTodos campanha={campanha} />
       </div>

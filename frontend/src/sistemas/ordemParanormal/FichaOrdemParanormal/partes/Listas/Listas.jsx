@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useRolagem } from '../../../../../components/Dados/rolagem';
-import { descreverPedido } from '../../../../../components/Dados/formula';
+import { descreverPedido, lerFormula } from '../../../../../components/Dados/formula';
+import { IconeVirtual } from '../../../../../components/Dados/IconesDosDados';
 import { danosDe, textoDosDanos } from '../../../danos';
-import { pedidoAtaque, pedidoDano } from '../../../rolagens';
+import { pedidoAtaque, pedidoDano, pedidoTeste } from '../../../rolagens';
 import EditorDano from '../EditorDano/EditorDano';
 import styles from './Listas.module.scss';
 
@@ -134,22 +135,61 @@ function ListaDeTextos({ titulo, itens, onMudar, comTipo = false, rotuloNovo }) 
           onApagar={() => ed.apagar(it.uid)}
         />
       ) : (
-        <div key={it.uid} className={styles.linha}>
-          <div className={styles.cabeca}>
-            {comTipo && <span className={styles.tipo}>{it.tipo} {marca(it.tipo)}</span>}
-            <b>{it.nome || 'Sem nome'}</b>
+        // Cartão: selo com o tipo, nome, texto sempre à vista e os dados para rolar embaixo
+        <article key={it.uid} className={styles.cartao}>
+          <header className={styles.cartaoTopo}>
+            <span className={styles.selo}>{comTipo ? `${it.tipo} ${marca(it.tipo)}` : 'Habilidade'}</span>
             <Lapis onClick={() => ed.abrir(it.uid)} rotulo={`Editar ${it.nome || titulo}`} />
-          </div>
+          </header>
+          <b className={styles.nomeCartao}>{it.nome || 'Sem nome'}</b>
           {it.texto && <p className={styles.texto}>{it.texto}</p>}
-          {danosDe(it).length > 0 && (
-            <p className={styles.numeros}>
-              <span>DANO</span> <Rolavel pedido={pedidoDano(it)} rolar={rolar} texto={textoDosDanos(danosDe(it))} dano />
-            </p>
-          )}
-        </div>
+          <DadosDoCartao item={it} rolar={rolar} />
+        </article>
       )))}
       <button type="button" className={styles.adicionar} onClick={ed.adicionar}>{rotuloNovo}</button>
     </section>
+  );
+}
+
+/* ---------------------------------------------------------------- */
+/* Dados de um cartão: o dano cadastrado e os dados escritos no texto */
+/* ---------------------------------------------------------------- */
+// "+2d6 de dano", "3d20+10", "1d8 + 4" (o bônus só vale se não for outro dado)
+const DADO_NO_TEXTO = /(?<![\w])(\d*d\d+(?:\s*[+\-−]\s*\d+(?!\s*d))?)/gi;
+
+export function dadosDoTexto(texto) {
+  const vistos = new Set();
+  return [...String(texto ?? '').matchAll(DADO_NO_TEXTO)]
+    .map((m) => m[1].replace(/\s+/g, ''))
+    .filter((f) => lerFormula(f) && !vistos.has(f.toLowerCase()) && vistos.add(f.toLowerCase()));
+}
+
+function DadosDoCartao({ item, rolar }) {
+  const dano = pedidoDano(item);
+  const doDano = new Set(danosDe(item).map((d) => String(d.formula ?? '').replace(/\s+/g, '').toLowerCase()));
+  const doTexto = dadosDoTexto(item.texto).filter((f) => !doDano.has(f.toLowerCase()));
+  if (!dano && !doTexto.length) return null;
+
+  const nome = item.nome || 'Rolagem';
+  return (
+    <div className={styles.dadosCartao}>
+      {dano && (
+        <button type="button" className={`${styles.dadoCartao} ${styles.dadoDano}`} onClick={() => rolar(dano)} title={`Rolar dano: ${descreverPedido(dano)}`}>
+          <IconeVirtual tamanho={14} /> Dano {textoDosDanos(danosDe(item))}
+        </button>
+      )}
+      {doTexto.map((f) => {
+        // Com d20 é teste (vale o maior); os outros dados se somam, como um dano
+        const pedido = /d20/i.test(f)
+          ? pedidoTeste(nome, 'Teste', f)
+          : { titulo: nome, subtitulo: 'Rolagem', partes: [{ formula: f, rotulo: '' }], tipo: 'dano' };
+        return (
+          <button key={f} type="button" className={styles.dadoCartao} onClick={() => rolar(pedido)} title={`Rolar ${f}`}>
+            <IconeVirtual tamanho={14} /> {f}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

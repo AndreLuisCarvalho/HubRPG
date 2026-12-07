@@ -477,9 +477,13 @@ $ouro: #d9a54a;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 3px 10px 3px 3px;
+    padding: 4px 12px;
     border: 1px solid var(--borda);
     border-radius: 999px;
+    line-height: 1.2;
+
+    // Com retrato: o círculo encosta na borda da esquerda
+    &:has(.retratoMini) { padding: 3px 10px 3px 3px; }
     background: none;
     color: var(--texto-suave);
     font-size: 0.8rem;

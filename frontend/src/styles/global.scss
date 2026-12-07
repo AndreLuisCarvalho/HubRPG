@@ -27,6 +27,15 @@ body {
 // Botões e campos usam Arial por padrão do navegador: herdam a fonte da página
 button, input, select, textarea, kbd { font-family: inherit; }
 
+// Campos de texto grandes: dá para puxar o canto, mas só entre um mínimo e um máximo.
+// Passou do máximo, o texto rola dentro do campo (a página não cresce).
+textarea {
+  resize: vertical;
+  min-height: 4.5em;
+  max-height: min(45vh, 420px);
+  overflow-y: auto;
+}
+
 h1, h2 { font-family: 'Barlow Condensed', sans-serif; font-weight: 600; letter-spacing: 0.02em; }
 
 kbd {

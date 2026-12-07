@@ -36,7 +36,7 @@ export default function FichaMonstro({ ficha, onAlterarDados, onAlterarFicha }) 
       <FiltroTraco />
 
       {/* ---------- Identificação ---------- */}
-      <Painel className={styles.painel}>
+      <Painel className={`${styles.painel} ${styles.identificacao}`} classeCorpo={styles.rola}>
         <div className={styles.faixa}>
           <span>{[dados.tipo, tamanho].filter(Boolean).join(' · ')}</span>
           {dados.fonte?.pagina && <small>{dados.fonte.livro === 'sah' ? 'Sobrevivendo ao Horror' : 'Livro'} p. {dados.fonte.pagina}</small>}
@@ -45,6 +45,8 @@ export default function FichaMonstro({ ficha, onAlterarDados, onAlterarFicha }) 
         <div className={styles.quem}>
           <EscolherFoto
             imagem={ficha.imagem}
+            fichaId={ficha.id}
+            nome={ficha.nome}
             inicial={ficha.nome.charAt(0)}
             onEscolher={(imagem) => onAlterarFicha?.({ imagem })}
             tamanho={72}
@@ -141,7 +143,7 @@ export default function FichaMonstro({ ficha, onAlterarDados, onAlterarFicha }) 
       </Painel>
 
       {/* ---------- Combate ---------- */}
-      <Painel className={styles.painel} rotulo="Combate">
+      <Painel className={`${styles.painel} ${styles.combate}`} rotulo="Combate" classeCorpo={styles.rola}>
         <div className={styles.linhaNumeros}>
           <div className={styles.grupo}>
             <span className={styles.rotulo}>Pontos de vida</span>
@@ -180,7 +182,7 @@ export default function FichaMonstro({ ficha, onAlterarDados, onAlterarFicha }) 
       </Painel>
 
       {/* ---------- Habilidades, ações e enigma ---------- */}
-      <Painel className={styles.painel} rotulo="Paranormal">
+      <Painel className={`${styles.painel} ${styles.paranormal}`} rotulo="Paranormal" classeCorpo={styles.rola}>
         <ListaHabilidades habilidades={dados.habilidades} onMudar={(habilidades) => onAlterarDados({ habilidades })} />
         <ListaAcoes acoes={dados.acoes} onMudar={(acoes) => onAlterarDados({ acoes })} />
 

@@ -192,6 +192,9 @@ export const api = {
   // Som para todos: o mestre toca um arquivo de áudio na tela de cada um (null = parar)
   tocarParaTodos: (campanhaId, arquivoId, loop = false) => requisicao(`/campanhas/${campanhaId}/som`, { method: 'PUT', body: { arquivoId, loop } }),
   somTocando: (campanhaId) => requisicao(`/campanhas/${campanhaId}/som`),
+  // Imagem para todos: o mestre mostra a foto de uma ficha na tela de cada um (null = fechar)
+  mostrarParaTodos: (campanhaId, fichaId) => requisicao(`/campanhas/${campanhaId}/vitrine`, { method: 'PUT', body: { fichaId } }),
+  vitrine: (campanhaId) => requisicao(`/campanhas/${campanhaId}/vitrine`),
   mudarPistaDoGrupo: (campanhaId, id, mudancas) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo/${id}`, { method: 'PUT', body: mudancas }),
   apagarPistaDoGrupo: (campanhaId, id) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo/${id}`, { method: 'DELETE' }),
   criarMissao: async (campanhaId, missao) =>

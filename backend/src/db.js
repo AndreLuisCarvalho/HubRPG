@@ -264,6 +264,8 @@ async function iniciar() {
   // O som que o mestre está tocando para todos (id de um arquivo de áudio; null = nenhum)
   await adicionarColuna('campanhas', 'som_tocando', 'INTEGER');
   await adicionarColuna('campanhas', 'som_loop', 'INTEGER NOT NULL DEFAULT 0');   // 1 = repete até o mestre parar
+  // A ficha cuja imagem o mestre está mostrando na tela de todos (null = nenhuma)
+  await adicionarColuna('campanhas', 'vitrine_ficha', 'INTEGER');
   // Kits de dados da CONTA ({ kits, ativo, kit }): valem em todas as campanhas; os agentes da conta
   // levam uma cópia do kit em uso (ficha.dados.dado.kit), que é o que as outras telas leem
   await adicionarColuna('usuarios', 'dado', "TEXT DEFAULT ''");

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { createHttpClient } from '@ably/pubsub-server';
 import { db } from './db.js';
+import { assinaturaDaFoto } from './auth.js';
 
 /*
  * Tempo real com o Ably (ably.com).
@@ -157,6 +158,34 @@ rotasTempoReal.get('/campanhas/:campanhaId/som', async (req, res) => {
   const d = lerDados(arquivo.dados);
   const vePeloNome = req.papel === 'mestre' || (d.liberado && !(d.senha && !d.destrancado));
   res.json({ arquivoId: arquivo.id, titulo: vePeloNome ? arquivo.titulo : '', conteudo: arquivo.conteudo, loop: Boolean(c.som_loop) });
+});
+
+/*
+ * Imagem para todos: o mestre amplia a foto de uma ficha e aperta "Mostrar para todos"; ela abre em
+ * tela cheia em cada tela da campanha até o mestre fechar. O aviso vai sem a imagem; cada tela busca
+ * em GET /vitrine, que entrega só o nome e o link da foto (mesmo de uma ficha que o jogador não vê).
+ */
+rotasTempoReal.put('/campanhas/:campanhaId/vitrine', async (req, res) => {
+  if (req.papel !== 'mestre') return res.status(403).json({ erro: 'Só o mestre mostra para todos' });
+  const fichaId = Number(req.body?.fichaId) || null;
+  if (fichaId) {
+    const ficha = await db.get("SELECT id FROM fichas WHERE id = ? AND campanha_id = ? AND imagem <> ''", fichaId, req.campanhaId);
+    if (!ficha) return res.status(400).json({ erro: 'Essa ficha não tem foto' });
+  }
+  await db.run('UPDATE campanhas SET vitrine_ficha = ? WHERE id = ?', fichaId, req.campanhaId);
+  await publicar(req.campanhaId, { tabela: 'vitrine', id: fichaId, acao: fichaId ? 'mostrar' : 'fechar', origem: req.get('x-origem') ?? null });
+  res.status(204).end();
+});
+
+rotasTempoReal.get('/campanhas/:campanhaId/vitrine', async (req, res) => {
+  const c = await db.get('SELECT vitrine_ficha FROM campanhas WHERE id = ?', req.campanhaId);
+  const ficha = c?.vitrine_ficha && await db.get(
+    "SELECT id, nome, imagem_versao FROM fichas WHERE id = ? AND campanha_id = ? AND imagem <> ''",
+    c.vitrine_ficha, req.campanhaId,
+  );
+  if (!ficha) return res.json({ fichaId: null });
+  const imagem = `/api/fotos/${ficha.id}?v=${ficha.imagem_versao}&a=${assinaturaDaFoto(ficha.id, ficha.imagem_versao)}`;
+  res.json({ fichaId: ficha.id, nome: ficha.nome, imagem });
 });
 
 rotasTempoReal.get('/campanhas/:campanhaId/tempo-real', async (req, res) => {

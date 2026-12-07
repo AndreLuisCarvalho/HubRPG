@@ -158,6 +158,8 @@ export default function Arquivos({ campanha }) {
         </p>
       )}
 
+      {/* Os casos rolam juntos por dentro (a página não rola) */}
+      <div className={styles.casos}>
       {grupos.map(([caso, lista]) => (
         <section key={caso || '-'} className={styles.caso}>
           <h2>
@@ -173,6 +175,7 @@ export default function Arquivos({ campanha }) {
           </ul>
         </section>
       ))}
+      </div>
 
       <Modal
         aberto={Boolean(janela)}
