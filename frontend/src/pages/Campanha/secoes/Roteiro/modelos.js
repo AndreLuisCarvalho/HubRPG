@@ -165,7 +165,7 @@ export function missaoDoModelo(id) {
     cenas,
     revelacoes,
     pistas,
-    confronto: m.confronto,
+    confrontos: [{ ...m.confronto, cenaId: cenas.at(-1)?.id ?? null }],
     climax: m.climax,
   });
 }

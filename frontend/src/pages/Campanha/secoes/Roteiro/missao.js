@@ -7,7 +7,8 @@
  *   revelacoes: [{ id, texto }]                         o que os agentes precisam descobrir
  *   pistas:     [{ id, texto, cenaId, pericia, dt, revelacaoId }],
  *   npcs:       [{ id, fichaId, sabe, esconde, reacao }],
- *   confronto:  { nome, tatica, fichas: [ids], livro: [{ id, qtd }], combateId },
+ *   confrontos: [{ id, nome, tatica, cenaId, fichas: [ids], livro: [{ id, qtd }], combateId }],
+ *               (antes era um só, "confronto": vira o 1º da lista ao abrir)
  *   climax:     { texto, sucesso, fracasso, recompensas },
  * }
  */
@@ -20,11 +21,26 @@ export const ETAPAS = [
   { id: 'cenas', rotulo: 'Cenas', dica: 'Os lugares onde a investigação acontece. Cada cena pode ter um mapa e quem os agentes encontram lá.' },
   { id: 'pistas', rotulo: 'Pistas', dica: 'Primeiro o que os agentes precisam descobrir (revelações); depois as pistas que levam até cada uma.' },
   { id: 'npcs', rotulo: 'NPCs', dica: 'Quem sabe alguma coisa: o que conta, o que esconde e como reage aos agentes.' },
-  { id: 'confronto', rotulo: 'Confronto', dica: 'A ameaça e a luta. Monte o combate daqui e ele fica pronto na tela Combate.' },
+  { id: 'confronto', rotulo: 'Confronto', dica: 'As ameaças e as lutas da missão (quantas precisar). Monte cada combate daqui e ele fica pronto na tela Combate.' },
   { id: 'climax', rotulo: 'Clímax', dica: 'O fim da missão: o que acontece no clímax, as consequências e as recompensas.' },
 ];
 
+export const novoConfronto = (base = {}) => ({
+  id: novoId(), nome: '', tatica: '', cenaId: null, fichas: [], livro: [], combateId: null, ...base,
+});
+
+// Missões antigas tinham um confronto só: vira o 1º da lista (se tinha algo preenchido)
+function confrontosDe(dados) {
+  if (Array.isArray(dados.confrontos)) return dados.confrontos.map((c) => novoConfronto(c));
+  const antigo = dados.confronto;
+  const usado = antigo && (antigo.nome || antigo.tatica || antigo.fichas?.length || antigo.livro?.length || antigo.combateId);
+  return usado ? [novoConfronto({ ...antigo, id: 'confronto-1' })] : [];
+}
+
+const temAmeaca = (c) => c.fichas.length + c.livro.length > 0;
+
 export function dadosCompletos(dados = {}) {
+  const { confronto: _antigo, ...resto } = dados;
   return {
     resumo: '',
     sessoes: [],
@@ -32,9 +48,9 @@ export function dadosCompletos(dados = {}) {
     revelacoes: [],
     pistas: [],
     npcs: [],
-    ...dados,
+    ...resto,
+    confrontos: confrontosDe(dados),
     gancho: { texto: '', objetivo: '', notas: '', ...dados.gancho },
-    confronto: { nome: '', tatica: '', fichas: [], livro: [], combateId: null, ...dados.confronto },
     climax: { texto: '', sucesso: '', fracasso: '', recompensas: '', ...dados.climax },
   };
 }
@@ -46,7 +62,7 @@ export function etapasFeitas(d) {
     cenas: d.cenas.some((c) => c.nome.trim()),
     pistas: d.pistas.some((p) => p.texto.trim()),
     npcs: d.npcs.length > 0,
-    confronto: d.confronto.fichas.length + d.confronto.livro.length > 0,
+    confronto: d.confrontos.some(temAmeaca),
     climax: Boolean(d.climax.texto.trim()),
   };
 }
@@ -79,8 +95,12 @@ export function pendencias(d) {
   d.pistas.filter((p) => !p.revelacaoId).forEach((p) => add('pistas', `A pista "${p.texto || 'sem texto'}" não leva a nenhuma revelação.`));
   d.pistas.filter((p) => p.pericia && !p.dt).forEach((p) => add('pistas', `Falta a DT da pista "${p.texto || 'sem texto'}".`));
   if (!d.npcs.length) add('npcs', 'Nenhum NPC na missão (alguém precisa saber de algo).');
-  if (d.confronto.fichas.length + d.confronto.livro.length === 0) add('confronto', 'Escolha a ameaça do confronto.');
-  else if (!d.confronto.combateId) add('confronto', 'Monte o combate para ele ficar pronto na tela Combate.');
+  if (!d.confrontos.length) add('confronto', 'Nenhum confronto na missão.');
+  d.confrontos.forEach((c, n) => {
+    const nome = c.nome || `Confronto ${n + 1}`;
+    if (!temAmeaca(c)) add('confronto', `Escolha as ameaças de "${nome}".`);
+    else if (!c.combateId) add('confronto', `Monte o combate de "${nome}" para ele ficar pronto na tela Combate.`);
+  });
   if (!d.climax.texto.trim()) add('climax', 'Escreva o clímax.', true);
   if (!d.climax.recompensas.trim()) add('climax', 'Defina as recompensas (NEX, itens, Prestígio).');
   return lista;

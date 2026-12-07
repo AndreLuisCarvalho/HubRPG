@@ -48,6 +48,8 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
   const cena = d.cenas.find((c) => c.id === d.mesa.cenaAtual) ?? null;
   const encontradas = new Set(d.mesa.encontradas);
   const pistasDaCena = d.pistas.filter((p) => p.cenaId === cena?.id);
+  const montados = d.confrontos.filter((c) => c.combateId);
+  const combatesDaCena = montados.filter((c) => c.cenaId === cena?.id);
   const pistasSoltas = d.pistas.filter((p) => !d.cenas.some((c) => c.id === p.cenaId));
   const totalAchadas = d.pistas.filter((p) => encontradas.has(p.id)).length;
 
@@ -119,9 +121,12 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
           <b>{missao.nome}</b>
         </div>
         <span className={styles.placar} title="Pistas encontradas">{totalAchadas}/{d.pistas.length} pistas</span>
-        {d.confronto.combateId && (
-          <Link to={`../combate?abrir=${d.confronto.combateId}`} className={styles.combate}>✸ Combate</Link>
-        )}
+        {/* Um botão para cada combate montado */}
+        {montados.map((c, n) => (
+          <Link key={c.id} to={`../combate?abrir=${c.combateId}`} className={styles.combate} title={c.tatica || undefined}>
+            ✸ {c.nome || `Combate ${n + 1}`}
+          </Link>
+        ))}
         <button type="button" className={styles.encerrar} onClick={() => setEncerrando(rascunhoDaSessao(missao, d))} title="Gerar o resumo da sessão e salvar em Sessões">
           ■ Encerrar sessão
         </button>
@@ -209,6 +214,17 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
                       );
                     })}
                   </ul>
+                </div>
+              )}
+
+              {combatesDaCena.length > 0 && (
+                <div className={styles.bloco}>
+                  <h3>Combates desta cena</h3>
+                  <div className={styles.combatesCena}>
+                    {combatesDaCena.map((c, n) => (
+                      <Link key={c.id} to={`../combate?abrir=${c.combateId}`} className={styles.combate}>✸ {c.nome || `Combate ${n + 1}`}</Link>
+                    ))}
+                  </div>
                 </div>
               )}
 
