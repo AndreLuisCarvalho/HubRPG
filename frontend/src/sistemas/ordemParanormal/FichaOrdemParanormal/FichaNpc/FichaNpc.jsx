@@ -59,11 +59,13 @@ export default function FichaNpc({ ficha, onAlterarDados, onAlterarFicha }) {
       <FiltroTraco />
 
       {/* ---------- Identidade ---------- */}
-      <Painel className={styles.identidade}>
+      <Painel className={styles.identidade} classeCorpo={styles.rola}>
         <span className={styles.selo}>NPC</span>
         <div className={styles.quem}>
           <EscolherFoto
             imagem={ficha.imagem}
+            fichaId={ficha.id}
+            nome={ficha.nome}
             inicial={ficha.nome.charAt(0)}
             onEscolher={(imagem) => onAlterarFicha?.({ imagem })}
             tamanho={72}
@@ -111,7 +113,7 @@ export default function FichaNpc({ ficha, onAlterarDados, onAlterarFicha }) {
       </Painel>
 
       {/* ---------- Combate resumido ---------- */}
-      <Painel rotulo="Combate" className={styles.combate}>
+      <Painel rotulo="Combate" className={styles.combate} classeCorpo={styles.rola}>
         <div className={styles.numeros}>
           <div className={styles.numero}>
             <span>PV</span>
@@ -161,17 +163,23 @@ export default function FichaNpc({ ficha, onAlterarDados, onAlterarFicha }) {
         <section className={styles.lista}>
           <h3>Perícias principais</h3>
           {npc.pericias.length === 0 && <p className={styles.vazio}>Nenhuma perícia em destaque.</p>}
-          {npc.pericias.map((p, i) => (
-            <div key={p.id} className={styles.pericia}>
-              <BotaoRolar
-                pedido={pedidoTeste(nomePericia(p.id), 'Teste de perícia', `1d20${p.bonus < 0 ? '' : '+'}${p.bonus}`)}
-                rolar={rolar}
-              />
+          {npc.pericias.map((p, i) => {
+            const pedido = pedidoTeste(nomePericia(p.id), 'Teste de perícia', `1d20${p.bonus < 0 ? '' : '+'}${p.bonus}`);
+            return (
+            // Clicar em qualquer ponto da linha rola (menos no contador e no ×, que têm função própria)
+            <div
+              key={p.id}
+              className={styles.pericia}
+              title={`Rolar ${nomePericia(p.id)}`}
+              onClick={(e) => { if (!e.target.closest('button, input, label, select')) rolar(pedido); }}
+            >
+              <BotaoRolar pedido={pedido} rolar={rolar} />
               <span>{nomePericia(p.id)}</span>
               <Contador valor={p.bonus} onMudar={(bonus) => mudarPericia(i, { bonus })} min={-10} max={40} rotulo={`Bônus de ${nomePericia(p.id)}`} />
               <button type="button" className={styles.remover} onClick={() => removerPericia(i)} aria-label={`Remover ${nomePericia(p.id)}`}>×</button>
             </div>
-          ))}
+            );
+          })}
           {livres.length > 0 && (
             <Seletor
               className={styles.novaPericia}

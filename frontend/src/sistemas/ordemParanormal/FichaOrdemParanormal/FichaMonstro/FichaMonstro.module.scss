@@ -5,17 +5,46 @@
 .monstro {
   --el: var(--cor);
   position: relative;
-  flex: 1 0 auto;
+  flex: 1 1 0;      // ocupa a altura que sobra na tela, sem passar dela (a página não rola)
+  min-height: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
   align-items: stretch;   // painéis da mesma linha com a mesma altura (bordas alinhadas)
   gap: 14px;
 
-  @media (max-width: 1200px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  @include celular { grid-template-columns: 1fr; align-items: start; gap: 10px; }
+  // Médio: identificação à esquerda; combate e paranormal empilhados à direita
+  @media (max-width: 1200px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-areas: 'id combate' 'id paranormal';
+    .identificacao { grid-area: id; }
+    .combate { grid-area: combate; }
+    .paranormal { grid-area: paranormal; }
+  }
+  @include celular {
+    flex: none;
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+    grid-template-areas: none;
+    align-items: start;
+    gap: 10px;
+    .identificacao, .combate, .paranormal { grid-area: auto; }
+  }
 }
 
 .painel { gap: 14px; }
+
+// O conteúdo de cada painel rola por dentro (a moldura fica parada)
+.rola {
+  gap: 14px;
+  overflow-y: auto;
+  margin-right: -10px;
+  padding-right: 10px;
+  padding-top: 8px;   // espaço para o selo dos cartões e a fita do enigma
+
+  @include celular { overflow: visible; margin-right: 0; padding-right: 0; }
+}
 
 /* ---------- Identificação ---------- */
 // Faixa na cor do elemento, como o cabeçalho vermelho das fichas do livro
@@ -248,10 +277,29 @@
   input { height: 34px; }
 }
 
-// Enigma de Medo: caixa escura com borda tracejada (como o quadro preto do livro)
+// Enigma de Medo: um bilhete preso com fita, levemente torto
 .enigma {
-  padding: 12px;
+  position: relative;
+  margin-top: 8px;
+  padding: 16px 12px 12px;
   border: 1px dashed color-mix(in srgb, var(--el) 60%, transparent);
-  border-radius: 3px;
-  background: rgba(0, 0, 0, 0.3);
+  border-radius: 2px;
+  background:
+    linear-gradient(180deg, rgba(217, 211, 196, 0.05), transparent 70%),
+    rgba(0, 0, 0, 0.3);
+  transform: rotate(-0.4deg);
+
+  // A fita
+  &::before {
+    content: '';
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    width: 64px;
+    height: 16px;
+    background: rgba(217, 211, 196, 0.18);
+    border-left: 1px dashed rgba(217, 211, 196, 0.3);
+    border-right: 1px dashed rgba(217, 211, 196, 0.3);
+    transform: translateX(-50%) rotate(-3deg);
+  }
 }

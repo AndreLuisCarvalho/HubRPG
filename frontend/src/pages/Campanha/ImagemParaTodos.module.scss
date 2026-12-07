@@ -1,0 +1,53 @@
+@use '../../styles/mixins' as *;
+
+// Tela cheia, fundo escuro: só a foto presa com clipe no meio
+.vitrine {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+
+  &::backdrop { background: rgba(6, 6, 8, 0.86); }
+}
+
+.palco {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 22px;
+  min-height: 100%;
+  padding: 24px;
+  animation: entrar 0.35s ease-out both;
+}
+
+.quem {
+  @include fonte-ficha;
+  font-size: 0.78rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+}
+
+.fechar {
+  padding: 8px 18px;
+  border: 1px solid var(--tinta-linha);
+  border-radius: 2px;
+  background: none;
+  color: var(--texto);
+  @include fonte-ficha;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+
+  &:hover { border-color: var(--tinta); background: var(--tinta-fraca); }
+}
+
+@keyframes entrar {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}

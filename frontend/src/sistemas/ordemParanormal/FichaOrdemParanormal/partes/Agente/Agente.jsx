@@ -142,6 +142,8 @@ export default function Agente({ ficha, onAlterarDados, onAlterarFicha, classNam
         <EscolherFoto
           className={styles.avatar}
           imagem={ficha.imagem}
+          fichaId={ficha.id}
+          nome={ficha.nome}
           inicial={ficha.nome.charAt(0)}
           onEscolher={(imagem) => onAlterarFicha?.({ imagem })}
         />

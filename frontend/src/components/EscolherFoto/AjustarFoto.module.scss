@@ -1,0 +1,76 @@
+@use '../../styles/mixins' as *;
+
+.ajuste {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
+// O círculo de enquadramento: o que fica dentro dele é a foto salva
+.janela {
+  position: relative;
+  width: var(--janela);
+  height: var(--janela);
+  overflow: hidden;
+  border-radius: 50%;
+  background: #0d0e10;
+  box-shadow:
+    0 0 0 1px var(--tinta-linha),
+    0 0 0 4px #141518,
+    0 0 0 5px var(--tinta-fraca);
+  cursor: grab;
+  touch-action: none;   // no celular, arrastar move a foto (não a página)
+  user-select: none;
+
+  &:active { cursor: grabbing; }
+
+  img {
+    position: absolute;
+    max-width: none;
+    pointer-events: none;
+  }
+}
+
+.dica {
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  color: var(--texto-suave);
+
+  input { flex: 1; accent-color: var(--tinta); }
+}
+
+.botoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+
+  button {
+    padding: 7px 14px;
+    border-radius: 3px;
+    @include fonte-ficha;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+}
+
+.cancelar {
+  border: 1px solid var(--borda);
+  background: none;
+  color: var(--texto-suave);
+}
+
+.salvar {
+  border: 1px solid var(--tinta-linha);
+  background: var(--tinta-fraca);
+  color: var(--texto);
+
+  &:disabled { opacity: 0.5; cursor: default; }
+}

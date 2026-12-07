@@ -1,0 +1,58 @@
+@use '../../styles/mixins' as *;
+
+// Papel claro em volta da foto (borda de baixo mais larga, onde vai o nome), um pouco torto
+.foto {
+  position: relative;
+  display: grid;
+  width: min(72vmin, 440px);
+  padding: 12px 12px 0;
+  background:
+    radial-gradient(120% 90% at 30% 20%, rgba(255, 255, 255, 0.08), transparent 60%),
+    linear-gradient(170deg, #d8cfba, #c3b79c);
+  border-radius: 2px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6), 0 2px 0 rgba(0, 0, 0, 0.25);
+  transform: rotate(-1.8deg);
+
+  img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    background: #121110;
+    filter: sepia(0.25) contrast(1.05);
+  }
+
+  figcaption {
+    padding: 10px 6px 14px;
+    color: #2a241b;
+    @include fonte-titulo;
+    font-size: clamp(1.3rem, 3.6vmin, 2rem);
+    letter-spacing: 0.04em;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+// O clipe de metal prendendo a foto no papel (duas voltas de arame)
+.clipe {
+  position: absolute;
+  top: -18px;
+  left: 28px;
+  width: 18px;
+  height: 52px;
+  border: 3px solid #a9a9a3;
+  border-radius: 10px;
+  box-shadow: 1px 2px 3px rgba(0, 0, 0, 0.45);
+  transform: rotate(4deg);
+  z-index: 1;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 6px 3px 12px;
+    border: 3px solid #bdbdb6;
+    border-top: 0;
+    border-radius: 0 0 8px 8px;
+  }
+}

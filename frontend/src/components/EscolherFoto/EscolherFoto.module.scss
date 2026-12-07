@@ -6,6 +6,8 @@
   flex: none;
   display: grid;
   place-items: center;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
   background: #17181b;
   box-shadow:
@@ -32,7 +34,7 @@
     pointer-events: none;
   }
 
-  &:focus-within { outline: 1px solid var(--cor); outline-offset: 6px; }
+  &:focus-within, &:focus-visible { outline: 1px solid var(--cor); outline-offset: 6px; }
 
   &:hover .selo { border-color: var(--cor); }
 }
@@ -66,4 +68,56 @@
     stroke-width: 1.8;
     stroke-linejoin: round;
   }
+}
+
+/* ---------- Foto ampliada ---------- */
+.caixaAmpliada { overflow: visible; }
+
+.ampliada {
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+  padding-top: 18px;   // espaço para o clipe
+}
+
+.fotoAmpliada { width: min(64vmin, 380px); }
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+
+  button, .trocar {
+    position: relative;
+    padding: 7px 14px;
+    border: 1px solid var(--tinta-linha, rgba(217, 211, 196, 0.38));
+    border-radius: 2px;
+    background: none;
+    color: var(--texto);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 0.86rem;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+
+    &:hover { border-color: var(--tinta, #d9d3c4); background: var(--tinta-fraca, rgba(217, 211, 196, 0.16)); }
+  }
+
+  // O input do "Trocar foto" fica escondido; o rótulo abre o seletor
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .trocar:focus-within { outline: 1px solid var(--cor); outline-offset: 2px; }
+}
+
+// "Mostrar para todos": o botão principal
+.acoes .mostrar {
+  border-color: var(--tinta, #d9d3c4);
+  background: var(--tinta-fraca, rgba(217, 211, 196, 0.16));
+  font-weight: 600;
 }
