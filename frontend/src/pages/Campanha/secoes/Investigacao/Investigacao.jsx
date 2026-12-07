@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Seletor from '../../../../components/Seletor/Seletor';
 import { api } from '../../../../services/api';
 import { useAoMudar } from '../../../../services/tempoReal';
+import CenasDoMestre from './CenasDoMestre';
 import styles from './Investigacao.module.scss';
 
 // Um giro de leve em cada papel (sempre o mesmo para a mesma pista)
@@ -28,6 +29,15 @@ export default function Investigacao({ campanha }) {
   const [missaoId, setMissaoId] = useState(null);
   const [paraEquipe, setParaEquipe] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  // Mestre: a coluna da direita tem duas abas, o caderno "Só eu" e as tabelas de cena
+  const mestre = campanha.papel === 'mestre';
+  const [lateral, setLateral] = useState('cenas');
+  const [agentes, setAgentes] = useState([]);
+
+  useEffect(() => {
+    if (!mestre) return;
+    api.listarFichas(campanha.id, 'jogador').then(setAgentes).catch(() => {});
+  }, [mestre, campanha.id]);
 
   const carregar = useCallback(() => {
     api.investigacao(campanha.id).then(setQuadro).catch((e) => setErro(e.message));
@@ -165,7 +175,17 @@ export default function Investigacao({ campanha }) {
           </div>
         )}
 
-        {/* Painel "Só eu": o caderno de quem está vendo */}
+        <div className={styles.lateral}>
+        {mestre && (
+          <div className={styles.abasLateral} role="tablist" aria-label="Painel">
+            <button type="button" role="tab" aria-selected={lateral === 'cenas'} onClick={() => setLateral('cenas')}>🎲 Cenas</button>
+            <button type="button" role="tab" aria-selected={lateral === 'notas'} onClick={() => setLateral('notas')}>🔒 Só eu <small>{minhas.length}</small></button>
+          </div>
+        )}
+        {mestre && lateral === 'cenas' ? (
+          <CenasDoMestre campanhaId={campanha.id} agentes={agentes} />
+        ) : (
+        /* Painel "Só eu": o caderno de quem está vendo */
         <aside className={styles.caderno} aria-label="Minhas notas">
           <h2>🔒 Só eu <small>{minhas.length}</small></h2>
           <p className={styles.dicaCaderno}>Ninguém mais vê estas notas, nem o mestre.</p>
@@ -186,6 +206,8 @@ export default function Investigacao({ campanha }) {
             </ul>
           )}
         </aside>
+        )}
+        </div>
       </div>
     </section>
   );
