@@ -1,0 +1,98 @@
+.medo {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+
+  button { font: inherit; cursor: pointer; }
+}
+
+// SAN 0 com as regras de medo: faixa de aviso
+.aviso {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, #4ea1ff 55%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, #4ea1ff 10%, var(--fundo));
+
+  header { display: grid; gap: 2px; }
+  header b { font-size: 0.9rem; }
+  header small, .dica { font-size: 0.74rem; color: var(--texto-suave); line-height: 1.35; }
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  button {
+    padding: 6px 10px;
+    border: 1px solid var(--borda);
+    border-radius: 4px;
+    background: var(--superficie);
+    color: var(--texto);
+    font-size: 0.8rem;
+  }
+
+  .rolar { border-color: #4ea1ff; background: color-mix(in srgb, #4ea1ff 25%, var(--fundo)); font-weight: 700; }
+}
+
+.efeitos {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    padding: 8px 10px;
+    border-left: 3px solid #4ea1ff;
+    border-radius: 2px;
+    background: var(--fundo);
+
+    div { display: grid; gap: 3px; flex: 1; }
+    b { font-size: 0.86rem; }
+    p { font-size: 0.8rem; line-height: 1.35; }
+    small { font-size: 0.7rem; color: var(--texto-suave); }
+
+    > button { padding: 0 4px; border: 0; background: none; color: var(--texto-suave); }
+  }
+}
+
+.extra { color: #ff9b9b; }
+
+.ferimentos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ferida {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 3px 8px;
+  border: 1px solid color-mix(in srgb, #e5484d 60%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, #e5484d 14%, transparent);
+  font-size: 0.76rem;
+
+  button { padding: 0 4px; border: 0; background: none; color: var(--texto-suave); }
+}
+
+.ferir {
+  padding: 3px 9px;
+  border: 1px dashed var(--borda);
+  border-radius: 12px;
+  background: none;
+  color: var(--texto-suave);
+  font-size: 0.74rem;
+
+  &:hover { color: var(--texto); border-color: var(--texto-suave); }
+}
+
+.resultado { font-size: 0.74rem; color: var(--tinta); }

@@ -35,7 +35,7 @@ function limparEnquadre(e) {
  * lista do menu trazia o fundo (até ~4 MB num GIF) de TODAS as campanhas a cada vez que se abria.
  */
 const COLUNAS = `c.id, c.nome, c.sistema, c.sistema_id, c.descricao, c.cor, c.status, c.tema, c.enquadre, c.codigo, c.endereco,
-  c.criado_em, c.foco_mapa, c.imagem_versao, c.mapa_versao,
+  c.criado_em, c.foco_mapa, c.imagem_versao, c.mapa_versao, c.regras_medo,
   CASE WHEN c.imagem IS NULL OR c.imagem = '' THEN 0 ELSE 1 END AS tem_banner,
   CASE WHEN c.mapa IS NULL OR c.mapa = '' THEN 0 ELSE 1 END AS tem_mapa`;
 
@@ -48,6 +48,8 @@ function paraOSite({ codigo, tem_banner: temBanner, tem_mapa: temMapa, imagem_ve
     mapa: temMapa ? linkDaCapa(c.id, 'fundo', vMapa) : '',
     tem_fundo: Boolean(temMapa),
     enquadre: lerEnquadre(c.enquadre),
+    // Sobrevivendo ao Horror: com SAN 0, efeitos de medo no lugar do "enlouquecendo"
+    regras_medo: Boolean(c.regras_medo),
     ...(c.papel === 'mestre' && { codigo }),
   };
 }
@@ -155,10 +157,10 @@ router.put('/:id', exigirMestre, async (req, res) => {
   await db.run(
     `UPDATE campanhas
      SET nome = ?, sistema = ?, sistema_id = ?, descricao = ?, imagem = ?, imagem_versao = ?, mapa = ?, mapa_versao = ?,
-         cor = ?, status = ?, tema = ?, enquadre = ?
+         cor = ?, status = ?, tema = ?, enquadre = ?, regras_medo = ?
      WHERE id = ?`,
     c.nome, c.sistema, c.sistema_id, c.descricao, banner.imagem, banner.versao, fundo.imagem, fundo.versao,
-    c.cor, c.status, c.tema, enquadre, atual.id,
+    c.cor, c.status, c.tema, enquadre, c.regras_medo ? 1 : 0, atual.id,
   );
 
   res.json(await buscarCampanha(atual.id, 'mestre'));

@@ -266,6 +266,8 @@ async function iniciar() {
   await adicionarColuna('campanhas', 'som_loop', 'INTEGER NOT NULL DEFAULT 0');   // 1 = repete até o mestre parar
   // A ficha cuja imagem o mestre está mostrando na tela de todos (null = nenhuma)
   await adicionarColuna('campanhas', 'vitrine_ficha', 'INTEGER');
+  // Sobrevivendo ao Horror: regras de medo ligadas pelo mestre (1) no lugar de Insanidade & Loucura
+  await adicionarColuna('campanhas', 'regras_medo', 'INTEGER NOT NULL DEFAULT 0');
   // Kits de dados da CONTA ({ kits, ativo, kit }): valem em todas as campanhas; os agentes da conta
   // levam uma cópia do kit em uso (ficha.dados.dado.kit), que é o que as outras telas leem
   await adicionarColuna('usuarios', 'dado', "TEXT DEFAULT ''");

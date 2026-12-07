@@ -73,7 +73,7 @@ export default function DetalheFicha({ campanha }) {
       {sistema ? (
         // A ficha do sistema é carregada sob demanda (arquivo separado)
         <Suspense fallback={<p className={styles.aviso}>Carregando ficha…</p>}>
-          <sistema.Ficha ficha={ficha} onAlterarDados={alterarDados} onAlterarFicha={alterarFicha} mestre={campanha.papel === 'mestre'} />
+          <sistema.Ficha ficha={ficha} onAlterarDados={alterarDados} onAlterarFicha={alterarFicha} mestre={campanha.papel === 'mestre'} regrasMedo={Boolean(campanha.regras_medo)} />
         </Suspense>
       ) : (
         <p className={styles.aviso}>

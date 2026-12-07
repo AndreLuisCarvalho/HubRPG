@@ -24,7 +24,7 @@ const RAIO_NEX = 44;
 const VOLTA_NEX = 2 * Math.PI * RAIO_NEX;
 
 // estagio (sobrevivente): o núcleo mostra o estágio (1–5) no lugar do NEX
-export default function CirculoAtributos({ atributos = {}, onAlterar, nex = 5, onAlterarNex, estagio, onAlterarEstagio }) {
+export default function CirculoAtributos({ atributos = {}, feridos = {}, onAlterar, nex = 5, onAlterarNex, estagio, onAlterarEstagio }) {
   const [editando, setEditando] = useState(false);
   const { rolar } = useRolagem();
 
@@ -100,9 +100,9 @@ export default function CirculoAtributos({ atributos = {}, onAlterar, nex = 5, o
                 <button
                   type="button"
                   className={styles.rolarAtributo}
-                  onClick={() => rolar(pedidoAtributo(id, atributos[id] ?? 0))}
-                  aria-label={`Rolar ${atributo.nome} (${formulaDoAtributo(atributos[id] ?? 0)})`}
-                  title={`Rolar ${atributo.nome}: ${formulaDoAtributo(atributos[id] ?? 0)}`}
+                  onClick={() => rolar(pedidoAtributo(id, (atributos[id] ?? 0) - (feridos[id] ?? 0)))}
+                  aria-label={`Rolar ${atributo.nome} (${formulaDoAtributo((atributos[id] ?? 0) - (feridos[id] ?? 0))})`}
+                  title={`Rolar ${atributo.nome}: ${formulaDoAtributo((atributos[id] ?? 0) - (feridos[id] ?? 0))}${feridos[id] ? ' (ferido)' : ''}`}
                 />
               )}
 
