@@ -4,7 +4,7 @@ import Seletor from '../../../../components/Seletor/Seletor';
 import { api } from '../../../../services/api';
 import { PERICIAS } from '../../../../sistemas/ordemParanormal/modelo';
 import { carregarLivros } from '../Combate/acoesCombate';
-import { COMBATE_NOVO, copiasDoLivro, daFicha } from '../Combate/regrasCombate';
+import { COMBATE_NOVO, copiasDoLivro, daFicha, entrarComFicha } from '../Combate/regrasCombate';
 import {
   dadosCompletos, ETAPAS, etapasFeitas, novoConfronto, novoId, pendencias, PISTAS_POR_REVELACAO, pistasPorRevelacao,
 } from './missao';
@@ -568,7 +568,10 @@ function CartaoConfronto({ c, n, campo, onTirar, livro, cenas, campanha, fichas,
     setMontando(true);
     try {
       let participantes = jogadores.map((f) => daFicha(f, 'agentes'));
-      participantes = [...participantes, ...c.fichas.map((id) => daFicha({ id }, 'ameacas'))];
+      for (const id of c.fichas) {
+        const ficha = fichas.find((f) => f.id === id) ?? { id };
+        participantes = [...participantes, ...entrarComFicha(ficha, Math.max(1, Number(c.quantos?.[id]) || 1), participantes)];
+      }
       for (const { id, qtd } of c.livro) {
         const m = livro?.[id];
         if (m) participantes = [...participantes, ...copiasDoLivro(m, Math.max(1, Number(qtd) || 1), participantes)];
@@ -605,6 +608,27 @@ function CartaoConfronto({ c, n, campo, onTirar, livro, cenas, campanha, fichas,
         <textarea rows={3} value={c.tatica} onChange={(e) => campo('tatica', e.target.value)} />
       </label>
       <EscolherFichas rotulo="Ameaças das fichas (NPCs e monstros)" fichas={fichas} escolhidas={c.fichas} onMudar={(ids) => campo('fichas', ids)} />
+      {/* Quantos de cada ficha: 2 ou mais entram como cópias (Biscoito 1, 2…), cada uma com a própria vida */}
+      {c.fichas.length > 0 && (
+        <div className={styles.campo}>
+          <span>Quantos de cada <small>(2 ou mais: cópias com vida própria, agem juntas na iniciativa)</small></span>
+          {c.fichas.map((id) => (
+            <div key={id} className={styles.criatura}>
+              <b>{fichas.find((f) => f.id === id)?.nome ?? 'Ficha'}</b>
+              <label>
+                <small>Quantos</small>
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={c.quantos?.[id] ?? 1}
+                  onChange={(e) => campo('quantos', { ...c.quantos, [id]: e.target.value })}
+                />
+              </label>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className={styles.campo}>
         <span>Criaturas do livro</span>

@@ -6,6 +6,8 @@
  *   rodada, vez (id do participante da vez),
  *   participantes: [{ id, lado: 'agentes' | 'ameacas', iniciativa, oculto,
  *                     fichaId }                                   ← ficha da campanha (o PV mora nela)
+ *                   | { fichaId, copia: true, grupo, numero, pv, pvMax }  ← cópia de uma ficha de monstro/NPC
+ *                       (ex.: 6 Biscoitos da mesma ficha: cada um com o próprio PV; o resto vem da ficha)
  *                   | { catalogo, nome, pv, pvMax, defesa, iniciativaFormula }  ← cópia do livro
  *   ],
  * }
@@ -91,6 +93,33 @@ export function daFicha(ficha, lado) {
   return { id: novoId(), lado, fichaId: ficha.id, iniciativa: null, oculto: false };
 }
 
+// Vida máxima de uma ficha de monstro ou NPC simples (o que a cópia recebe ao nascer)
+function pvMaximoDaFicha(dados = {}) {
+  if (ehMonstro(dados)) return dados.pvMax ?? 0;
+  return dados.npc?.pvMax ?? 10;
+}
+
+/**
+ * Cópias de uma ficha de monstro/NPC: "Biscoito 1", "Biscoito 2"… cada uma com o próprio PV.
+ * Todas são do mesmo grupo (continuando a numeração e o grupo que já estão na luta):
+ * o grupo rola a iniciativa uma vez só e age em sequência.
+ */
+export function copiasDaFicha(ficha, quantidade, participantes, lado = 'ameacas') {
+  const ja = participantes.filter((p) => p.copia && p.fichaId === ficha.id);
+  const grupo = ja[0]?.grupo ?? novoId();
+  let numero = ja.length ? Math.max(...ja.map((p) => p.numero ?? 0)) : 0;
+  const pvMax = pvMaximoDaFicha(ficha.dados);
+  return Array.from({ length: quantidade }, () => {
+    numero += 1;
+    return { id: novoId(), lado, fichaId: ficha.id, copia: true, grupo, numero, pv: pvMax, pvMax, iniciativa: null, oculto: false };
+  });
+}
+
+/** Ficha → participantes: 1 = a própria ficha (o PV mora nela); 2 ou mais = cópias com PV próprio */
+export const entrarComFicha = (ficha, quantidade, participantes, lado = 'ameacas') => (
+  quantidade > 1 && ficha.tipo !== 'jogador' ? copiasDaFicha(ficha, quantidade, participantes, lado) : [daFicha(ficha, lado)]
+);
+
 // Cópias numeradas: "Zumbi de Sangue 1", "Zumbi de Sangue 2"… continuando a numeração que já existe
 export function copiasDoLivro(monstro, quantidade, participantes) {
   const existentes = participantes.filter((p) => p.catalogo === monstro.id).map((p) => p.numero ?? 0);
@@ -136,6 +165,22 @@ export function verParticipante(p, fichas) {
   if (!ficha) return { nome: 'Ficha apagada', imagem: '', recursos: [], defesa: '—', formula: '1d20', perdida: true };
   const { dados } = ficha;
   const agente = !ehMonstro(dados) && !ehNpcSimples(dados);
+  // Cópia de ficha: o PV é dela; nome, defesa, ataques e ações vêm da ficha
+  if (p.copia) {
+    const pvMax = p.pvMax ?? pvMaximoDaFicha(dados);
+    return {
+      nome: `${ficha.nome} ${p.numero ?? ''}`.trim(),
+      imagem: ficha.imagem,
+      elemento: ehMonstro(dados) ? dados.elemento : '',
+      recursos: [{ id: 'pv', sigla: 'PV', nome: 'Vida', cor: '#d42a3c', atual: p.pv ?? pvMax, maximo: pvMax, temporario: 0 }],
+      defesa: defesaDaFicha(dados),
+      formula: formulaDeIniciativa(dados),
+      tipo: ficha.tipo,
+      resumo: resumo(dados),
+      contagens: null,
+      estilo: dados.dado,
+    };
+  }
   return {
     nome: ficha.nome,
     imagem: ficha.imagem,
@@ -187,6 +232,42 @@ export function rolarIniciativaCompleta(formula) {
 /** Dá iniciativa a quem ainda não tem (quem entra na luta rola na hora) */
 export const comIniciativa = (p, fichas) => (p.iniciativa != null ? p : { ...p, ...rolarIniciativaCompleta(verParticipante(p, fichas).formula) });
 
+/**
+ * A iniciativa que um membro de grupo recebe a partir da do grupo: o mesmo valor e bônus, e um
+ * desempate que mantém a ordem das cópias (1, 2, 3…) uma logo atrás da outra.
+ */
+const daIniciativaDoGrupo = (p, r) => ({
+  iniciativa: r.iniciativa,
+  iniRolagem: r.iniRolagem ? { ...r.iniRolagem, sorte: (r.iniRolagem.sorte ?? 0.5) - (p.numero ?? 0) * 1e-6 } : null,
+});
+
+/**
+ * Rola para quem precisa (deveRolar), uma vez por grupo de cópias: quem é do mesmo grupo de alguém
+ * que já tem iniciativa (na lista ou em "ja") recebe a mesma. Devolve a lista nova.
+ */
+export function rolarIniciativas(lista, fichas, deveRolar = (p) => p.iniciativa == null, ja = []) {
+  const doGrupo = {};
+  for (const p of [...ja, ...lista]) {
+    if (p.grupo && p.iniciativa != null && !deveRolar(p) && !doGrupo[p.grupo]) doGrupo[p.grupo] = p;
+  }
+  return lista.map((p) => {
+    if (!deveRolar(p)) return p;
+    if (p.grupo) {
+      if (!doGrupo[p.grupo]) doGrupo[p.grupo] = { ...p, ...rolarIniciativaCompleta(verParticipante(p, fichas).formula) };
+      return { ...p, ...daIniciativaDoGrupo(p, doGrupo[p.grupo]) };
+    }
+    return { ...p, ...rolarIniciativaCompleta(verParticipante(p, fichas).formula) };
+  });
+}
+
+/** Nova iniciativa (rolada ou digitada) para um participante — e para o grupo inteiro dele */
+export function mudarIniciativaDoGrupo(participantes, alvo, nova) {
+  return participantes.map((x) => {
+    if (alvo.grupo && x.grupo === alvo.grupo) return { ...x, ...daIniciativaDoGrupo(x, nova) };
+    return x.id === alvo.id ? { ...x, ...nova } : x;
+  });
+}
+
 /* ---------- Recursos ---------- */
 
 /**
@@ -206,8 +287,11 @@ export function mudarRecursoDaFicha(dados, id, delta) {
   return definirAtual(dados, id, atual + delta);
 }
 
-/** Mesma coisa para uma cópia do livro (o PV mora no próprio participante) */
-export const mudarPvDaCopia = (p, delta) => ({ ...p, pv: limitar(p.pv + delta, 0, p.pvMax) });
+/** Mesma coisa para uma cópia (do livro ou de ficha): o PV mora no próprio participante */
+export const mudarPvDaCopia = (p, delta) => ({ ...p, pv: limitar((p.pv ?? p.pvMax ?? 0) + delta, 0, p.pvMax ?? 0) });
+
+/** O PV deste participante mora nele mesmo (cópia do livro ou de ficha)? */
+export const pvNoParticipante = (p) => Boolean(p.catalogo || p.copia);
 
 const limitar = (v, min, max) => Math.min(Math.max(v, min), max);
 

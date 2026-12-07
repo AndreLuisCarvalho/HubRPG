@@ -33,7 +33,8 @@ import { baseDe, carregarLivros, cartasDaMao, miraDaCarta } from './acoesCombate
 import { condicaoPorId, venceu } from './condicoes';
 import {
   agentesCaidos, ameacasDerrotadas, comecar, comoCaiu, estadoAproximado, sortearDerrota, sortearVitoria, inserirNaOrdem, mover, mudarPvDaCopia, mudarRecursoDaFicha, novoId,
-  ordenarPorIniciativa, passarVez, remover, rolarIniciativaCompleta, comIniciativa, verParticipante,
+  ordenarPorIniciativa, passarVez, remover, rolarIniciativaCompleta, verParticipante,
+  mudarIniciativaDoGrupo, pvNoParticipante, rolarIniciativas,
 } from './regrasCombate';
 import styles from './Combate.module.scss';
 import estilo from './Arena.module.scss';
@@ -264,7 +265,7 @@ export default function Arena({
       const pvAntes = verAntes.recursos.find((r) => r.id === 'pv')?.atual;
       let verDepois;
 
-      if (p.catalogo) {
+      if (pvNoParticipante(p)) {
         const copia = mudancas.reduce((c, [rid, d]) => (rid === 'pv' ? mudarPvDaCopia(c, d) : c), p);
         lista = lista.map((x) => (x.id === id ? copia : x));
         verDepois = verParticipante(copia, fichas);
@@ -380,12 +381,9 @@ export default function Arena({
   // "Rolar no virtual por eles": quem não digitou recebe a iniciativa rolada pelo app, e o combate começa
   function rolarFisicosEComecar() {
     setEsperandoFisicos(false);
-    const rolados = {};
-    const lista = participantes.map((p) => {
-      if (!faltamFisicos.some((f) => f.id === p.id)) return p;
-      rolados[p.id] = rolarIniciativaCompleta(verParticipante(p, fichas).formula);
-      return { ...p, ...rolados[p.id] };
-    });
+    const faltam = new Set(faltamFisicos.map((f) => f.id));
+    const lista = rolarIniciativas(participantes, fichas, (p) => faltam.has(p.id));
+    const rolados = Object.fromEntries(lista.filter((p) => faltam.has(p.id)).map((p) => [p.id, p]));
     const texto = faltamFisicos
       .map((p) => `${p.ver.nome} ${rolados[p.id].iniciativa} (${rolados[p.id].iniRolagem.formula}, d20 ${rolados[p.id].iniRolagem.natural})`)
       .join(' · ');
@@ -478,7 +476,10 @@ export default function Arena({
     if (!entrando.length) return;
     // Combate nos dados físicos, na preparação: ninguém rola sozinho (o jogador digita o do agente na
     // tela dele; o mestre, o das ameaças no campo INI)
-    const novos = entrando.map((n) => (preparando && fisico ? { ...n, iniciativa: null } : comIniciativa(n, fichas)));
+    // Cópias de uma ficha rolam uma vez por grupo (e entram junto com o grupo que já estiver na luta)
+    const novos = preparando && fisico
+      ? entrando.map((n) => ({ ...n, iniciativa: null }))
+      : rolarIniciativas(entrando, fichas, (p) => p.iniciativa == null, participantes);
     const lista = andamento ? inserirNaOrdem(participantes, novos) : ordenarPorIniciativa([...participantes, ...novos]);
     const nomes = novos.map((n) => verParticipante(n, fichas).nome).join(', ');
     const visiveisNovos = novos.filter((n) => !n.oculto).map((n) => verParticipante(n, fichas).nome).join(', ');
@@ -503,15 +504,19 @@ export default function Arena({
   // (os agentes de um combate nos dados físicos continuam esperando o jogador)
   function rolarQuemFalta() {
     const esperam = new Set(faltamFisicos.filter((p) => p.lado === 'agentes').map((p) => p.id));
-    salvar({ ...dados, participantes: ordenarPorIniciativa(participantes.map((p) => (esperam.has(p.id) ? p : comIniciativa(p, fichas)))) });
+    salvar({ ...dados, participantes: ordenarPorIniciativa(rolarIniciativas(participantes, fichas, (p) => p.iniciativa == null && !esperam.has(p.id))) });
   }
 
   // Valor digitado pelo mestre: substitui o rolado (o bônus continua valendo no desempate)
-  const mudarIniciativa = (p, v) => trocar(p.id, { iniciativa: v, iniRolagem: p.iniRolagem ? { ...p.iniRolagem, manual: true } : null });
+  // Num grupo de cópias, vale para o grupo inteiro (continuam agindo em sequência)
+  const mudarIniciativa = (p, v) => salvar({
+    ...dados,
+    participantes: mudarIniciativaDoGrupo(participantes, p, { iniciativa: v, iniRolagem: p.iniRolagem ? { ...p.iniRolagem, manual: true } : null }),
+  });
 
   function rolarDeNovo(p) {
     const nova = rolarIniciativaCompleta(p.ver.formula);
-    const lista = participantes.map((x) => (x.id === p.id ? { ...x, ...nova } : x));
+    const lista = mudarIniciativaDoGrupo(participantes, p, nova);
     salvar(comLog(
       { ...dados, participantes: preparando ? ordenarPorIniciativa(lista) : lista },
       [`${p.ver.nome} rolou a iniciativa de novo: ${nova.iniciativa} (${nova.iniRolagem.formula}, d20 ${nova.iniRolagem.natural}).`, null, 'sistema'],
