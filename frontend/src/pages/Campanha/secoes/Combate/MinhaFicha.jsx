@@ -37,6 +37,7 @@ export default function MinhaFicha({ p, fichas, livro, naVez, escondido = false 
       <button
         type="button"
         className={styles.cartao}
+        data-atalho="y"   // Y no controle de videogame abre/fecha
         data-na-vez={naVez || undefined}
         // Celular: some quando a barra de baixo já mostra o meu agente ou há uma ação em jogo
         data-escondido={escondido || undefined}

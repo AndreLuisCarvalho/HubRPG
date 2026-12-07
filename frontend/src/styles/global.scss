@@ -36,6 +36,13 @@ textarea {
   overflow-y: auto;
 }
 
+// Onde o controle de videogame está (Controle.jsx): contorno a giz bem visível
+html[data-controle] [data-controle-foco] {
+  outline: 2px solid var(--tinta) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.55);
+}
+
 h1, h2 { font-family: 'Barlow Condensed', sans-serif; font-weight: 600; letter-spacing: 0.02em; }
 
 kbd {

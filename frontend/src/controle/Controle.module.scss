@@ -1,0 +1,56 @@
+@use '../styles/mixins' as *;
+
+// Aviso curto no pé da tela (controle conectado, A/B trocados)
+.aviso {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  z-index: 200;
+  padding: 8px 16px;
+  border: 1px solid var(--tinta-linha);
+  border-radius: 2px;
+  background: rgba(14, 12, 10, 0.94);
+  color: var(--tinta);
+  @include fonte-ficha;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  translate: -50% 0;
+  pointer-events: none;
+  animation: subir 0.3s ease-out;
+}
+
+// Ajuda dos botões (+)
+.ajuda {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 200;
+  width: min(340px, calc(100vw - 32px));
+  padding: 16px 18px;
+  border: 1px solid var(--tinta-linha);
+  border-radius: 2px;
+  background: rgba(14, 12, 10, 0.96);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6);
+  color: var(--tinta);
+
+  h2 {
+    margin-bottom: 10px;
+    @include fonte-ficha;
+    font-size: 0.8rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 12px;
+    margin: 0;
+    font-size: 0.84rem;
+  }
+
+  dt { @include fonte-ficha; font-weight: 700; white-space: nowrap; }
+  dd { margin: 0; color: var(--texto-suave); }
+}
+
+@keyframes subir { from { opacity: 0; translate: -50% 8px; } }

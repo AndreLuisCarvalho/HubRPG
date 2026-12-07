@@ -333,7 +333,7 @@ function AbaItem({
             <button type="button" className={styles.discreto} onClick={desfazer} title="Devolve o PV/SAN que o item tirou">Desfazer dano</button>
           )}
           {feito.desfeito && <span className={styles.ajuda}>Dano desfeito.</span>}
-          <button type="button" className={styles.primario} onClick={onFechar}>Fechar</button>
+          <button type="button" className={styles.primario} data-atalho="x" onClick={onFechar}>Fechar</button>
         </div>
       </div>
     );
@@ -397,11 +397,11 @@ function AbaItem({
           <p className={styles.ajuda}>{dadosDoAtor.fisico ? 'Toque nos dados que saíram, embaixo do campo.' : 'Rolando…'}</p>
         ) : efeito
           ? (
-            <button type="button" className={styles.grande} onClick={usar} disabled={!alvosOuEu.length}>
+            <button type="button" className={styles.grande} data-atalho="x" onClick={usar} disabled={!alvosOuEu.length}>
               {alvosOuEu.length ? `Usar ${item.nome}` : 'Escolha quem está na área'}
             </button>
           )
-          : <button type="button" className={styles.grande} onClick={usarSemEfeito}>Usar {item.nome}</button>}
+          : <button type="button" className={styles.grande} data-atalho="x" onClick={usarSemEfeito}>Usar {item.nome}</button>}
       </div>
     </>
   );
@@ -434,7 +434,7 @@ function AbaLivre({ ator, aplicar, onFechar }) {
         ))}
       </div>
       <div className={styles.rodape}>
-        <button type="submit" className={styles.grande} disabled={!texto.trim()}>Registrar ação</button>
+        <button type="submit" className={styles.grande} data-atalho="x" disabled={!texto.trim()}>Registrar ação</button>
       </div>
     </form>
   );
@@ -463,7 +463,7 @@ function AbaMover({ ator, aplicar, onFechar }) {
         <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: corre até a porta dos fundos" maxLength={120} />
       </label>
       <div className={styles.rodape}>
-        <button type="submit" className={styles.grande}>Mover</button>
+        <button type="submit" className={styles.grande} data-atalho="x">Mover</button>
       </div>
     </form>
   );
@@ -897,7 +897,7 @@ function AbaAtaque({
           {mestre && <Numero rotulo="Ajuste no teste" valor={ajuste} onMudar={setAjuste} />}
           <button
             type="button"
-            className={styles.grande}
+            className={styles.grande} data-atalho="x"
             onClick={() => (perguntaAoJogador ? pedirReacao() : rolarAtaque())}
             disabled={!ataque || !alvo}
           >
@@ -932,7 +932,7 @@ function AbaAtaque({
           {/* O dano vem sozinho logo depois do acerto; o botão fica para quem desistiu no físico (ou virou o resultado) */}
           {resultado.acertou && !dano && (
             ataque.partes.length
-              ? <button type="button" className={styles.grande} onClick={() => rolarDano()}>Rolar dano{resultado.critico ? ` ×${ataque.critico?.mult ?? 2}` : ''}</button>
+              ? <button type="button" className={styles.grande} data-atalho="x" onClick={() => rolarDano()}>Rolar dano{resultado.critico ? ` ×${ataque.critico?.mult ?? 2}` : ''}</button>
               : <p className={styles.ajuda}>Este ataque não tem dano cadastrado: use o dano à mão na carta do alvo.</p>
           )}
 
@@ -947,7 +947,7 @@ function AbaAtaque({
                   <button type="button" className={styles.discreto} onClick={desfazer} title="Devolve o PV/SAN que o golpe tirou">Desfazer golpe</button>
                 )}
                 {dano.desfeito && <span className={styles.ajuda}>Golpe desfeito. Use o dano à mão na carta, se precisar.</span>}
-                <button type="button" className={styles.primario} onClick={onFechar}>Fechar</button>
+                <button type="button" className={styles.primario} data-atalho="x" onClick={onFechar}>Fechar</button>
               </div>
             </div>
           )}
@@ -1187,7 +1187,7 @@ function AbaRitual({
               onCancelar={cancelarEspera}
             />
           ) : (
-            <button type="button" className={styles.primario} onClick={() => rolarResistencias()}>
+            <button type="button" className={styles.primario} data-atalho="x" onClick={() => rolarResistencias()}>
               Rolar resistências ({resistencia.texto}, DT {ritual.dt})
             </button>
           )
@@ -1197,7 +1197,7 @@ function AbaRitual({
         {partes.length > 0 && listaAlvos.length > 0 && !etapa.rolagem && !precisaResistir && (
           etapa.rolando
             ? <p className={styles.ajuda}>{dadosDoAtor.fisico ? 'Toque nos dados do dano, embaixo do campo.' : 'Rolando o dano…'}</p>
-            : <button type="button" className={styles.primario} onClick={() => rolarDano()}>Rolar dano ({danoTexto})</button>
+            : <button type="button" className={styles.primario} data-atalho="x" onClick={() => rolarDano()}>Rolar dano ({danoTexto})</button>
         )}
 
         {etapa.aplicado && (
@@ -1217,7 +1217,7 @@ function AbaRitual({
                 <button type="button" className={styles.discreto} onClick={desfazer} title="Devolve o PV/SAN que o ritual tirou">Desfazer dano</button>
               )}
               {etapa.desfeito && <span className={styles.ajuda}>Dano desfeito. Use o dano à mão na carta, se precisar.</span>}
-              <button type="button" className={styles.primario} onClick={onFechar}>Fechar</button>
+              <button type="button" className={styles.primario} data-atalho="x" onClick={onFechar}>Fechar</button>
             </div>
           </div>
         )}
@@ -1286,7 +1286,7 @@ function AbaRitual({
 
       {erro && <p className="erro">{erro}</p>}
       <div className={styles.rodape}>
-        <button type="button" className={styles.grande} onClick={conjurar}>Conjurar ({forma.custo} PE)</button>
+        <button type="button" className={styles.grande} data-atalho="x" onClick={conjurar}>Conjurar ({forma.custo} PE)</button>
       </div>
     </div>
   );
@@ -1351,7 +1351,7 @@ function AbaTeste({ ator, base, aplicar, noCampo }) {
       <div className={styles.rodape}>
         <Numero rotulo="DT (opcional)" valor={dt} min={0} onMudar={setDt} />
         <Numero rotulo="Ajuste" valor={ajuste} onMudar={setAjuste} />
-        <button type="button" className={styles.grande} onClick={rolarTesteDaPericia}>Rolar {pericia?.nome}</button>
+        <button type="button" className={styles.grande} data-atalho="x" onClick={rolarTesteDaPericia}>Rolar {pericia?.nome}</button>
       </div>
       {ultimo && (
         <div className={styles.placar}>
@@ -1408,7 +1408,7 @@ function AbaCondicao({ ator, participantes, rodada, vez, mestre, alvoIds, setAlv
         <small className={styles.ajuda}>Em rodadas: vale até o início do turno de quem está agindo agora, depois dessas rodadas.</small>
       </div>
       <div className={styles.rodape}>
-        <button type="button" className={styles.grande} onClick={aplicarCondicao} disabled={!alvo}>Aplicar em {alvo?.ver.nome}</button>
+        <button type="button" className={styles.grande} data-atalho="x" onClick={aplicarCondicao} disabled={!alvo}>Aplicar em {alvo?.ver.nome}</button>
       </div>
     </div>
   );
