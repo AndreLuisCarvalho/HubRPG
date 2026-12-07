@@ -1361,7 +1361,10 @@ $sangue: #b3261c;
 }
 
 /* ---------- 4 · Registro da missão ---------- */
-// Gaveta pela direita, por cima de tudo
+// Caderno de campo: uma folha de papel queimado escuro, pautada a giz, que abre pela direita.
+// Cor só nos carimbos e na setinha do dano/cura; o resto é tinta de giz.
+$grao-log: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+
 .log {
   position: absolute;
   top: 0;
@@ -1372,11 +1375,16 @@ $sangue: #b3261c;
   flex-direction: column;
   width: min(340px, 92vw);
   min-height: 0;
-  border: 1px solid var(--borda);
-  border-top: 2px solid $sangue;
-  border-radius: 4px;
-  background: #121316;
-  box-shadow: -14px 0 40px rgba(0, 0, 0, 0.6);
+  border-radius: 2px;
+  background:
+    // Bordas e cantos chamuscados
+    radial-gradient(ellipse 70% 60% at 50% 45%, transparent 55%, rgba(8, 5, 2, 0.75) 100%),
+    radial-gradient(circle at 0% 0%, rgba(5, 3, 1, 0.8), transparent 18%),
+    radial-gradient(circle at 100% 100%, rgba(5, 3, 1, 0.8), transparent 20%),
+    $grao-log,
+    linear-gradient(170deg, #33291e, #241d15 55%, #17120c);
+  box-shadow: -14px 0 40px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(217, 211, 196, 0.14);
+  color: var(--tinta);
   transform: translateX(calc(100% + 30px));
   visibility: hidden;
   transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.3s;
@@ -1389,145 +1397,163 @@ $sangue: #b3261c;
 }
 
 .logTitulo {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--borda);
-  color: var(--texto);
+  padding: 14px 14px 12px;
+  color: var(--tinta);
   @include fonte-ficha;
   font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
 
-  button { border: 0; background: none; color: var(--texto-suave); cursor: pointer; }
+  // Traço de giz embaixo do título
+  &::after {
+    content: '';
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 0;
+    height: 1px;
+    background: var(--tinta-linha);
+  }
+
+  button { border: 0; background: none; color: var(--tinta); opacity: 0.7; cursor: pointer; &:hover { opacity: 1; } }
 }
 
 .logAcoes { display: flex; align-items: center; gap: 8px; }
 
-// "Só meu agente"
+// "Só meu agente": casinha riscada a giz
 .logTitulo .logFiltro {
   padding: 3px 9px;
-  border: 1px solid var(--borda);
-  border-radius: 999px;
+  border: 1px solid var(--tinta-linha);
+  border-radius: 2px;
   @include fonte-ficha;
   font-size: 0.62rem;
   letter-spacing: 0.06em;
+  opacity: 1;
 
-  &[aria-pressed='true'] { border-color: $ouro; background: color-mix(in srgb, $ouro 22%, transparent); color: var(--texto); }
+  &[aria-pressed='true'] { border-color: var(--tinta); background: var(--tinta-fraca); }
 }
 
-// Uma rodada: cabeçalho que abre/recolhe e as linhas dela
+// Uma rodada: o divisor de flecha com o nome dela (abre/recolhe) e as linhas pautadas
 .logRodada {
   display: grid;
-  gap: 4px;
+  gap: 0;
 
-  > ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  > ol { display: grid; margin: 0 0 6px; padding: 0; list-style: none; }
 }
 
 .logCabeca {
+  position: relative;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   width: 100%;
-  margin-top: 4px;
-  padding: 4px 6px;
+  margin-top: 10px;
+  padding: 4px 0 10px;
   border: 0;
-  border-block: 1px solid var(--borda);
-  background: rgba(255, 255, 255, 0.02);
-  color: var(--texto);
+  background: none;
+  color: var(--tinta);
   @include fonte-ficha;
   font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
-  text-align: left;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
   cursor: pointer;
 
-  > span { flex: 1; }
-  small { font-size: 0.6rem; font-weight: 600; letter-spacing: 0.04em; color: var(--texto-suave); text-transform: none; }
-  i { font-style: normal; color: var(--texto-suave); }
+  // A flecha a giz atravessando embaixo do nome da rodada
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    @include divisor-flecha;
+  }
+
+  small { font-size: 0.6rem; font-weight: 400; letter-spacing: 0.04em; text-transform: none; opacity: 0.6; }
+  i { font-style: normal; opacity: 0.7; }
 }
 
-// Dano / queda que vieram do ataque: logo embaixo dele, recuado
+// Dano / cura / queda que vieram do ataque: logo embaixo dele, com uma setinha na cor do que foi
 .logFilho {
   display: block;
   margin-top: 2px;
-  padding-left: 8px;
-  border-left: 2px solid #c8423a;
-  color: #f0a39b;
+  padding-left: 14px;
+  position: relative;
+  color: var(--tinta);
+  opacity: 0.92;
 
-  &[data-tipo='dano'][data-recurso='san'] { border-left-color: #a24bff; color: #cfa8ff; }
-  &[data-tipo='cura'] { border-left-color: #2f9c5c; color: #a9e5bf; }
-  &[data-tipo='queda'] { border-left-color: #ff3b2f; color: #ff8a7d; font-weight: 700; }
+  &::before {
+    content: '→';
+    position: absolute;
+    left: 0;
+    color: #d0574d;
+  }
+
+  &[data-tipo='dano'][data-recurso='san']::before { color: #b48ae6; }
+  &[data-tipo='dano'][data-recurso='pe']::before { color: #e3b75a; }
+  &[data-tipo='cura']::before { color: #74c393; }
+  &[data-tipo='queda'] { font-weight: 700; letter-spacing: 0.03em; }
+  &[data-tipo='queda']::before { content: '✕'; color: #e2675d; }
 }
 
 .logLista {
   flex: 1;
   display: grid;
   align-content: start;
-  gap: 4px;
   min-height: 0;
   margin: 0;
-  padding: 4px 10px 12px;
+  padding: 0 14px 14px;
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
   font-size: 0.8rem;
-  line-height: 1.4;
+  line-height: 1.45;
 
+  // Cada linha numa pauta de giz bem fina
   li {
     display: flex;
     gap: 6px;
-    padding: 3px 0 3px 8px;
-    border-left: 2px solid transparent;
-    color: #c9c4ba;
+    padding: 6px 2px 5px;
+    border-bottom: 1px dashed var(--tinta-fraca);
+    color: var(--tinta);
 
-    > small { flex: 0 0 auto; padding-top: 1px; font-size: 0.64rem; font-weight: 700; color: #6f6a62; }
+    > small { flex: 0 0 auto; padding-top: 1px; font-size: 0.64rem; font-weight: 700; opacity: 0.5; }
 
+    // Carimbo batido de lado: a única cor da linha
     em {
       display: inline-block;
       margin-left: 6px;
       padding: 0 5px;
       border: 1.5px solid currentColor;
+      border-radius: 2px;
       @include fonte-ficha;
       font-size: 0.6rem;
       font-style: normal;
       font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--tinta);
       transform: rotate(-3deg);
 
-      &[data-tom='acerto'], &[data-tom='sucesso'] { color: #6fcf97; }
-      &[data-tom='falha'], &[data-tom='fracasso'] { color: #e2675d; }
+      &[data-tom='acerto'], &[data-tom='sucesso'], &[data-tom='resistiu'] { color: #74c393; }
+      &[data-tom='falha'], &[data-tom='fracasso'], &[data-tom='falhou'] { color: #e2675d; }
       &[data-tom='critico'] { color: #ffcf5a; }
     }
 
-    // Cores por tipo
-    &[data-tipo='dano'] { border-left-color: #c8423a; color: #f0a39b; }
-    &[data-tipo='dano'][data-recurso='san'] { border-left-color: #a24bff; color: #cfa8ff; }
-    &[data-tipo='dano'][data-recurso='pe'] { border-left-color: #f0b429; color: #f3cf74; }
-    &[data-tipo='cura'] { border-left-color: #2f9c5c; color: #a9e5bf; }
-    &[data-tipo='queda'] { border-left-color: #ff3b2f; color: #ff8a7d; font-weight: 700; }
-    &[data-tipo='ataque'], &[data-tipo='ritual'] { border-left-color: var(--borda); color: var(--texto); }
-    &[data-tipo='turno'] { color: $ouro; font-weight: 600; }
-    &[data-tipo='vitoria'] { border-left-color: #6fcf97; color: #a9e5bf; font-weight: 700; }
-    &[data-tipo='derrota'] { border-left-color: #ff3b2f; color: #ff8a7d; font-weight: 700; }
-    &[data-tipo='sistema'], &[data-tipo='condicao'] { font-style: italic; color: #8f8a81; }
-
-    &[data-tipo='rodada'] {
-      justify-content: center;
-      margin: 6px 0 2px;
-      padding: 2px 0;
-      border: 0;
-      border-block: 1px solid var(--borda);
-      @include fonte-ficha;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      color: var(--texto);
-    }
+    // Sem cor por tipo: só o peso muda
+    &[data-tipo='queda'], &[data-tipo='vitoria'], &[data-tipo='derrota'] { font-weight: 700; }
+    &[data-tipo='turno'] { font-weight: 600; }
+    &[data-tipo='sistema'], &[data-tipo='condicao'] { font-style: italic; opacity: 0.7; }
   }
 }
 
-.logVazio { color: var(--texto-suave); font-style: italic; }
+.logVazio { padding-top: 12px; color: var(--tinta); opacity: 0.6; font-style: italic; }
 
 /* Alguém caiu: a tela pulsa em vermelho */
 .pulsoQueda {
