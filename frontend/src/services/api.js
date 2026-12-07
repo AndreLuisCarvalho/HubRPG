@@ -171,6 +171,8 @@ export const api = {
   focoDoMapa: (campanhaId) => requisicao(`/campanhas/${campanhaId}/foco-mapa`),
   focarMapa: (campanhaId, mapaId, como = null) =>
     requisicao(`/campanhas/${campanhaId}/foco-mapa`, { method: 'PUT', body: { mapaId, como } }),
+  // Caneta do mestre: repassa o traço para as telas de todos (não fica salvo)
+  rabisco: (campanhaId, corpo) => requisicao(`/campanhas/${campanhaId}/rabisco`, { method: 'PUT', body: corpo }),
 
   // Combates: "dados" entra e sai como objeto
   listarCombates: async (campanhaId) => (await requisicao(`/campanhas/${campanhaId}/combates`)).map(lerItem),

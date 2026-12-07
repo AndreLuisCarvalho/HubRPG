@@ -244,6 +244,24 @@
 
 .cobrindo { border-style: dashed; border-color: #e3d3ad; }
 
+.miraBorracha { border-style: dotted; background: rgba(255, 255, 255, 0.08); }
+
+/* ---------- Caneta do mestre (dentro do mundo: acompanha o zoom) ---------- */
+.rabiscos {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  // Contorno escuro fino: o traço aparece em mapa claro e escuro
+  filter: drop-shadow(0 0 1.2px rgba(0, 0, 0, 0.85));
+  transition: opacity 0.9s ease;
+}
+
+.sumindo { opacity: 0; }
+
 /* ---------- Rotas tracejadas ---------- */
 .rotas {
   position: absolute;
