@@ -96,7 +96,7 @@ export default function Campanha() {
             <Route path="arquivos" element={<Suspense fallback={null}><Arquivos campanha={campanha} /></Suspense>} />
             <Route path="mapas" element={<Suspense fallback={null}><Mapas campanha={campanha} /></Suspense>} />
             <Route path="combate" element={<Suspense fallback={null}><Combate campanha={campanha} /></Suspense>} />
-            <Route path="investigacao" element={<Suspense fallback={null}><Investigacao campanha={campanha} /></Suspense>} />
+            <Route path="investigacao" element={<Suspense fallback={null}><Investigacao campanha={campanha} onAtualizar={setCampanha} /></Suspense>} />
             <Route path="roteiro"element={mestre ? <Suspense fallback={null}><Roteiro campanha={campanha} /></Suspense> : <Navigate to=".." replace />} />
             <Route path=":secao" element={<EmBreve />} />
           </Routes>

@@ -21,7 +21,7 @@ const giro = (id) => {
  *    uma pode ir para o mural, e a sua do mural pode voltar a ser só sua.
  * Atualiza na hora quando o mestre marca uma pista ou alguém mostra uma nota.
  */
-export default function Investigacao({ campanha }) {
+export default function Investigacao({ campanha, onAtualizar }) {
   const [quadro, setQuadro] = useState(null);
   const [notas, setNotas] = useState([]);
   const [erro, setErro] = useState('');
@@ -183,7 +183,7 @@ export default function Investigacao({ campanha }) {
           </div>
         )}
         {mestre && lateral === 'cenas' ? (
-          <CenasDoMestre campanhaId={campanha.id} agentes={agentes} />
+          <CenasDoMestre campanha={campanha} onAtualizar={onAtualizar} agentes={agentes} />
         ) : (
         /* Painel "Só eu": o caderno de quem está vendo */
         <aside className={styles.caderno} aria-label="Minhas notas">

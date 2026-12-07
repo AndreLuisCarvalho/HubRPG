@@ -5,6 +5,7 @@ import {
 } from './modelo';
 import { TRILHAS } from './trilhas';
 import { PODERES } from './poderes';
+import { ferimentosNoAtributo } from './medo';
 
 /* ---------- NPC simples ---------- */
 // Gente comum: identidade, personalidade e um combate resumido (sem classe, NEX ou atributos).
@@ -283,7 +284,16 @@ export function periciasDaOrigem(pericias, origemAntiga, origemNova) {
 }
 
 /* ---------- Recursos ---------- */
+// Ferimento debilitante no Vigor (SaH p. 105): −1 PV máximo para cada 5% de NEX (ou estágio)
 export function calcularMaximos(dados) {
+  const m = maximosSemFerimentos(dados);
+  const vigor = ferimentosNoAtributo(dados, 'vig');
+  if (!vigor) return m;
+  const passos = ehSobrevivente(dados) ? estagioDe(dados) : niveisExtras(dados.nex) + 1;
+  return { ...m, pv: Math.max(1, m.pv - vigor * passos) };
+}
+
+function maximosSemFerimentos(dados) {
   const origem = bonusDaOrigem(dados);
   const metade = (san) => (origem.sanInicialMetade ? Math.floor(san / 2) : san);
 
@@ -408,9 +418,14 @@ export function bonusPericia(dados, id) {
 }
 
 // Atributo 0 rola 2d20 e fica com o menor (↓)
+// Cada ferimento debilitante no atributo tira 1d20 (SaH p. 105)
+export const atributoEfetivo = (dados, atributoId) => (dados.atributos?.[atributoId] ?? 0) - ferimentosNoAtributo(dados, atributoId);
+
+// Atributo 0 ou negativo (SaH p. 81): 2d20 + 1 por ponto abaixo de 0, ficando com o menor
+export const dadosDeUmAtributo = (valor) => (valor >= 1 ? `${valor}d20` : `${2 - valor}d20↓`);
+
 export function dadosDoAtributo(dados, atributoId) {
-  const valor = dados.atributos?.[atributoId] ?? 0;
-  return valor === 0 ? '2d20↓' : `${valor}d20`;
+  return dadosDeUmAtributo(atributoEfetivo(dados, atributoId));
 }
 
 // Perícias que pedem kit (Crime, Enganação, Medicina, Tecnologia)

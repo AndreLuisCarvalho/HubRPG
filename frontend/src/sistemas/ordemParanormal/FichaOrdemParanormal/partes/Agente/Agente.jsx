@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ATRIBUTO_DO_FERIMENTO, ferimentosNoAtributo } from '../../../medo';
 import EscolherFoto from '../../../../../components/EscolherFoto/EscolherFoto';
 import Seletor from '../../../../../components/Seletor/Seletor';
 import { trilhasDaClasse } from '../../../trilhas';
@@ -226,6 +227,7 @@ export default function Agente({ ficha, onAlterarDados, onAlterarFicha, classNam
 
       <CirculoAtributos
         atributos={dados.atributos}
+        feridos={Object.fromEntries(ATRIBUTO_DO_FERIMENTO.map((a) => [a, ferimentosNoAtributo(dados, a)]))}
         onAlterar={(atributos) => onAlterarDados({ atributos })}
         nex={dados.nex ?? 5}
         onAlterarNex={mudarNex}

@@ -26,7 +26,7 @@ export default function FichaOrdemParanormal(props) {
   );
 }
 
-function Ficha({ ficha, onAlterarDados, onAlterarFicha, mestre = false }) {
+function Ficha({ ficha, onAlterarDados, onAlterarFicha, mestre = false, regrasMedo = false }) {
   const [vista, setVista] = useState('agente');
   const { dados } = ficha;
   const visivel = (id) => (vista === id ? styles.visivel : '');
@@ -45,7 +45,7 @@ function Ficha({ ficha, onAlterarDados, onAlterarFicha, mestre = false }) {
       <FiltroTraco />
 
       <Agente ficha={ficha} onAlterarDados={onAlterarDados} onAlterarFicha={onAlterarFicha} className={`${styles.agente} ${visivel('agente')}`} />
-      <Vitais dados={dados} onAlterarDados={onAlterarDados} className={styles.vitais} />
+      <Vitais dados={dados} onAlterarDados={onAlterarDados} regrasMedo={regrasMedo} className={styles.vitais} />
       <Pericias dados={dados} onAlterarDados={onAlterarDados} className={`${styles.pericias} ${visivel('pericias')}`} />
       <Abas dados={dados} onAlterarDados={onAlterarDados} mestre={mestre} className={`${styles.abas} ${visivel('combate')}`} />
 

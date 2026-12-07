@@ -3,6 +3,8 @@ import {
   ACOES_FURTIVIDADE, ACOES_INVESTIGACAO, ACOES_PERSEGUICAO, atributoDoFerimento, dado, DESASTRES, DT_PERSEGUICAO,
   EFEITO_PERSEGUICAO, EVENTOS_INVESTIGACAO, eventoDeFurtividade, eventoDePerseguicao, SEM_EVENTO, VISTO,
 } from '../../../../sistemas/ordemParanormal/cenasSah';
+import { AMBIENTE_HORRIPILANTE, rolarVisao, VISOES } from '../../../../sistemas/ordemParanormal/medo';
+import { api } from '../../../../services/api';
 import styles from './CenasDoMestre.module.scss';
 
 const MODOS = [
@@ -10,6 +12,7 @@ const MODOS = [
   { id: 'perseguicao', rotulo: 'Perseguição' },
   { id: 'furtividade', rotulo: 'Furtividade' },
   { id: 'desastre', rotulo: 'Desastre' },
+  { id: 'medo', rotulo: 'Medo' },
 ];
 
 const VAZIO = {
@@ -39,8 +42,9 @@ const sortear = (lista) => lista[Math.floor(Math.random() * lista.length)] ?? nu
  * Painel "Cenas" (só o mestre, na Investigação): as tabelas de Sobrevivendo ao Horror para rolar
  * durante a cena, com os contadores de cada agente. Só o mestre vê os resultados.
  */
-export default function CenasDoMestre({ campanhaId, agentes }) {
-  const [cena, mudar] = useCena(campanhaId);
+export default function CenasDoMestre({ campanha, onAtualizar, agentes }) {
+  const [cena, mudar] = useCena(campanha.id);
+  const [salvandoMedo, setSalvandoMedo] = useState(false);
   const nomeDe = (id) => agentes.find((a) => a.id === id)?.nome ?? '—';
 
   /* ---------- Investigação ---------- */
@@ -98,6 +102,24 @@ export default function CenasDoMestre({ campanhaId, agentes }) {
   function rolarDesastre() {
     const d8 = dado(8);
     mudar({ resultado: { modo: 'desastre', dados: `1d8 = ${d8}`, ...DESASTRES[d8] } });
+  }
+
+  /* ---------- Medo ---------- */
+  function rolarVisaoDeMedo(v) {
+    const { valores, total, metade } = rolarVisao(v);
+    const dano = `${v.dados[0]}d${v.dados[1]}: ${valores.join(' + ')} = ${total}`;
+    const resistiu = v.resistencia === 'anula' ? 'passou: nenhum dano' : `passou: ${Math.max(1, metade)}`;
+    mudar({ resultado: { modo: 'medo', dados: dano, nome: `${v.nome}: ${total} de dano mental`, texto: `Vontade DT ${v.dt} (${resistiu}). Dano mental por medo é sempre pelo menos 1, mesmo com resistência.` } });
+  }
+  async function trocarRegrasMedo() {
+    setSalvandoMedo(true);
+    try {
+      onAtualizar?.(await api.atualizarCampanha(campanha.id, { regras_medo: !campanha.regras_medo }));
+    } catch (e) {
+      window.alert(e.message);
+    } finally {
+      setSalvandoMedo(false);
+    }
   }
 
   function novaCena() {
@@ -225,7 +247,30 @@ export default function CenasDoMestre({ campanhaId, agentes }) {
         </>
       )}
 
-      {cena.modo !== 'desastre' && (
+      {cena.modo === 'medo' && (
+        <>
+          <label className={styles.chave}>
+            <input type="checkbox" checked={Boolean(campanha.regras_medo)} disabled={salvandoMedo} onChange={trocarRegrasMedo} />
+            <span>
+              <b>Regras de medo nesta campanha</b>
+              <small>{campanha.regras_medo ? 'Com SAN 0, as fichas rolam efeitos de medo (sem “enlouquecendo”).' : 'Desligadas: SAN 0 segue o “enlouquecendo” do livro básico.'}</small>
+            </span>
+          </label>
+          <p className={styles.nota}>Visão de medo: escolha o que os agentes viram para rolar o dano mental.</p>
+          <div className={styles.visoes}>
+            {VISOES.map((v) => (
+              <button key={v.id} type="button" onClick={() => rolarVisaoDeMedo(v)} title={v.exemplo}>
+                <b>{v.nome.replace('Visão ', '')}</b>
+                <small>{v.dados[0]}d{v.dados[1]} · DT {v.dt}</small>
+              </button>
+            ))}
+          </div>
+          {r && <Resultado r={r} />}
+          <Lista titulo="O que é cada visão" itens={[...VISOES.map((v) => ({ nome: v.nome, texto: v.exemplo })), { nome: 'Ambiente horripilante', texto: AMBIENTE_HORRIPILANTE }]} />
+        </>
+      )}
+
+      {!['desastre', 'medo'].includes(cena.modo) && (
         <button type="button" className={styles.novaCena} onClick={novaCena}>↺ Nova cena</button>
       )}
       <p className={styles.fonte}>Sobrevivendo ao Horror · só você vê este painel</p>

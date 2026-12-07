@@ -2,7 +2,7 @@
 import { lerCritico, lerFormula } from '../../components/Dados/formula';
 import { danosDe, partesParaRolar } from './danos';
 import { ATRIBUTOS, PERICIAS } from './modelo';
-import { dadosDoTeste } from './regras';
+import { dadosDeUmAtributo, dadosDoTeste } from './regras';
 
 const normalizar = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -11,8 +11,8 @@ export function pedidoPericia(dados, id) {
   return { titulo: pericia?.nome ?? id, subtitulo: 'Teste de perícia', formula: dadosDoTeste(dados, id), tipo: 'teste' };
 }
 
-// Atributo 0: 2d20 ficando com o menor
-export const formulaDoAtributo = (valor = 0) => (valor === 0 ? '2d20↓' : `${valor}d20`);
+// Atributo 0 (ou negativo): 2d20 (+1 por ponto abaixo de 0) ficando com o menor
+export const formulaDoAtributo = (valor = 0) => dadosDeUmAtributo(valor);
 
 export function pedidoAtributo(id, valor) {
   const nome = ATRIBUTOS.find((a) => a.id === id)?.nome ?? id.toUpperCase();
