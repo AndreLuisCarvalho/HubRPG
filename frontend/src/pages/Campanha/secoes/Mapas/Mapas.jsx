@@ -12,6 +12,7 @@ import FormPino from './FormPino';
 import FormRegiao from './FormRegiao';
 import FormRota from './FormRota';
 import { caminhoAte, MAPA_NOVO, novaNota, novaRegiao, novaRota, novoPino } from './regrasMapa';
+import useRabiscos from './useRabiscos';
 import Visualizador from './Visualizador';
 import styles from './Mapas.module.scss';
 
@@ -20,6 +21,16 @@ const comPadroes = (m) => ({ ...m, dados: { ...MAPA_NOVO.dados, ...m.dados } });
 
 // Tamanhos do pincel da névoa (raio na tela, em px)
 const PINCEIS = [{ rotulo: 'P', raio: 28 }, { rotulo: 'M', raio: 60 }, { rotulo: 'G', raio: 120 }];
+
+// Caneta do mestre: cores e espessuras (px na tela; a pressão da caneta engrossa/afina)
+const CORES_CANETA = [
+  { nome: 'Giz', cor: '#ece6d6' },
+  { nome: 'Vermelho', cor: '#e5484d' },
+  { nome: 'Amarelo', cor: '#f2c94c' },
+  { nome: 'Azul', cor: '#4ea1ff' },
+  { nome: 'Verde', cor: '#4cc38a' },
+];
+const ESPESSURAS = [{ rotulo: 'Fino', esp: 3 }, { rotulo: 'Médio', esp: 6 }, { rotulo: 'Grosso', esp: 12 }];
 
 /**
  * Mapas da campanha: vários mapas ligados por pinos de passagem, pinos com links para as outras abas,
@@ -37,6 +48,7 @@ export default function Mapas({ campanha }) {
   const [visao, trocarVisao, podeTrocarVisao] = useVisao(campanha.id);
   const [ferramenta, setFerramenta] = useState('mover');
   const [pincel, setPincel] = useState(PINCEIS[1].raio);
+  const [caneta, setCaneta] = useState({ cor: CORES_CANETA[1].cor, esp: ESPESSURAS[1].esp });
   const [agenteEscolhido, setAgenteEscolhido] = useState(null);   // ficha a pôr no mapa
   const [rascunho, setRascunho] = useState(null);   // pontos da rota sendo desenhada
   const [rascunhoRegiao, setRascunhoRegiao] = useState([]);   // pontos do cômodo (polígono) sendo desenhado
@@ -101,6 +113,8 @@ export default function Mapas({ campanha }) {
     else api.listarMapas(campanha.id).then((m) => { const lista = m.map(comPadroes); setMapas(lista); seguir(lista); }).catch(() => {});
   }, { esperar: false });
   const carregado = atual ? pesados[atual.id] : undefined;
+  // Caneta do mestre: traços que todos veem no mapa aberto e somem sozinhos
+  const rabiscos = useRabiscos(campanha.id, atual?.id ?? null, mestre);
 
   // A imagem e a névoa só vêm ao abrir o mapa (a lista é leve)
   useEffect(() => {
@@ -472,7 +486,44 @@ export default function Mapas({ campanha }) {
 
   // Ferramentas do mestre (dentro do mapa: funcionam também em tela cheia)
   const ferramentas = mestre && (
-    ferramenta === 'comodo' ? (
+    ferramenta === 'desenhar' || ferramenta === 'borracha' ? (
+      <>
+        <div className={styles.coresCaneta} role="radiogroup" aria-label="Cor da caneta">
+          {CORES_CANETA.map((c) => (
+            <button
+              key={c.cor}
+              type="button"
+              role="radio"
+              aria-checked={ferramenta === 'desenhar' && caneta.cor === c.cor}
+              style={{ '--amostra': c.cor }}
+              onClick={() => { setCaneta((x) => ({ ...x, cor: c.cor })); setFerramenta('desenhar'); }}
+              title={c.nome}
+              aria-label={c.nome}
+            />
+          ))}
+        </div>
+        <div className={styles.formaComodo} role="radiogroup" aria-label="Espessura">
+          {ESPESSURAS.map((e) => (
+            <button
+              key={e.esp}
+              type="button"
+              role="radio"
+              aria-checked={caneta.esp === e.esp}
+              onClick={() => { setCaneta((x) => ({ ...x, esp: e.esp })); setFerramenta('desenhar'); }}
+            >
+              {e.rotulo}
+            </button>
+          ))}
+        </div>
+        <button type="button" aria-pressed={ferramenta === 'borracha'} onClick={() => setFerramenta((f) => (f === 'borracha' ? 'desenhar' : 'borracha'))} title="Passe por cima de um traço para apagar">
+          Borracha
+        </button>
+        <button type="button" onClick={rabiscos.desfazer} disabled={!rabiscos.tracos.length}>Desfazer</button>
+        <button type="button" onClick={rabiscos.limpar} disabled={!rabiscos.tracos.length}>Limpar</button>
+        <span className={styles.aviso}>Todos veem o que você desenha. Os traços somem sozinhos alguns segundos depois.</span>
+        <button type="button" onClick={() => setFerramenta('mover')}>Concluir</button>
+      </>
+    ) : ferramenta === 'comodo' ? (
       <>
         {/* Forma do cômodo novo: retângulo (arrastando) ou livre (ponto a ponto) */}
         {!rascunhoRegiao.length && (
@@ -509,6 +560,7 @@ export default function Mapas({ campanha }) {
       </>
     ) : (
       <>
+        <button type="button" onClick={() => trocarFerramenta('desenhar')} title="Desenhar no mapa (caneta, dedo ou mouse): todos veem, e some sozinho">✎ Desenhar</button>
         <button type="button" aria-pressed={ferramenta === 'pino'} onClick={() => trocarFerramenta('pino')} title="Clique no mapa para pôr um pino">+ Pino</button>
         <button type="button" aria-pressed={ferramenta === 'rota'} onClick={() => { trocarFerramenta('rota'); setRascunho([]); }} title="Clique nos pontos do caminho">Rota</button>
         <button type="button" aria-pressed={ferramenta === 'texto'} onClick={() => trocarFerramenta('texto')} title="Clique no mapa para colar um post-it">Post-it</button>
@@ -679,6 +731,8 @@ export default function Mapas({ campanha }) {
               cartao={cartao}
               ferramentas={ferramentas}
               rodape={bandeja}
+              rabiscos={rabiscos}
+              caneta={caneta}
             />
           )}
         </>

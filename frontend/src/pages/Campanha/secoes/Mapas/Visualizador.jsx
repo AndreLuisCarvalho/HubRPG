@@ -28,6 +28,39 @@ const MEDIDAS = ['regua', 'escala'];   // cliques que medem (não salvam nada)
 // Cada post-it fica um pouco torto, sempre do mesmo jeito (sai do id)
 const inclinacaoDo = (id) => ([...String(id)].reduce((s, c) => s + c.charCodeAt(0), 0) % 9) - 4;
 const PINCEIS = ['revelar', 'cobrir'];
+const RISCOS = ['desenhar', 'borracha'];
+const RAIO_BORRACHA = 16;   // px na tela
+const PASSO_TRACO = 1.5;    // px na tela: pontos mais perto que isso não entram no traço
+// Pressão da caneta (0–1); mouse e dedo ficam no meio (traço na espessura escolhida)
+const pressaoDe = (e) => (e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5);
+const larguraDa = (p) => 0.3 + p * 1.4;
+
+// Distância do ponto p ao segmento a–b (px)
+function distanciaAoSegmento(p, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const k = dx || dy ? limitar(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy), 0, 1) : 0;
+  return Math.hypot(p.x - (a.x + k * dx), p.y - (a.y + k * dy));
+}
+
+// Um traço da caneta, em pixels do mapa (dentro do "mundo": cresce com o zoom, como tinta no papel)
+function Traco({ t, w, h }) {
+  const pts = t.pontos.map(([x, y, p]) => ({ x: x * w, y: y * h, p }));
+  const base = t.esp * w;
+  const mesmaPressao = pts.every((q) => q.p === pts[0].p);
+  if (mesmaPressao || pts.length < 2) {
+    const d = pts.map((q, i) => `${i ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join('') + (pts.length < 2 ? `L${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}` : '');
+    return <path d={d} stroke={t.cor} strokeWidth={base * larguraDa(pts[0].p)} />;
+  }
+  // Com pressão: cada trecho na sua espessura
+  return (
+    <g stroke={t.cor}>
+      {pts.slice(1).map((q, i) => (
+        <line key={i} x1={pts[i].x} y1={pts[i].y} x2={q.x} y2={q.y} strokeWidth={base * larguraDa((pts[i].p + q.p) / 2)} />
+      ))}
+    </g>
+  );
+}
 
 /**
  * O mapa na tela: arrastar para mover, roda do mouse / pinça para zoom, tela cheia.
@@ -43,6 +76,9 @@ const PINCEIS = ['revelar', 'cobrir'];
  *   (rascunhoRegiao), clicar no 1º ponto fecha. Clicar num cômodo (mestre, ferramenta mover): a câmera
  *   voa até ele e chama onEntrarRegiao. focoInicial: começa enquadrado nesses pontos e afasta (voltar
  *   de um cômodo) · entrada: o mapa aparece com a transição de entrar num cômodo
+ * rabiscos (useRabiscos): traços da caneta do mestre, por cima do mapa, que somem sozinhos.
+ *   Ferramenta 'desenhar' (caneta: { cor, esp em px na tela }): um dedo/caneta/mouse risca, dois dedos
+ *   dão zoom; 'borracha': passar por cima apaga o traço. Com a caneta no mapa, a palma (toque) é ignorada.
  */
 export default function Visualizador({
   imagem, pergaminho = true, mestre, ferramenta = 'mover',
@@ -52,6 +88,7 @@ export default function Visualizador({
   ferramentas, rodape, barra, miniatura = false,
   regioes = [], rascunhoRegiao = null, formaComodo = 'retangulo', onDesenharRegiao, onFecharRegiao, onEntrarRegiao,
   entrada = false, focoInicial = null,
+  rabiscos = null, caneta = null,
 }) {
   const moldura = useRef(null);
   const area = useRef(null);
@@ -75,9 +112,11 @@ export default function Visualizador({
   const tamanhoRef = useRef(tamanho);
   const caixaRef = useRef(caixa);
   const pintando = mestre && PINCEIS.includes(ferramenta) && nevoa?.ativa;
+  const riscando = mestre && RISCOS.includes(ferramenta) && Boolean(rabiscos);
   const [esboco, setEsboco] = useState(null);   // retângulo de cômodo sendo arrastado: { a, b }
   const [acesa, setAcesa] = useState(null);   // cômodo aceso pelo 1º toque (celular)
   const tipoDoToque = useRef('mouse');
+  const penNaTela = useRef(false);   // a caneta está encostada (para ignorar a palma da mão)
   const voo = useRef(0);
   const focoRef = useRef(focoInicial);
   const desenhandoPoligono = (rascunhoRegiao?.length ?? 0) > 0;
@@ -203,10 +242,40 @@ export default function Visualizador({
     return { x: (p.x - v.x) / (v.s * tamanho.w), y: (p.y - v.y) / (v.s * tamanho.h) };
   };
 
+  /* ---------- Caneta ---------- */
+  // Ponto da tela (com pressão) → [x, y, pressão] do traço
+  const pontoDoTraco = (q) => {
+    const m = noMapa(q);
+    return [m.x, m.y, q.p ?? 0.5];
+  };
+  // Borracha: apaga todo traço que passar a menos de RAIO_BORRACHA do ponto (na tela)
+  function apagarEm(q) {
+    const v = vistaRef.current;
+    const tela = ([x, y]) => ({ x: v.x + x * tamanho.w * v.s, y: v.y + y * tamanho.h * v.s });
+    rabiscos.tracos.forEach((t) => {
+      const pts = t.pontos.map(tela);
+      const toca = pts.length === 1
+        ? Math.hypot(q.x - pts[0].x, q.y - pts[0].y) < RAIO_BORRACHA
+        : pts.slice(1).some((b, i) => distanciaAoSegmento(q, pts[i], b) < RAIO_BORRACHA);
+      if (toca) rabiscos.apagar(t.id);
+    });
+  }
+
   /* ---------- Gestos no mapa: arrastar, pinça, pincel ---------- */
   function comecarGesto() {
     const lista = [...ponteiros.current.values()];
     if (lista.length === 1) {
+      // Caneta: risca (ou apaga, com a borracha)
+      if (riscando && gesto.current?.tipo !== 'pinca') {
+        if (ferramenta === 'borracha') {
+          gesto.current = { tipo: 'borracha' };
+          apagarEm(lista[0]);
+        } else {
+          gesto.current = { tipo: 'traco', ultimo: lista[0] };
+          rabiscos.comecar(pontoDoTraco(lista[0]), caneta.cor, caneta.esp / (vistaRef.current.s * tamanho.w));
+        }
+        return;
+      }
       if (pintando && gesto.current?.tipo !== 'pinca') {
         gesto.current = { tipo: 'pincel', ultimo: noMapa(lista[0]) };
         nevoaRef.current?.pintar(gesto.current.ultimo, gesto.current.ultimo, ferramenta, pincel / (vistaRef.current.s * tamanho.w));
@@ -219,6 +288,11 @@ export default function Visualizador({
       }
       gesto.current = { tipo: 'mover', inicio: lista[0], vista0: vistaRef.current, moveu: gesto.current?.tipo === 'pinca' };
     } else if (lista.length === 2) {
+      // Era um traço e chegou o 2º dedo: virou pinça. O pontinho do 1º dedo não fica.
+      if (gesto.current?.tipo === 'traco') {
+        const t = rabiscos.terminar();
+        if (t && t.pontos.length < 8) rabiscos.apagar(t.id);
+      }
       const [a, b] = lista;
       gesto.current = {
         tipo: 'pinca', vista0: vistaRef.current, moveu: true,
@@ -230,21 +304,38 @@ export default function Visualizador({
 
   function aoApertar(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // Escrevendo com a caneta: a mão apoiada na tela não vira toque (nem pinça)
+    if (riscando && e.pointerType === 'touch' && penNaTela.current) return;
+    if (riscando && e.pointerType === 'pen') penNaTela.current = true;
     cancelAnimationFrame(voo.current);
     tipoDoToque.current = e.pointerType;
     area.current.setPointerCapture(e.pointerId);
-    ponteiros.current.set(e.pointerId, relativo(e));
+    ponteiros.current.set(e.pointerId, { ...relativo(e), p: pressaoDe(e) });
     comecarGesto();
   }
 
   function aoMover(e) {
-    if ((pintando || medindo || (mestre && ferramenta === 'comodo')) && e.pointerType === 'mouse') setMira(relativo(e));
+    if ((pintando || medindo || riscando || (mestre && ferramenta === 'comodo')) && e.pointerType === 'mouse') setMira(relativo(e));
     if (!ponteiros.current.has(e.pointerId)) return;
-    ponteiros.current.set(e.pointerId, relativo(e));
+    ponteiros.current.set(e.pointerId, { ...relativo(e), p: pressaoDe(e) });
     const g = gesto.current;
     if (!g) return;
 
-    if (g.tipo === 'retangulo') {
+    if (g.tipo === 'traco') {
+      // A caneta manda mais pontos que quadros na tela: pega todos (traço liso)
+      const juntos = e.nativeEvent.getCoalescedEvents?.() ?? [];
+      const r = area.current.getBoundingClientRect();
+      const novos = [];
+      for (const ev of juntos.length ? juntos : [e]) {
+        const q = { x: ev.clientX - r.left, y: ev.clientY - r.top, p: pressaoDe(ev) };
+        if (Math.hypot(q.x - g.ultimo.x, q.y - g.ultimo.y) < PASSO_TRACO) continue;
+        g.ultimo = q;
+        novos.push(pontoDoTraco(q));
+      }
+      rabiscos.continuar(novos);
+    } else if (g.tipo === 'borracha') {
+      apagarEm(ponteiros.current.get(e.pointerId));
+    } else if (g.tipo === 'retangulo') {
       const p = ponteiros.current.get(e.pointerId);
       if (Math.hypot(p.x - g.inicio.x, p.y - g.inicio.y) > ARRASTO_MINIMO) g.moveu = true;
       if (g.moveu) setEsboco({ a: g.a, b: noMapa(p) });
@@ -270,6 +361,7 @@ export default function Visualizador({
   }
 
   function aoSoltar(e) {
+    if (e.pointerType === 'pen') penNaTela.current = false;
     if (!ponteiros.current.has(e.pointerId)) return;
     const p = ponteiros.current.get(e.pointerId);
     ponteiros.current.delete(e.pointerId);
@@ -277,6 +369,7 @@ export default function Visualizador({
 
     if (ponteiros.current.size === 0) {
       gesto.current = null;
+      if (g?.tipo === 'traco') rabiscos.terminar();
       if (g?.tipo === 'pincel') nevoaRef.current?.salvar();
       if (g?.tipo === 'mover' && !g.moveu && e.type === 'pointerup') clicouNoMapa(p);
       if (g?.tipo === 'retangulo') {
@@ -418,6 +511,7 @@ export default function Visualizador({
     mestre && FERRAMENTAS_DE_CLIQUE.includes(ferramenta) && styles.mira,
     pintando && styles.pincel,
     medindo && styles.mira,
+    riscando && (ferramenta === 'borracha' ? styles.pincel : styles.mira),
   ].filter(Boolean).join(' ');
 
   // Régua: trechos marcados + o trecho até o mouse
@@ -457,6 +551,19 @@ export default function Visualizador({
                 transparente={mestre}
                 onMudar={nevoa.onMudar}
               />
+            )}
+
+            {/* Caneta do mestre: por cima da névoa, some sozinha */}
+            {rabiscos?.tracos.length > 0 && (
+              <svg
+                className={`${styles.rabiscos} ${rabiscos.sumindo ? styles.sumindo : ''}`}
+                viewBox={`0 0 ${tamanho.w} ${tamanho.h}`}
+                width={tamanho.w}
+                height={tamanho.h}
+                aria-hidden="true"
+              >
+                {rabiscos.tracos.map((t) => <Traco key={t.id} t={t} w={tamanho.w} h={tamanho.h} />)}
+              </svg>
             )}
           </div>
         )}
@@ -680,6 +787,11 @@ export default function Visualizador({
         {/* Círculo do pincel */}
         {pintando && mira && (
           <span className={`${styles.miraPincel} ${ferramenta === 'cobrir' ? styles.cobrindo : ''}`} style={{ left: mira.x, top: mira.y, width: pincel * 2, height: pincel * 2 }} />
+        )}
+
+        {/* Círculo da borracha */}
+        {riscando && ferramenta === 'borracha' && mira && (
+          <span className={`${styles.miraPincel} ${styles.miraBorracha}`} style={{ left: mira.x, top: mira.y, width: RAIO_BORRACHA * 2, height: RAIO_BORRACHA * 2 }} />
         )}
 
         {!miniatura && <RosaDosVentos className={styles.rosa} />}

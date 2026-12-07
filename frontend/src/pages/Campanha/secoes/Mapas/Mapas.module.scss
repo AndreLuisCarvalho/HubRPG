@@ -475,6 +475,33 @@
   button:last-child { border-radius: 0 3px 3px 0; margin-left: -1px; }
 }
 
+/* Caneta do mestre: amostras de cor redondas na barra do mapa */
+.coresCaneta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  border: 1px solid rgba(227, 211, 173, 0.35);
+  border-radius: 3px;
+  background: rgba(20, 15, 10, 0.82);
+
+  > button[role='radio'] {
+    width: 22px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 2px solid rgba(0, 0, 0, 0.6);
+    border-radius: 50%;
+    background: var(--amostra);
+
+    &[aria-checked='true'] {
+      border-color: #fff;
+      background: var(--amostra);
+      box-shadow: 0 0 0 2px var(--amostra);
+    }
+  }
+}
+
 /* Cor do cômodo: amostras redondas */
 .coresComodo {
   display: flex;

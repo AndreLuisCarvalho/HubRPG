@@ -188,6 +188,36 @@ rotasTempoReal.get('/campanhas/:campanhaId/vitrine', async (req, res) => {
   res.json({ fichaId: ficha.id, nome: ficha.nome, imagem });
 });
 
+/*
+ * Caneta nos mapas: o mestre risca e o traço aparece na tela de todos que estão no mesmo mapa.
+ * Não fica salvo (some sozinho depois de uns segundos): o servidor só repassa o traço pelo Ably.
+ * acao: 'traco' (o traço inteiro até agora; "fim" quando a caneta sobe) | 'apagar' (alvo) | 'limpar'.
+ */
+const MAX_PONTOS = 1500;
+const COR = /^#[0-9a-f]{6}$/i;
+rotasTempoReal.put('/campanhas/:campanhaId/rabisco', async (req, res) => {
+  if (req.papel !== 'mestre') return res.status(403).json({ erro: 'Só o mestre desenha no mapa' });
+  const { mapaId, acao, traco, alvo } = req.body ?? {};
+  const evento = { tabela: 'rabisco', id: Number(mapaId) || null, acao, origem: req.get('x-origem') ?? null };
+  if (!evento.id) return res.status(400).json({ erro: 'Qual mapa?' });
+
+  if (acao === 'traco') {
+    const pontos = Array.isArray(traco?.pontos) ? traco.pontos : [];
+    const valido = typeof traco?.id === 'string' && traco.id.length <= 40 && COR.test(traco.cor ?? '')
+      && Number.isFinite(traco.esp) && pontos.length > 0 && pontos.length <= MAX_PONTOS
+      && pontos.every((p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite));
+    if (!valido) return res.status(400).json({ erro: 'Traço inválido' });
+    evento.traco = { id: traco.id, cor: traco.cor, esp: traco.esp, pontos, fim: Boolean(traco.fim) };
+  } else if (acao === 'apagar') {
+    if (typeof alvo !== 'string' || alvo.length > 40) return res.status(400).json({ erro: 'Qual traço?' });
+    evento.alvo = alvo;
+  } else if (acao !== 'limpar') {
+    return res.status(400).json({ erro: 'Ação desconhecida' });
+  }
+  await publicar(req.campanhaId, evento);
+  res.status(204).end();
+});
+
 rotasTempoReal.get('/campanhas/:campanhaId/tempo-real', async (req, res) => {
   if (!chave()) return res.json({ ligado: false });
   try {
