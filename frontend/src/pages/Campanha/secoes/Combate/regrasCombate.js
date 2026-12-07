@@ -14,6 +14,7 @@
 import {
   calcularDefesa, contagemDoRecurso, dadosDoTeste, definirAtual, ehMonstro, ehNpcSimples, perderRecurso, recursos, resumo,
 } from '../../../../sistemas/ordemParanormal/regras';
+import { usaRegrasMedo } from '../../../../sistemas/ordemParanormal/medo';
 import { lerFormula, rolarTeste } from '../../../../components/Dados/formula';
 
 export const COMBATE_NOVO = { estado: 'preparando', rodada: 0, vez: null, participantes: [] };
@@ -71,7 +72,7 @@ export function comoCaiu(p) {
     return (r?.maximo ?? 0) > 0 && r.atual === 0;
   };
   if (zerado('pv')) return 'caiu';
-  if (zerado('san')) return 'enlouqueceu';
+  if (zerado('san') && !usaRegrasMedo()) return 'enlouqueceu';   // com medo, SAN 0 segue na luta
   return null;
 }
 
@@ -290,6 +291,6 @@ export function marcaDe(p) {
   const final = fim('pv') ?? fim('san');
   if (final) return final;
   if (pv && pv.maximo > 0 && pv.atual === 0) return p.lado === 'ameacas' ? 'Derrotado' : `Morrendo${conta('pv')}`;
-  if (san && san.atual === 0) return `Enlouquecendo${conta('san')}`;
+  if (san && san.atual === 0) return usaRegrasMedo() ? 'Com medo' : `Enlouquecendo${conta('san')}`;
   return null;
 }

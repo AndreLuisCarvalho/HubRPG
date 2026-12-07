@@ -5,7 +5,7 @@ import {
 } from './modelo';
 import { TRILHAS } from './trilhas';
 import { PODERES } from './poderes';
-import { ferimentosNoAtributo } from './medo';
+import { ferimentosNoAtributo, usaRegrasMedo } from './medo';
 
 /* ---------- NPC simples ---------- */
 // Gente comum: identidade, personalidade e um combate resumido (sem classe, NEX ou atributos).
@@ -385,6 +385,7 @@ export const definirTemporario = (dados, id, valor) => ({
 
 // Contagem de morrendo/enlouquecendo ligada a um recurso (ou null se ele não tem)
 export function contagemDoRecurso(dados, recursoId) {
+  if (recursoId === 'san' && usaRegrasMedo()) return null;   // regras de medo: SAN 0 não conta
   const regra = CONTAGENS[recursoId];
   if (!regra) return null;
   return { ...regra, valor: Math.min(dados.contagens?.[regra.id] ?? 0, regra.limite) };
@@ -533,7 +534,7 @@ export function estado(dados) {
   if (chegouNoFim('pv')) return { id: 'morto', rotulo: 'Morto' };
   if (chegouNoFim('san')) return { id: 'insano', rotulo: 'Insano' };
   if (pv.atual === 0) return { id: 'morrendo', rotulo: 'Morrendo' };
-  if (san.atual === 0) return { id: 'enlouquecendo', rotulo: 'Enlouquecendo' };
+  if (san.atual === 0) return usaRegrasMedo() ? { id: 'comMedo', rotulo: 'Com medo' } : { id: 'enlouquecendo', rotulo: 'Enlouquecendo' };
   if (abaixoDaMetade(pv)) return { id: 'machucado', rotulo: 'Machucado' };
   if (abaixoDaMetade(san)) return { id: 'perturbado', rotulo: 'Perturbado' };
   return null;

@@ -48,6 +48,12 @@ export const EFEITOS_MEDO = {
 };
 const ATRIBUTOS_TRAUMA = ['Agilidade', 'Força', 'Intelecto', 'Presença', 'Vigor'];
 
+// A campanha aberta usa as regras de medo? (anotado pela tela da campanha ao abrir/mudar)
+// Com elas, SAN 0 não é "enlouquecendo": não tem contagem nem tira o agente da luta.
+let regrasMedo = false;
+export const anotarRegrasMedo = (ligadas) => { regrasMedo = Boolean(ligadas); };
+export const usaRegrasMedo = () => regrasMedo;
+
 export const efeitosDeMedo = (dados) => (Array.isArray(dados.efeitosMedo) ? dados.efeitosMedo : []);
 
 /** Rola um efeito de medo. extra: +5 ao se entregar para o medo. Devolve { efeito, conta } */

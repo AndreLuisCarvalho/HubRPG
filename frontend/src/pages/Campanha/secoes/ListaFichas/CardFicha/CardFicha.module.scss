@@ -29,6 +29,7 @@
   &.morrendo { border-color: rgba(212, 42, 60, 0.55); }
   &.perturbado,
   &.enlouquecendo { border-color: rgba(162, 75, 255, 0.6); }
+  &.comMedo { border-color: rgba(78, 161, 255, 0.6); }
   &.morto,
   &.insano {
     border-color: #3a3546;
@@ -74,6 +75,12 @@
     background: #1c1a22;
     color: #cfcbd9;
     border: 1px solid #4a4458;
+  }
+
+  &.comMedo {
+    background: #0d2d55;
+    color: #cfe4ff;
+    box-shadow: 0 0 10px rgba(78, 161, 255, 0.55);
   }
 
   &.enlouquecendo {
