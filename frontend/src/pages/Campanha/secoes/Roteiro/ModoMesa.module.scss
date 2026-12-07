@@ -39,7 +39,17 @@ $ouro: #d9a54a;
   cursor: pointer;
 }
 
-.combate { border-color: #c8423a; color: #f0a39b; }
+.combate {
+  max-width: 190px;
+  overflow: hidden;
+  border-color: #c8423a;
+  color: #f0a39b;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Combates da cena aberta
+.combatesCena { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .encerrar {
   flex: 0 0 auto;

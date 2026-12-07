@@ -6,7 +6,7 @@ import { PERICIAS } from '../../../../sistemas/ordemParanormal/modelo';
 import { carregarLivros } from '../Combate/acoesCombate';
 import { COMBATE_NOVO, copiasDoLivro, daFicha } from '../Combate/regrasCombate';
 import {
-  dadosCompletos, ETAPAS, etapasFeitas, novoId, pendencias, PISTAS_POR_REVELACAO, pistasPorRevelacao,
+  dadosCompletos, ETAPAS, etapasFeitas, novoConfronto, novoId, pendencias, PISTAS_POR_REVELACAO, pistasPorRevelacao,
 } from './missao';
 import { ETAPAS_CAMPANHA } from './campanhaRoteiro';
 import RoteiroCampanha from './RoteiroCampanha';
@@ -522,13 +522,46 @@ function EtapaNpcs({ d, mudar, fichas }) {
   );
 }
 
-/* ---------- 5 · Confronto ---------- */
+/* ---------- 5 · Confrontos ---------- */
+// Quantos a missão precisar (ex.: uma campanha inteira com 3 lutas). Cada um pode ficar numa cena.
 function EtapaConfronto({ d, mudar, campanha, fichas, jogadores, nomeMissao, onErro }) {
-  const c = d.confronto;
   const [livro, setLivro] = useState(null);
-  const [montando, setMontando] = useState(false);
   useEffect(() => { carregarLivros().then((l) => setLivro(l.monstros)).catch(() => setLivro({})); }, []);
-  const campo = (k, v) => mudar((x) => ({ ...x, confronto: { ...x.confronto, [k]: v } }));
+  const mudarConfronto = (id, k, v) => mudar((x) => ({ ...x, confrontos: x.confrontos.map((c) => (c.id === id ? { ...c, [k]: v } : c)) }));
+  const novo = () => mudar((x) => ({ ...x, confrontos: [...x.confrontos, novoConfronto()] }));
+  const tirar = (c, n) => {
+    const nome = c.nome || `Confronto ${n + 1}`;
+    if (!window.confirm(`Tirar "${nome}" da missão?${c.combateId ? ' O combate montado continua na tela Combate.' : ''}`)) return;
+    mudar((x) => ({ ...x, confrontos: x.confrontos.filter((y) => y.id !== c.id) }));
+  };
+  const cenas = [{ valor: null, rotulo: 'Sem cena' }, ...d.cenas.map((c, n) => ({ valor: c.id, rotulo: c.nome || `Cena ${n + 1}` }))];
+
+  return (
+    <div className={styles.campos}>
+      {d.confrontos.map((c, n) => (
+        <CartaoConfronto
+          key={c.id}
+          c={c}
+          n={n}
+          campo={(k, v) => mudarConfronto(c.id, k, v)}
+          onTirar={() => tirar(c, n)}
+          livro={livro}
+          cenas={cenas}
+          campanha={campanha}
+          fichas={fichas}
+          jogadores={jogadores}
+          nomeMissao={nomeMissao}
+          onErro={onErro}
+        />
+      ))}
+      {d.confrontos.length === 0 && <p className={styles.vazio}>Nenhum confronto ainda.</p>}
+      <button type="button" className={styles.adicionar} onClick={novo}>+ Confronto</button>
+    </div>
+  );
+}
+
+function CartaoConfronto({ c, n, campo, onTirar, livro, cenas, campanha, fichas, jogadores, nomeMissao, onErro }) {
+  const [montando, setMontando] = useState(false);
   const monstrosDoLivro = livro ? Object.values(livro).sort((a, b) => a.nome.localeCompare(b.nome)) : [];
 
   async function montarCombate() {
@@ -540,7 +573,7 @@ function EtapaConfronto({ d, mudar, campanha, fichas, jogadores, nomeMissao, onE
         const m = livro?.[id];
         if (m) participantes = [...participantes, ...copiasDoLivro(m, Math.max(1, Number(qtd) || 1), participantes)];
       }
-      const nome = c.nome.trim() || nomeMissao;
+      const nome = c.nome.trim() || `${nomeMissao} · Confronto ${n + 1}`;
       const combate = await api.criarCombate(campanha.id, { nome, sessao_id: null, dados: { ...COMBATE_NOVO, participantes } });
       campo('combateId', combate.id);
     } catch (e) {
@@ -551,11 +584,22 @@ function EtapaConfronto({ d, mudar, campanha, fichas, jogadores, nomeMissao, onE
   }
 
   return (
-    <div className={styles.campos}>
-      <label className={styles.campo}>
-        <span>Nome do confronto<Sortear tabela="confronto" atual={c.nome} onSortear={(v) => campo('nome', v)} /></span>
-        <input value={c.nome} onChange={(e) => campo('nome', e.target.value)} placeholder="Ex.: Emboscada na capela" />
-      </label>
+    <div className={styles.cartaoEtapa}>
+      <header>
+        <b>Confronto {n + 1}</b>
+        <Sortear tabela="confronto" atual={c.nome} onSortear={(v) => campo('nome', v)} />
+        <button type="button" onClick={onTirar} aria-label="Tirar confronto">✕</button>
+      </header>
+      <div className={styles.linha}>
+        <label className={styles.campo}>
+          <span>Nome do confronto</span>
+          <input value={c.nome} onChange={(e) => campo('nome', e.target.value)} placeholder="Ex.: Emboscada na capela" />
+        </label>
+        <label className={styles.campoCurto}>
+          <span>Onde</span>
+          <Seletor rotulo="Cena do confronto" valor={c.cenaId} placeholder="Sem cena" opcoes={cenas} onMudar={(v) => campo('cenaId', v)} />
+        </label>
+      </div>
       <label className={styles.campo}>
         <span>Tática da ameaça <small>(como ela luta, quando foge)</small><Sortear tabela="tatica" atual={c.tatica} onSortear={(v) => campo('tatica', v)} /></span>
         <textarea rows={3} value={c.tatica} onChange={(e) => campo('tatica', e.target.value)} />
