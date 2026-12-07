@@ -23,7 +23,39 @@
 
   @include celular {
     grid-template-columns: minmax(0, 1fr);
-    > .caderno { order: -1; }
+    > .lateral { order: -1; }
+  }
+}
+
+// Coluna da direita: o caderno (e, para o mestre, as abas Cenas / Só eu)
+.lateral {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+
+  > .caderno { flex: 1; }
+}
+
+.abasLateral {
+  display: flex;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+  overflow: hidden;
+
+  button {
+    flex: 1;
+    padding: 7px 8px;
+    border: 0;
+    background: var(--superficie);
+    color: var(--texto-suave);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    &[aria-selected='true'] { background: color-mix(in srgb, var(--cor) 28%, transparent); color: var(--texto); font-weight: 700; }
+    + button { border-left: 1px solid var(--borda); }
+    small { margin-left: 4px; padding: 0 6px; border-radius: 8px; background: var(--borda); font-size: 0.7rem; }
   }
 }
 

@@ -1,0 +1,183 @@
+@use '../../../../styles/mixins' as *;
+
+// Painel "Cenas" do mestre: rola por dentro, na coluna da direita da Investigação
+.painel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--superficie);
+  overflow-y: auto;
+
+  button { font: inherit; cursor: pointer; }
+  button:disabled { opacity: 0.35; cursor: default; }
+}
+
+.modos {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+
+  button {
+    padding: 6px 4px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: none;
+    color: var(--texto-suave);
+    font-size: 0.78rem;
+
+    &[aria-selected='true'] { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 28%, transparent); color: var(--texto); font-weight: 700; }
+  }
+}
+
+.linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rotulo { @include rotulo-campo; }
+
+.contador {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  > button:not(.pequeno) {
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: var(--fundo);
+    color: var(--texto);
+  }
+
+  b { min-width: 2ch; text-align: center; font-size: 0.9rem; }
+  b[data-acabou] { color: #ff6b6b; }
+}
+
+.escolha {
+  display: inline-flex;
+  button {
+    padding: 4px 9px;
+    border: 1px solid var(--borda);
+    background: none;
+    color: var(--texto-suave);
+    font-size: 0.8rem;
+    &:first-child { border-radius: 3px 0 0 3px; }
+    &:last-child { border-radius: 0 3px 3px 0; }
+    + button { margin-left: -1px; }
+    &[aria-checked='true'] { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 28%, transparent); color: var(--texto); }
+  }
+}
+
+.pequeno {
+  padding: 3px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+  background: none;
+  color: var(--texto-suave);
+  font-size: 0.74rem;
+  &:hover { color: var(--texto); }
+}
+
+.rolar {
+  padding: 9px 10px;
+  border: 1px solid var(--cor);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--cor) 30%, var(--fundo));
+  color: var(--texto);
+  font-weight: 700;
+  font-size: 0.86rem;
+  &:hover { background: color-mix(in srgb, var(--cor) 45%, var(--fundo)); }
+}
+
+// O que saiu: uma ficha de papel
+.resultado {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--tinta);
+  border-radius: 2px;
+  background: var(--fundo);
+
+  small { @include fonte-ficha; font-size: 0.66rem; letter-spacing: 0.06em; color: var(--texto-suave); text-transform: uppercase; }
+  b { font-size: 0.95rem; }
+  p { font-size: 0.82rem; line-height: 1.4; }
+  .pequeno { justify-self: start; margin-top: 2px; }
+}
+
+.alvo { color: var(--tinta); }
+.nota { font-size: 0.76rem; color: var(--texto-suave); line-height: 1.35; }
+
+.agentes {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 6px 8px;
+    border: 1px solid var(--borda);
+    border-radius: 4px;
+
+    &[data-fim='ok'] { border-color: #4cc38a; }
+    &[data-fim='falhou'] { border-color: #e5484d; }
+
+    em { font-style: normal; font-size: 0.72rem; font-weight: 700; }
+    &[data-fim='ok'] em { color: #4cc38a; }
+    &[data-fim='falhou'] em { color: #ff6b6b; }
+  }
+}
+
+.nome { flex: 1 1 100%; font-size: 0.84rem; font-weight: 600; }
+
+.marcas {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+
+  > button {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: none;
+    color: var(--texto-suave);
+  }
+
+  i {
+    display: inline-block;
+    width: 16px;
+    text-align: center;
+    font-style: normal;
+    color: var(--borda);
+  }
+
+  &[data-sinal='ok'] i[data-cheio] { color: #4cc38a; }
+  &[data-sinal='falha'] i[data-cheio] { color: #ff6b6b; }
+}
+
+.lista {
+  font-size: 0.78rem;
+  summary { cursor: pointer; color: var(--texto-suave); }
+  ul { display: grid; gap: 6px; margin: 8px 0 0; padding: 0 0 0 14px; }
+  li { line-height: 1.35; }
+}
+
+.novaCena {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+  background: none;
+  color: var(--texto-suave);
+  font-size: 0.76rem;
+}
+
+.fonte { margin-top: auto; font-size: 0.68rem; color: var(--texto-suave); opacity: 0.7; }
