@@ -39,12 +39,31 @@
 .zoom {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   color: var(--texto-suave);
 
-  input { flex: 1; accent-color: var(--tinta); }
+  input { flex: 1; min-width: 0; accent-color: var(--tinta); }
+
+  button {
+    flex: none;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 6px;
+    border: 1px solid var(--tinta-linha);
+    border-radius: 2px;
+    background: none;
+    color: var(--texto);
+    font-size: 1rem;
+    cursor: pointer;
+
+    &:hover { border-color: var(--tinta); background: var(--tinta-fraca); }
+  }
+
+  .centralizar { @include fonte-ficha; font-size: 0.7rem; letter-spacing: 0.06em; }
 }
+
+.janela:focus-visible { outline: 1px solid var(--tinta); outline-offset: 8px; }
 
 .botoes {
   display: flex;
