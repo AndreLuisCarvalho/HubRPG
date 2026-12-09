@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Modal from '../../../../components/Modal/Modal';
 import { api } from '../../../../services/api';
@@ -13,6 +13,7 @@ import FormPino from './FormPino';
 import FormRegiao from './FormRegiao';
 import FormRota from './FormRota';
 import { caminhoAte, MAPA_NOVO, novaNota, novaRegiao, novaRota, novoPino } from './regrasMapa';
+import useMapaAoVivo from './useMapaAoVivo';
 import useRabiscos from './useRabiscos';
 import HallSessoes from './HallSessoes';
 import IconeMapa from './IconeMapa';
@@ -55,6 +56,8 @@ export default function Mapas({ campanha }) {
   const [mapas, setMapas] = useState(null);
   // Carregados ao abrir cada mapa: id → { imagem, nevoa } ('' = pergaminho em branco / tudo coberto)
   const [pesados, setPesados] = useState({});
+  const pesadosRef = useRef(pesados);
+  pesadosRef.current = pesados;
   const [catalogo, setCatalogo] = useState({ sessoes: [], arquivos: [], itens: [], fichas: [] });
   const [erro, setErro] = useState('');
   const [visao, trocarVisao, podeTrocarVisao] = useVisao(campanha.id);
@@ -105,12 +108,25 @@ export default function Mapas({ campanha }) {
 
   // Tempo real: o mestre mexeu num mapa (pinos, névoa, revelou outro). Recarrega a lista e,
   // do mapa que mudou, a imagem e a névoa de novo.
+  // Sem "piscar": a tela nunca descarta o mapa aberto. Mudança leve (pinos, tokens…) só recarrega a
+  // lista; se a imagem ou a névoa mudaram, baixa as novas em segundo plano e troca quando chegam.
   useAoMudar(campanha.id, ['mapas'], (eventos) => {
     const tudo = eventos.some((e) => e.tabela === '*');
-    api.listarMapas(campanha.id).then((m) => {
-      setMapas(m.map(comPadroes));
-      setPesados((p) => (tudo ? {} : Object.fromEntries(Object.entries(p).filter(([id]) => !eventos.some((e) => e.id === Number(id))))));
-    }).catch(() => {});
+    api.listarMapas(campanha.id).then((m) => setMapas(m.map(comPadroes))).catch(() => {});
+    const pesadosMudaram = tudo
+      ? Object.keys(pesadosRef.current).map(Number)
+      : [...new Set(eventos.filter((e) => !e.leve && e.id).map((e) => e.id))];
+    for (const id of pesadosMudaram) {
+      if (pesadosRef.current[id] === undefined) continue;   // ainda não foi aberto: baixa quando abrir
+      api.buscarMapa(id)
+        .then((mapa) => setPesados((p) => {
+          const antes = p[id];
+          const imagem = mapa.imagem ?? '';
+          const nevoa = mapa.nevoa ?? '';
+          return antes && antes.imagem === imagem && antes.nevoa === nevoa ? p : { ...p, [id]: { imagem, nevoa } };
+        }))
+        .catch(() => {});
+    }
   });
 
   // Hall: relatórios ao abrir; sessões e relatórios de novo quando mudarem (aviso "sessoes")
@@ -164,6 +180,9 @@ export default function Mapas({ campanha }) {
   const carregado = atual ? pesados[atual.id] : undefined;
   // Caneta do mestre: traços que todos veem no mapa aberto e somem sozinhos
   const rabiscos = useRabiscos(campanha.id, atual?.id ?? null, mestre);
+  // Ao vivo: tokens sendo arrastados e a câmera do mestre (quando ligada neste mapa)
+  const aoVivo = useMapaAoVivo(campanha.id, atual?.id ?? null);
+  const cameraAcompanha = Boolean(atual?.dados.cameraAcompanha);
 
   // A imagem e a névoa só vêm ao abrir o mapa (a lista é leve)
   useEffect(() => {
@@ -730,8 +749,21 @@ export default function Mapas({ campanha }) {
       <span className={styles.aviso}>
         {jogadoresMovem
           ? 'Cada jogador arrasta o token do próprio agente e navega o mapa (arrastar e zoom) como quiser.'
-          : 'Só você move os tokens. A tela dos jogadores fica parada no mapa inteiro e segue você quando troca de mapa ou entra num cômodo.'}
+          : cameraAcompanha
+            ? 'Só você move os tokens. A tela dos jogadores acompanha a sua câmera (arrastar e zoom) ao vivo.'
+            : 'Só você move os tokens. A tela dos jogadores fica parada no mapa inteiro e segue você quando troca de mapa ou entra num cômodo.'}
       </span>
+      {/* Câmera: com o mapa travado, os jogadores podem acompanhar a sua vista ao vivo */}
+      {!jogadoresMovem && (
+        <div className={styles.formaComodo} role="radiogroup" aria-label="Câmera dos jogadores">
+          <button type="button" role="radio" aria-checked={cameraAcompanha} onClick={() => !cameraAcompanha && salvarDados(atual, { ...atual.dados, cameraAcompanha: true })} title="A tela dos jogadores acompanha o seu arrastar e zoom">
+            <IconeMapa nome="olho" tamanho={18} /><span>Acompanham</span>
+          </button>
+          <button type="button" role="radio" aria-checked={!cameraAcompanha} onClick={() => cameraAcompanha && salvarDados(atual, { ...atual.dados, cameraAcompanha: false })} title="A tela dos jogadores fica no mapa inteiro">
+            <IconeMapa nome="enquadrar" tamanho={18} /><span>Mapa inteiro</span>
+          </button>
+        </div>
+      )}
       <div className={`${styles.linhaBotoes} ${styles.linhaDividida}`}>
         <button type="button" aria-pressed={Boolean(atual?.dados.atual)} onClick={marcarAtual} title={atual?.dados.atual ? 'Este é o mapa atual (aparece na Visão geral). Toque para desmarcar' : 'Marcar como mapa atual: o mapa onde o grupo está aparece na Visão geral'}>
           <IconeMapa nome="estrela" cheio={Boolean(atual?.dados.atual)} tamanho={18} />
@@ -975,6 +1007,10 @@ export default function Mapas({ campanha }) {
               podeArrastar={podeArrastar}
               travado={travado}
               formaNevoa={formaNevoa}
+              arrastosAoVivo={aoVivo.arrastos}
+              onArrastando={(tipo, id, pos) => { if (tipo === 'token') aoVivo.enviarArrasto(id, pos); }}
+              onVista={mestre && cameraAcompanha && !jogadoresMovem ? aoVivo.enviarCamera : null}
+              cameraSeguir={!mestre && cameraAcompanha ? aoVivo.camera : null}
               cartao={cartao}
               ferramentas={ferramentas}
               rodape={bandeja}

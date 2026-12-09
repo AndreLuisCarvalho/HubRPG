@@ -100,6 +100,10 @@ export async function avisarMudancas(req, res, next) {
       acao,
       origem: req.get('x-origem') ?? null,
     };
+    // Mapa: mudou só o leve (pinos, tokens…), sem imagem nem névoa — a tela não precisa baixar tudo
+    if (alvo.tabela === 'mapas' && acao === 'mudou' && !('imagem' in (req.body ?? {})) && !('nevoa' in (req.body ?? {}))) {
+      evento.leve = true;
+    }
     if (liberavel && corpo?.dados !== undefined && acao !== 'apagou') {
       const agora = liberavel.liberado(typeof corpo.dados === 'string' ? lerDados(corpo.dados) : corpo.dados);
       if (agora && antes !== true) {
@@ -213,6 +217,46 @@ rotasTempoReal.put('/campanhas/:campanhaId/rabisco', async (req, res) => {
     evento.alvo = alvo;
   } else if (acao !== 'limpar') {
     return res.status(400).json({ erro: 'Ação desconhecida' });
+  }
+  await publicar(req.campanhaId, evento);
+  res.status(204).end();
+});
+
+/*
+ * Mapa ao vivo (nada fica salvo; só repassa pelo Ably para as outras telas):
+ * - tipo 'arrasto': um token sendo arrastado (fichaId, x, y em frações). O mestre arrasta qualquer
+ *   um; o jogador só o do próprio agente, se o mestre liberou o mapa (dados.jogadoresMovem).
+ * - tipo 'camera': a vista do mestre (cx, cy = centro em frações; zoom = relativo ao mapa inteiro),
+ *   para a tela dos jogadores acompanhar quando o mestre ligou isso no mapa.
+ */
+const fracao = (v) => Number.isFinite(Number(v)) ? Math.min(1, Math.max(0, Number(v))) : null;
+rotasTempoReal.put('/campanhas/:campanhaId/mapa-ao-vivo', async (req, res) => {
+  const { mapaId, tipo } = req.body ?? {};
+  const mapa = await db.get('SELECT id, dados FROM mapas WHERE id = ? AND campanha_id = ?', Number(mapaId), req.campanhaId);
+  if (!mapa) return res.status(404).json({ erro: 'Mapa não encontrado' });
+  const evento = { tabela: 'mapa-ao-vivo', id: mapa.id, tipo, origem: req.get('x-origem') ?? null };
+
+  if (tipo === 'camera') {
+    if (req.papel !== 'mestre') return res.status(403).json({ erro: 'Só o mestre conduz a câmera' });
+    const zoom = Number(req.body.zoom);
+    evento.cx = fracao(req.body.cx);
+    evento.cy = fracao(req.body.cy);
+    evento.zoom = Number.isFinite(zoom) ? Math.min(20, Math.max(0.1, zoom)) : 1;
+    if (evento.cx == null || evento.cy == null) return res.status(400).json({ erro: 'Posição inválida' });
+  } else if (tipo === 'arrasto') {
+    const fichaId = Number(req.body.fichaId);
+    if (req.papel !== 'mestre') {
+      const dados = lerDados(mapa.dados);
+      if (dados.oculto || !dados.jogadoresMovem) return res.status(403).json({ erro: 'O mestre não liberou mover neste mapa' });
+      const ficha = await db.get('SELECT dono_id FROM fichas WHERE id = ? AND campanha_id = ?', fichaId, req.campanhaId);
+      if (!ficha || ficha.dono_id !== req.usuario.id) return res.status(403).json({ erro: 'Só dá para mover o seu agente' });
+    }
+    evento.fichaId = fichaId;
+    evento.x = fracao(req.body.x);
+    evento.y = fracao(req.body.y);
+    if (evento.x == null || evento.y == null) return res.status(400).json({ erro: 'Posição inválida' });
+  } else {
+    return res.status(400).json({ erro: 'Tipo desconhecido' });
   }
   await publicar(req.campanhaId, evento);
   res.status(204).end();

@@ -31,6 +31,37 @@ const inclinacaoDo = (id) => ([...String(id)].reduce((s, c) => s + c.charCodeAt(
 const PINCEIS = ['revelar', 'cobrir'];
 const RISCOS = ['desenhar', 'borracha'];
 
+// Tokens deslizando: quando a posição de um token muda (outra tela moveu), ele anda até lá em vez de pular
+const DESLIZE_MS = 380;
+function useDeslize(alvos) {
+  const [mostrado, setMostrado] = useState(alvos);
+  const mostradoRef = useRef(alvos);
+  const quadro = useRef(0);
+  const chave = Object.entries(alvos).map(([id, p]) => `${id}:${p.x.toFixed(4)},${p.y.toFixed(4)}`).sort().join('|');
+  useEffect(() => {
+    const de = mostradoRef.current;
+    const ate = alvos;
+    const mudou = Object.keys(ate).some((id) => !de[id] || de[id].x !== ate[id].x || de[id].y !== ate[id].y);
+    if (!mudou && Object.keys(de).length === Object.keys(ate).length) return undefined;
+    cancelAnimationFrame(quadro.current);
+    const t0 = performance.now();
+    const passo = (agora) => {
+      const k = Math.min(1, (agora - t0) / DESLIZE_MS);
+      const e = 1 - (1 - k) ** 3;
+      const atual = Object.fromEntries(Object.entries(ate).map(([id, p]) => {
+        const a = de[id] ?? p;   // token novo: aparece direto
+        return [id, { x: a.x + (p.x - a.x) * e, y: a.y + (p.y - a.y) * e }];
+      }));
+      mostradoRef.current = atual;
+      setMostrado(atual);
+      if (k < 1) quadro.current = requestAnimationFrame(passo);
+    };
+    quadro.current = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(quadro.current);
+  }, [chave]);   // eslint-disable-line react-hooks/exhaustive-deps
+  return mostrado;
+}
+
 // Recebe os comandos de desenho do canvas (moveTo, lineTo, arc…) e monta o "d" de um <path> SVG
 class Path2DRecorder {
   d = '';
@@ -104,6 +135,10 @@ export default function Visualizador({
   podeArrastar = null,   // (tipo, obj) → este usuário pode arrastar? (sem: só o mestre)
   travado = false,       // jogador num mapa travado: sem arrastar/zoom (a tela fica no mapa inteiro)
   formaNevoa = 'pincel', // névoa: 'pincel' | 'circulo' | 'retangulo' | 'triangulo' (as formas se arrastam)
+  arrastosAoVivo = null,  // { fichaId: { x, y } } — tokens que outra tela está arrastando agora
+  onArrastando = null,    // (tipo, id, pos) durante o arrasto (para as outras telas verem ao vivo)
+  onVista = null,         // mestre com a câmera ligada: ({ cx, cy, zoom }) a cada mudança de vista
+  cameraSeguir = null,    // jogador: { cx, cy, zoom } do mestre para acompanhar (só com o mapa travado)
 }) {
   const moldura = useRef(null);
   const area = useRef(null);
@@ -140,9 +175,19 @@ export default function Visualizador({
   const travadoRef = useRef(travado);
   travadoRef.current = travado;
 
+  const onVistaRef = useRef(onVista);
+  onVistaRef.current = onVista;
   const aplicar = useCallback((v) => {
     vistaRef.current = v;
     setVista(v);
+    // Mestre com a câmera ligada: manda a vista como centro (frações do mapa) e zoom relativo ao
+    // mapa inteiro — assim funciona em telas de tamanhos diferentes
+    const t = tamanhoRef.current;
+    const c = caixaRef.current;
+    if (onVistaRef.current && t && c.w) {
+      const inteiro = Math.min(c.w / t.w, c.h / t.h) * 0.94;
+      onVistaRef.current({ cx: (c.w / 2 - v.x) / (v.s * t.w), cy: (c.h / 2 - v.y) / (v.s * t.h), zoom: v.s / inteiro });
+    }
   }, []);
 
   // A vista que enquadra uma caixa do mapa (frações), com folga
@@ -240,7 +285,33 @@ export default function Visualizador({
   }, [zoomEm]);
 
   // O mestre travou o mapa: a tela do jogador volta para o mapa inteiro
-  useEffect(() => { if (travado) enquadrar(); }, [travado, enquadrar]);
+  useEffect(() => { if (travado && !cameraSeguir) enquadrar(); }, [travado, Boolean(cameraSeguir), enquadrar]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Mestre ligou a câmera: manda a vista atual na hora (os jogadores já se ajustam)
+  useEffect(() => { if (onVista && tamanho) aplicar(vistaRef.current); }, [Boolean(onVista), Boolean(tamanho)]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Jogador acompanhando a câmera do mestre: desliza a vista até a dele (suave, sem pulos)
+  const alvoCamera = useRef(null);
+  const quadroCamera = useRef(0);
+  useEffect(() => {
+    if (!travado || !cameraSeguir) return undefined;
+    const t = tamanhoRef.current;
+    const c = caixaRef.current;
+    if (!t || !c.w) return undefined;
+    const s = Math.min(c.w / t.w, c.h / t.h) * 0.94 * cameraSeguir.zoom;
+    alvoCamera.current = { x: c.w / 2 - cameraSeguir.cx * t.w * s, y: c.h / 2 - cameraSeguir.cy * t.h * s, s };
+    cancelAnimationFrame(quadroCamera.current);
+    const passo = () => {
+      const a = vistaRef.current;
+      const b = alvoCamera.current;
+      const perto = Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.s - b.s) < 0.0005;
+      if (perto) { aplicar(b); return; }
+      aplicar({ x: a.x + (b.x - a.x) * 0.22, y: a.y + (b.y - a.y) * 0.22, s: a.s * (b.s / a.s) ** 0.22 });
+      quadroCamera.current = requestAnimationFrame(passo);
+    };
+    quadroCamera.current = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(quadroCamera.current);
+  }, [travado, cameraSeguir, caixa, tamanho, aplicar]);
 
   // Tela cheia (para projetar)
   useEffect(() => {
@@ -486,12 +557,12 @@ export default function Visualizador({
     if (Math.hypot(dx, dy) > ARRASTO_MINIMO) g.moveu = true;
     if (!g.moveu) return;
     const v = vistaRef.current;
-    setArrasto({
-      tipo: g.alvo,
-      id: g.id,
+    const pos = {
       x: limitar(g.orig.x + dx / (v.s * tamanho.w), 0, 1),
       y: limitar(g.orig.y + dy / (v.s * tamanho.h), 0, 1),
-    });
+    };
+    setArrasto({ tipo: g.alvo, id: g.id, ...pos });
+    onArrastando?.(g.alvo, g.id, pos);   // as outras telas veem o token andando
   }
 
   function soltarObjeto() {
@@ -532,6 +603,10 @@ export default function Visualizador({
   }
 
   const clicaveis = mestre && !miniatura && (ferramenta === 'mover' || (ferramenta === 'comodo' && !desenhandoPoligono));
+
+  // Tokens: onde cada um deve estar (o arrasto de outra tela vale até a posição final chegar)
+  const alvosTokens = Object.fromEntries(tokens.map((t) => [t.id, arrastosAoVivo?.[t.id] ?? { x: t.x, y: t.y }]));
+  const tokensMostrados = useDeslize(alvosTokens);
 
   /* ---------- Desenho ---------- */
   const naTela = (p) => ({ left: vista.x + p.x * tamanho.w * vista.s, top: vista.y + p.y * tamanho.h * vista.s });
@@ -807,7 +882,7 @@ export default function Visualizador({
             key={t.id}
             type="button"
             className={`${styles.token} ${selecionado?.tipo === 'token' && selecionado.id === t.id ? styles.tokenAberto : ''}`}
-            style={naTela(posicao('token', t))}
+            style={naTela(posicao('token', { ...t, ...(tokensMostrados[t.id] ?? {}) }))}
             onPointerDown={(e) => apertarObjeto(e, 'token', t)}
             onPointerMove={moverObjeto}
             onPointerUp={soltarObjeto}
