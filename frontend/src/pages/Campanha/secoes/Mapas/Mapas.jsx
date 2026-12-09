@@ -933,7 +933,8 @@ export default function Mapas({ campanha }) {
         <p className={styles.vazio}>Nenhum mapa nesta sessão. Ligue um no hall (← Sessões) ou crie um novo (+ Novo mapa).</p>
       )}
 
-      {!noHall && filtrados.length > 0 && (
+      {/* A lista de mapas é do mestre: os jogadores veem só o mapa em que estão (o mestre conduz) */}
+      {mestre && !noHall && filtrados.length > 0 && (
         <nav className={styles.mapas} aria-label="Mapas da campanha">
           {filtrados.filter((m) => !m.dados.paiId).map((m) => (
             <button
