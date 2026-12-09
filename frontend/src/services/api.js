@@ -134,6 +134,11 @@ export const api = {
   criarSessao: (campanhaId, sessao) =>
     requisicao(`/campanhas/${campanhaId}/sessoes`, { method: 'POST', body: sessao }),
   atualizarSessao: (id, alteracoes) => requisicao(`/sessoes/${id}`, { method: 'PUT', body: alteracoes }),
+  // Relatórios de mapa (ao encerrar a sessão): a lista é leve; a miniatura vem à parte
+  relatoriosMapa: (campanhaId) => requisicao(`/campanhas/${campanhaId}/relatorios-mapa`),
+  miniaturaRelatorioMapa: (campanhaId, id) => requisicao(`/campanhas/${campanhaId}/relatorios-mapa/${id}/miniatura`),
+  criarRelatorioMapa: (campanhaId, relatorio) => requisicao(`/campanhas/${campanhaId}/relatorios-mapa`, { method: 'POST', body: relatorio }),
+  apagarRelatorioMapa: (campanhaId, id) => requisicao(`/campanhas/${campanhaId}/relatorios-mapa/${id}`, { method: 'DELETE' }),
   excluirSessao: (id) => requisicao(`/sessoes/${id}`, { method: 'DELETE' }),
 
   // Itens da campanha: o banco guarda "dados" em texto; aqui entra e sai como objeto

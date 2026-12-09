@@ -204,7 +204,7 @@ export async function apagarCampanha(id) {
     // Imagens dos dados das fichas e o fundo dos combates (guardados à parte), antes das fichas e combates
     ['DELETE FROM imagens_dado WHERE ficha_id IN (SELECT id FROM fichas WHERE campanha_id = ?)', id],
     ['DELETE FROM fundos_combate WHERE combate_id IN (SELECT id FROM combates WHERE campanha_id = ?)', id],
-    ...['sessoes', 'personagens', 'notas', 'fichas', 'itens', 'arquivos', 'mapas', 'combates', 'parentes', 'membros', 'missoes', 'roteiros_campanha', 'pistas_do_grupo']
+    ...['sessoes', 'personagens', 'notas', 'fichas', 'itens', 'arquivos', 'mapas', 'combates', 'parentes', 'membros', 'missoes', 'roteiros_campanha', 'pistas_do_grupo', 'relatorios_mapa']
       .map((tabela) => [`DELETE FROM ${tabela} WHERE campanha_id = ?`, id]),
     ['DELETE FROM campanhas WHERE id = ?', id],
   ]);

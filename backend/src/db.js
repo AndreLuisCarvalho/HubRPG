@@ -190,6 +190,8 @@ async function iniciar() {
   await adicionarColuna('campanhas', 'sistema_id', "TEXT DEFAULT ''");
   // Anotações da sessão que não aparecem na Visão geral (vista pelos jogadores)
   await adicionarColuna('sessoes', 'notas_mestre', "TEXT DEFAULT ''");
+  // Os mapas usados na sessão (ids, em JSON): o mestre escolhe na tela Sessões
+  await adicionarColuna('sessoes', 'mapas', "TEXT DEFAULT '[]'");
   // Névoa do mapa: máscara em PNG (data URL), separada para os pinos continuarem leves
   await adicionarColuna('mapas', 'nevoa', "TEXT DEFAULT ''");
   // Código para entrar na campanha como jogador ("K7Q-2MX")
@@ -236,6 +238,18 @@ async function iniciar() {
     nome        TEXT DEFAULT '',
     dados       TEXT DEFAULT '{}',
     criado_em   TEXT DEFAULT CURRENT_TIMESTAMP
+  )`);
+  // Relatório de um mapa ao encerrar a sessão: o retrato (miniatura leve) de como o mapa terminou,
+  // uma para o mestre e outra para os jogadores (com a névoa, sem o oculto), e o que havia nele
+  await db.run(`CREATE TABLE IF NOT EXISTS relatorios_mapa (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    campanha_id         INTEGER NOT NULL,
+    sessao_id           INTEGER,
+    nome                TEXT NOT NULL DEFAULT '',
+    miniatura_mestre    TEXT NOT NULL DEFAULT '',
+    miniatura_jogadores TEXT NOT NULL DEFAULT '',
+    dados               TEXT NOT NULL DEFAULT '{}',
+    criado_em           TEXT DEFAULT CURRENT_TIMESTAMP
   )`);
   // Pistas do grupo: notas que os jogadores (e o mestre) prendem no mural de Investigação
   await db.run(`CREATE TABLE IF NOT EXISTS pistas_do_grupo (
