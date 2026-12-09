@@ -101,7 +101,7 @@ router.put('/mapas/:id/token/:fichaId', async (req, res) => {
   try { atuais = JSON.parse(agora.dados || '{}'); } catch { atuais = {}; }
   atuais.tokens = (atuais.tokens ?? []).map((t) => (t.fichaId === fichaId ? { ...t, x, y } : t));
   await db.run('UPDATE mapas SET dados = ? WHERE id = ?', JSON.stringify(atuais), mapa.id);
-  await publicar(mapa.campanha_id, { tabela: 'mapas', id: mapa.id, acao: 'mudou', origem: req.get('x-origem') ?? null });
+  await publicar(mapa.campanha_id, { tabela: 'mapas', id: mapa.id, acao: 'mudou', leve: true, origem: req.get('x-origem') ?? null });
   res.json({ fichaId, x, y });
 });
 
