@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import CamadaNevoa from './CamadaNevoa';
+import CamadaNevoa, { caminhoDaForma } from './CamadaNevoa';
+import IconeMapa from './IconeMapa';
 import IconePino from './IconePino';
 import RosaDosVentos from './RosaDosVentos';
 import {
@@ -29,6 +30,16 @@ const MEDIDAS = ['regua', 'escala'];   // cliques que medem (não salvam nada)
 const inclinacaoDo = (id) => ([...String(id)].reduce((s, c) => s + c.charCodeAt(0), 0) % 9) - 4;
 const PINCEIS = ['revelar', 'cobrir'];
 const RISCOS = ['desenhar', 'borracha'];
+
+// Recebe os comandos de desenho do canvas (moveTo, lineTo, arc…) e monta o "d" de um <path> SVG
+class Path2DRecorder {
+  d = '';
+  moveTo(x, y) { this.d += `M${x} ${y}`; }
+  lineTo(x, y) { this.d += `L${x} ${y}`; }
+  closePath() { this.d += 'Z'; }
+  rect(x, y, w, h) { this.d += `M${x} ${y}h${w}v${h}h${-w}Z`; }
+  arc(x, y, r) { this.d += `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`; }
+}
 const RAIO_BORRACHA = 16;   // px na tela
 const PASSO_TRACO = 1.5;    // px na tela: pontos mais perto que isso não entram no traço
 // Pressão da caneta (0–1); mouse e dedo ficam no meio (traço na espessura escolhida)
@@ -89,6 +100,10 @@ export default function Visualizador({
   regioes = [], rascunhoRegiao = null, formaComodo = 'retangulo', onDesenharRegiao, onFecharRegiao, onEntrarRegiao,
   entrada = false, focoInicial = null,
   rabiscos = null, caneta = null,
+  preencher = false,   // ocupa a altura que sobra na página (tela Mapas), em vez da altura fixa
+  podeArrastar = null,   // (tipo, obj) → este usuário pode arrastar? (sem: só o mestre)
+  travado = false,       // jogador num mapa travado: sem arrastar/zoom (a tela fica no mapa inteiro)
+  formaNevoa = 'pincel', // névoa: 'pincel' | 'circulo' | 'retangulo' | 'triangulo' (as formas se arrastam)
 }) {
   const moldura = useRef(null);
   const area = useRef(null);
@@ -113,13 +128,17 @@ export default function Visualizador({
   const caixaRef = useRef(caixa);
   const pintando = mestre && PINCEIS.includes(ferramenta) && nevoa?.ativa;
   const riscando = mestre && RISCOS.includes(ferramenta) && Boolean(rabiscos);
-  const [esboco, setEsboco] = useState(null);   // retângulo de cômodo sendo arrastado: { a, b }
+  const [esboco, setEsboco] = useState(null);
+  const [esbocoForma, setEsbocoForma] = useState(null);   // forma da névoa sendo arrastada: { a, b }   // retângulo de cômodo sendo arrastado: { a, b }
   const [acesa, setAcesa] = useState(null);   // cômodo aceso pelo 1º toque (celular)
   const tipoDoToque = useRef('mouse');
   const penNaTela = useRef(false);   // a caneta está encostada (para ignorar a palma da mão)
   const voo = useRef(0);
   const focoRef = useRef(focoInicial);
   const desenhandoPoligono = (rascunhoRegiao?.length ?? 0) > 0;
+
+  const travadoRef = useRef(travado);
+  travadoRef.current = travado;
 
   const aplicar = useCallback((v) => {
     vistaRef.current = v;
@@ -212,6 +231,7 @@ export default function Visualizador({
     const el = area.current;
     function roda(e) {
       e.preventDefault();
+      if (travadoRef.current) return;
       const r = el.getBoundingClientRect();
       zoomEm(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015));
     }
@@ -219,12 +239,24 @@ export default function Visualizador({
     return () => el.removeEventListener('wheel', roda);
   }, [zoomEm]);
 
+  // O mestre travou o mapa: a tela do jogador volta para o mapa inteiro
+  useEffect(() => { if (travado) enquadrar(); }, [travado, enquadrar]);
+
   // Tela cheia (para projetar)
   useEffect(() => {
     const mudou = () => setTelaCheia(document.fullscreenElement === moldura.current);
     document.addEventListener('fullscreenchange', mudou);
     return () => document.removeEventListener('fullscreenchange', mudou);
   }, []);
+
+  // Menu do zoom aberto/fechado (guardado no aparelho)
+  const [zoomAberto, setZoomAberto] = useState(() => localStorage.getItem('hubrpg:mapa-zoom-fechado') !== '1');
+  function alternarZoom() {
+    setZoomAberto((v) => {
+      localStorage.setItem('hubrpg:mapa-zoom-fechado', v ? '1' : '0');
+      return !v;
+    });
+  }
 
   function alternarTelaCheia() {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -276,6 +308,11 @@ export default function Visualizador({
         }
         return;
       }
+      // Névoa com forma: arrastar desenha a forma; ao soltar, revela/cobre a área inteira
+      if (pintando && formaNevoa !== 'pincel' && gesto.current?.tipo !== 'pinca') {
+        gesto.current = { tipo: 'forma', a: noMapa(lista[0]), inicio: lista[0] };
+        return;
+      }
       if (pintando && gesto.current?.tipo !== 'pinca') {
         gesto.current = { tipo: 'pincel', ultimo: noMapa(lista[0]) };
         nevoaRef.current?.pintar(gesto.current.ultimo, gesto.current.ultimo, ferramenta, pincel / (vistaRef.current.s * tamanho.w));
@@ -288,6 +325,7 @@ export default function Visualizador({
       }
       gesto.current = { tipo: 'mover', inicio: lista[0], vista0: vistaRef.current, moveu: gesto.current?.tipo === 'pinca' };
     } else if (lista.length === 2) {
+      setEsbocoForma(null);
       // Era um traço e chegou o 2º dedo: virou pinça. O pontinho do 1º dedo não fica.
       if (gesto.current?.tipo === 'traco') {
         const t = rabiscos.terminar();
@@ -339,6 +377,8 @@ export default function Visualizador({
       const p = ponteiros.current.get(e.pointerId);
       if (Math.hypot(p.x - g.inicio.x, p.y - g.inicio.y) > ARRASTO_MINIMO) g.moveu = true;
       if (g.moveu) setEsboco({ a: g.a, b: noMapa(p) });
+    } else if (g.tipo === 'forma') {
+      setEsbocoForma({ a: g.a, b: noMapa(ponteiros.current.get(e.pointerId)) });
     } else if (g.tipo === 'pincel') {
       const ponto = noMapa(ponteiros.current.get(e.pointerId));
       nevoaRef.current?.pintar(g.ultimo, ponto, ferramenta, pincel / (vistaRef.current.s * tamanho.w));
@@ -348,8 +388,9 @@ export default function Visualizador({
       const dx = p.x - g.inicio.x;
       const dy = p.y - g.inicio.y;
       if (Math.hypot(dx, dy) > ARRASTO_MINIMO) g.moveu = true;
-      if (g.moveu) aplicar({ ...g.vista0, x: g.vista0.x + dx, y: g.vista0.y + dy });
+      if (g.moveu && !travado) aplicar({ ...g.vista0, x: g.vista0.x + dx, y: g.vista0.y + dy });
     } else if (g.tipo === 'pinca') {
+      if (travado) return;
       const [a, b] = [...ponteiros.current.values()];
       const centro = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       const s = limitar(g.vista0.s * (Math.hypot(a.x - b.x, a.y - b.y) / g.dist0), zoomMinimo.current, ZOOM_MAXIMO);
@@ -371,6 +412,15 @@ export default function Visualizador({
       gesto.current = null;
       if (g?.tipo === 'traco') rabiscos.terminar();
       if (g?.tipo === 'pincel') nevoaRef.current?.salvar();
+      if (g?.tipo === 'forma') {
+        setEsbocoForma(null);
+        const b = noMapa(p);
+        // Arrasto muito curto (um toque) não pinta nada
+        if (Math.hypot(p.x - g.inicio.x, p.y - g.inicio.y) > 8) {
+          nevoaRef.current?.pintarForma(formaNevoa, g.a, b, ferramenta);
+          nevoaRef.current?.salvar();
+        }
+      }
       if (g?.tipo === 'mover' && !g.moveu && e.type === 'pointerup') clicouNoMapa(p);
       if (g?.tipo === 'retangulo') {
         setEsboco(null);
@@ -422,7 +472,8 @@ export default function Visualizador({
   /* ---------- Arrastar pino / token (mestre) ---------- */
   function apertarObjeto(e, tipo, obj) {
     e.stopPropagation();
-    if (!mestre || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const pode = mestre || Boolean(podeArrastar?.(tipo, obj));
+    if (!pode || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     gesto.current = { tipo: 'objeto', alvo: tipo, id: obj.id, inicio: { x: e.clientX, y: e.clientY }, orig: { x: obj.x, y: obj.y }, moveu: false };
   }
@@ -508,8 +559,9 @@ export default function Visualizador({
 
   const classesArea = [
     styles.area,
+    travado && styles.travada,
     mestre && FERRAMENTAS_DE_CLIQUE.includes(ferramenta) && styles.mira,
-    pintando && styles.pincel,
+    pintando && (formaNevoa === 'pincel' ? styles.pincel : styles.mira),
     medindo && styles.mira,
     riscando && (ferramenta === 'borracha' ? styles.pincel : styles.mira),
   ].filter(Boolean).join(' ');
@@ -521,7 +573,7 @@ export default function Visualizador({
   const rotuloDistancia = (px) => formatarDistancia(px, escala) ?? (ferramenta === 'escala' ? '' : 'sem escala');
 
   return (
-    <div ref={moldura} className={`${styles.moldura} ${telaCheia ? styles.cheia : ''} ${miniatura ? styles.mini : ''} ${entrada ? styles.entrando : ''}`}>
+    <div ref={moldura} className={`${styles.moldura} ${preencher ? styles.preencher : ''} ${telaCheia ? styles.cheia : ''} ${miniatura ? styles.mini : ''} ${entrada ? styles.entrando : ''}`}>
       <div
         ref={area}
         className={classesArea}
@@ -784,8 +836,22 @@ export default function Visualizador({
           );
         })()}
 
+        {/* Forma da névoa sendo arrastada (prévia tracejada) */}
+        {esbocoForma && tamanho && (
+          <svg className={styles.regioes} width={caixa.w} height={caixa.h} aria-hidden="true">
+            <path
+              className={`${styles.formaNevoa} ${ferramenta === 'cobrir' ? styles.formaCobrir : ''}`}
+              d={(() => {
+                const ctx = new Path2DRecorder();
+                caminhoDaForma(ctx, formaNevoa, telaXY(esbocoForma.a), telaXY(esbocoForma.b));
+                return ctx.d;
+              })()}
+            />
+          </svg>
+        )}
+
         {/* Círculo do pincel */}
-        {pintando && mira && (
+        {pintando && formaNevoa === 'pincel' && mira && (
           <span className={`${styles.miraPincel} ${ferramenta === 'cobrir' ? styles.cobrindo : ''}`} style={{ left: mira.x, top: mira.y, width: pincel * 2, height: pincel * 2 }} />
         )}
 
@@ -798,18 +864,31 @@ export default function Visualizador({
       </div>
 
       {!miniatura && ferramentas && (
-        <div className={styles.ferramentas} onPointerDown={(e) => e.stopPropagation()}>{ferramentas}</div>
+        <div className={styles.ferramentas}>{ferramentas}</div>
       )}
 
       {!miniatura && (
       <div className={styles.barra} onPointerDown={(e) => e.stopPropagation()}>
         {barra}
-        <button type="button" onClick={() => zoomEm(caixa.w / 2, caixa.h / 2, 1.3)} aria-label="Aproximar" title="Aproximar">+</button>
-        <button type="button" onClick={() => zoomEm(caixa.w / 2, caixa.h / 2, 1 / 1.3)} aria-label="Afastar" title="Afastar">−</button>
-        <button type="button" onClick={enquadrar} aria-label="Mostrar o mapa inteiro" title="Mostrar o mapa inteiro">⤢</button>
-        <button type="button" onClick={alternarTelaCheia} aria-pressed={telaCheia} title={telaCheia ? 'Sair da tela cheia' : 'Tela cheia'}>
-          {telaCheia ? 'Sair' : 'Tela cheia'}
-        </button>
+        {/* Zoom e tela cheia: menu que desce, igual ao "Ferramentas" (aberto/fechado fica guardado) */}
+        {!travado && <div className={styles.menuZoom}>
+          <button type="button" className={styles.cabecaZoom} onClick={alternarZoom} aria-expanded={zoomAberto} title={zoomAberto ? 'Recolher o zoom' : 'Abrir o zoom'}>
+            <IconeMapa nome="lupa" />
+            <span>Zoom</span>
+            <i aria-hidden="true">{zoomAberto ? '▴' : '▾'}</i>
+          </button>
+          {zoomAberto && (
+            <div className={styles.zoom}>
+              <button type="button" onClick={() => zoomEm(caixa.w / 2, caixa.h / 2, 1.3)} title="Aproximar"><IconeMapa nome="mais" /><span>Aproximar</span></button>
+              <button type="button" onClick={() => zoomEm(caixa.w / 2, caixa.h / 2, 1 / 1.3)} title="Afastar"><IconeMapa nome="menos" /><span>Afastar</span></button>
+              <button type="button" onClick={enquadrar} title="Mostrar o mapa inteiro"><IconeMapa nome="enquadrar" /><span>Mapa inteiro</span></button>
+              <button type="button" onClick={alternarTelaCheia} aria-pressed={telaCheia} title={telaCheia ? 'Sair da tela cheia' : 'Tela cheia'}>
+                <IconeMapa nome={telaCheia ? 'sairTelaCheia' : 'telaCheia'} />
+                <span>{telaCheia ? 'Sair da tela cheia' : 'Tela cheia'}</span>
+              </button>
+            </div>
+          )}
+        </div>}
       </div>
       )}
 

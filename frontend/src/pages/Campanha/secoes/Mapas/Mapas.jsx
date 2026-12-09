@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import Modal from '../../../../components/Modal/Modal';
 import { api } from '../../../../services/api';
 import { useAoMudar } from '../../../../services/tempoReal';
+import { useConta } from '../../../../conta/conta';
 import { useVisao } from '../../visao';
 import CartaoPino from './CartaoPino';
 import FormMapa from './FormMapa';
@@ -13,6 +14,7 @@ import FormRegiao from './FormRegiao';
 import FormRota from './FormRota';
 import { caminhoAte, MAPA_NOVO, novaNota, novaRegiao, novaRota, novoPino } from './regrasMapa';
 import useRabiscos from './useRabiscos';
+import IconeMapa from './IconeMapa';
 import Visualizador from './Visualizador';
 import styles from './Mapas.module.scss';
 
@@ -20,7 +22,15 @@ const semPesados = ({ imagem: _imagem, nevoa: _nevoa, ...resto }) => resto;
 const comPadroes = (m) => ({ ...m, dados: { ...MAPA_NOVO.dados, ...m.dados } });
 
 // Tamanhos do pincel da névoa (raio na tela, em px)
-const PINCEIS = [{ rotulo: 'P', raio: 28 }, { rotulo: 'M', raio: 60 }, { rotulo: 'G', raio: 120 }];
+const PINCEIS = [{ rotulo: 'P', nome: 'Pequeno', raio: 28 }, { rotulo: 'M', nome: 'Médio', raio: 60 }, { rotulo: 'G', nome: 'Grande', raio: 120 }];
+
+// Névoa: pintar à mão (pincel) ou arrastar uma forma no mapa
+const FORMAS_NEVOA = [
+  { id: 'pincel', rotulo: 'Pincel', dica: 'Pinte à mão por onde passar.' },
+  { id: 'circulo', rotulo: 'Círculo', dica: 'Toque no centro e arraste até a borda do círculo.' },
+  { id: 'retangulo', rotulo: 'Retângulo', dica: 'Arraste de um canto ao outro do retângulo.' },
+  { id: 'triangulo', rotulo: 'Triângulo', dica: 'Arraste da ponta do triângulo até a base.' },
+];
 
 // Caneta do mestre: cores e espessuras (px na tela; a pressão da caneta engrossa/afina)
 const CORES_CANETA = [
@@ -47,7 +57,11 @@ export default function Mapas({ campanha }) {
   const [erro, setErro] = useState('');
   const [visao, trocarVisao, podeTrocarVisao] = useVisao(campanha.id);
   const [ferramenta, setFerramenta] = useState('mover');
+  const [menuMapa, setMenuMapa] = useState(false);   // painel "Mapa" (mapa atual, editar) aberto
+  // Barra de ferramentas escondida (fica guardado no aparelho): o mapa fica livre
+  const [barraEscondida, setBarraEscondida] = useState(() => localStorage.getItem('hubrpg:mapa-barra-escondida') === '1');
   const [pincel, setPincel] = useState(PINCEIS[1].raio);
+  const [formaNevoa, setFormaNevoa] = useState('pincel');
   const [caneta, setCaneta] = useState({ cor: CORES_CANETA[1].cor, esp: ESPESSURAS[1].esp });
   const [agenteEscolhido, setAgenteEscolhido] = useState(null);   // ficha a pôr no mapa
   const [rascunho, setRascunho] = useState(null);   // pontos da rota sendo desenhada
@@ -58,6 +72,7 @@ export default function Mapas({ campanha }) {
   const [selecionado, setSelecionado] = useState(null);
   const [janela, setJanela] = useState(null);   // { modo: 'mapa' | 'pino' | 'rota', ... }
   const mestre = visao === 'mestre';
+  const { usuario } = useConta();
 
   useEffect(() => {
     const efeito = { ativo: true };
@@ -96,13 +111,14 @@ export default function Mapas({ campanha }) {
   const visiveis = (mapas ?? []).filter((m) => mestre || !m.dados.oculto);
   const pedido = Number(busca.get('mapa'));
   const atual = visiveis.find((m) => m.id === pedido) ?? visiveis[0] ?? null;
+  const jogadoresMovem = Boolean(atual?.dados.jogadoresMovem);
 
   // Tempo real: o mestre trocou de mapa ou entrou/saiu de um cômodo. As telas na visão dos
   // Jogadores vão junto: a dos jogadores e a do próprio mestre em Jogadores (a da TV da mesa).
   // Se o mapa for oculto para os jogadores, ficam onde estão.
   const conduzido = !mestre;
   useAoMudar(campanha.id, ['foco-mapa'], (eventos) => {
-    if (!conduzido) return;
+    if (!conduzido || jogadoresMovem) return;   // visão liberada: o jogador navega sozinho
     const ultimo = eventos.filter((e) => e.tabela === 'foco-mapa').at(-1);
     if (!ultimo?.id) return;
     const seguir = (lista) => {
@@ -138,6 +154,7 @@ export default function Mapas({ campanha }) {
   function irPara(id, comoEntra = null, avisar = true) {
     setSelecionado(null);
     setFerramenta('mover');
+    setMenuMapa(false);
     setRascunho(null);
     setRascunhoRegiao([]);
     setTransicao(comoEntra);
@@ -236,6 +253,16 @@ export default function Mapas({ campanha }) {
   }
 
   function mover(tipo, id, pos) {
+    // Jogador movendo o próprio agente: só o token, por uma rota própria (não reenvia o mapa)
+    if (!mestre) {
+      if (tipo !== 'token') return;
+      const mapa = atual;
+      setMapas((lista) => lista.map((m) => (m.id === mapa.id
+        ? { ...m, dados: { ...m.dados, tokens: m.dados.tokens.map((t) => (t.fichaId === id ? { ...t, ...pos } : t)) } }
+        : m)));
+      api.moverToken(mapa.id, id, pos).catch((e) => setErro(`Não foi possível mover: ${e.message}`));
+      return;
+    }
     if (tipo === 'pino') mudar('pinos', (ps) => ps.map((p) => (p.id === id ? { ...p, ...pos } : p)));
     if (tipo === 'token') mudar('tokens', (ts) => ts.map((t) => (t.fichaId === id ? { ...t, ...pos } : t)));
     if (tipo === 'nota') mudar('notas', (ns) => ns.map((n) => (n.id === id ? { ...n, ...pos } : n)));
@@ -391,6 +418,13 @@ export default function Mapas({ campanha }) {
   const caminho = atual ? caminhoAte(atual.id, visiveis) : [];
   const usaNevoa = Boolean(atual?.dados.usarNevoa);
 
+  // Movimentação dos jogadores neste mapa: travada (só o mestre move e conduz a visão) ou liberada
+  // (cada jogador arrasta o token do próprio agente e navega o mapa como quiser)
+  const meusAgentes = new Set(agentes.filter((a) => a.dono_id != null && a.dono_id === usuario?.id).map((a) => a.id));
+  const podeArrastar = (tipo, obj) => mestre || (jogadoresMovem && tipo === 'token' && meusAgentes.has(obj.id));
+  const travado = !mestre && !jogadoresMovem;
+  const alternarMovimento = () => salvarDados(atual, { ...atual.dados, jogadoresMovem: !jogadoresMovem });
+
   function cartao(sel) {
     if (sel.tipo === 'pino') {
       const pino = atual.dados.pinos.find((p) => p.id === sel.id);
@@ -484,9 +518,42 @@ export default function Mapas({ campanha }) {
     );
   }
 
-  // Ferramentas do mestre (dentro do mapa: funcionam também em tela cheia)
-  const ferramentas = mestre && (
-    ferramenta === 'desenhar' || ferramenta === 'borracha' ? (
+  // Ferramentas do mestre (dentro do mapa: funcionam também em tela cheia).
+  // Uma coluna de ícones (no celular, barra embaixo); a ferramenta aberta mostra as opções num painel.
+  const GRUPOS = [
+    { id: 'desenhar', rotulo: 'Desenhar', ferramentas: ['desenhar', 'borracha'], dica: 'Desenhar no mapa: todos veem, e some sozinho' },
+    { id: 'pino', rotulo: 'Pino', ferramentas: ['pino'], dica: 'Pôr um pino no mapa' },
+    { id: 'rota', rotulo: 'Rota', ferramentas: ['rota'], dica: 'Marcar um caminho ponto a ponto' },
+    { id: 'postit', rotulo: 'Post-it', ferramentas: ['texto'], dica: 'Colar um post-it no mapa' },
+    { id: 'comodo', rotulo: 'Cômodos', ferramentas: ['comodo'], dica: 'Marcar cômodos: clicar num cômodo aproxima (ou abre a planta dele)' },
+    ...(usaNevoa ? [{ id: 'nevoa', rotulo: 'Névoa', ferramentas: ['revelar', 'cobrir'], dica: 'Revelar e cobrir partes do mapa' }] : []),
+    { id: 'medir', rotulo: 'Medir', ferramentas: ['regua', 'escala'], dica: 'Régua e escala do mapa' },
+    { id: 'mapa', rotulo: 'Mapa', ferramentas: [], dica: 'Mapa atual e editar o mapa' },
+  ];
+  const ICONE_DO_GRUPO = { desenhar: 'desenhar', pino: 'pino', rota: 'rota', postit: 'postit', comodo: 'comodo', nevoa: 'nevoa', medir: 'medir', mapa: 'mapa' };
+  const grupoAberto = menuMapa ? 'mapa' : GRUPOS.find((g) => g.ferramentas.includes(ferramenta))?.id ?? null;
+
+  function fecharGrupo() {
+    setMenuMapa(false);
+    setRascunho(null);
+    setRascunhoRegiao([]);
+    setFerramenta('mover');
+  }
+
+  function abrirGrupo(id) {
+    if (grupoAberto === id) { fecharGrupo(); return; }
+    setMenuMapa(id === 'mapa');
+    const primeira = { desenhar: 'desenhar', pino: 'pino', rota: 'rota', postit: 'texto', comodo: 'comodo', nevoa: 'revelar', medir: 'regua', mapa: 'mover' }[id];
+    setSelecionado(null);
+    setRascunhoRegiao([]);
+    setAgenteEscolhido(null);
+    setRascunho(id === 'rota' ? [] : null);
+    setFerramenta(primeira);
+  }
+
+  // Opções da ferramenta aberta
+  const opcoesDoGrupo = {
+    desenhar: (
       <>
         <div className={styles.coresCaneta} role="radiogroup" aria-label="Cor da caneta">
           {CORES_CANETA.map((c) => (
@@ -515,81 +582,184 @@ export default function Mapas({ campanha }) {
             </button>
           ))}
         </div>
-        <button type="button" aria-pressed={ferramenta === 'borracha'} onClick={() => setFerramenta((f) => (f === 'borracha' ? 'desenhar' : 'borracha'))} title="Passe por cima de um traço para apagar">
-          Borracha
-        </button>
-        <button type="button" onClick={rabiscos.desfazer} disabled={!rabiscos.tracos.length}>Desfazer</button>
-        <button type="button" onClick={rabiscos.limpar} disabled={!rabiscos.tracos.length}>Limpar</button>
+        <div className={styles.linhaBotoes}>
+          <button type="button" aria-pressed={ferramenta === 'borracha'} onClick={() => setFerramenta((f) => (f === 'borracha' ? 'desenhar' : 'borracha'))} title="Passe por cima de um traço para apagar">
+            Borracha
+          </button>
+          <button type="button" onClick={rabiscos.desfazer} disabled={!rabiscos.tracos.length}>Desfazer</button>
+          <button type="button" onClick={rabiscos.limpar} disabled={!rabiscos.tracos.length}>Limpar</button>
+        </div>
         <span className={styles.aviso}>Todos veem o que você desenha. Os traços somem sozinhos alguns segundos depois.</span>
-        <button type="button" onClick={() => setFerramenta('mover')}>Concluir</button>
       </>
-    ) : ferramenta === 'comodo' ? (
+    ),
+    pino: <span className={styles.aviso}>Toque no mapa onde vai o pino.</span>,
+    postit: <span className={styles.aviso}>Toque no mapa onde vai o post-it.</span>,
+    rota: (
+      <>
+        <span className={styles.aviso}>Toque no mapa para marcar os pontos da rota ({rascunho?.length ?? 0}).</span>
+        <div className={styles.linhaBotoes}>
+          <button type="button" onClick={() => setRascunho((r) => (r ?? []).slice(0, -1))} disabled={!rascunho?.length}>Desfazer ponto</button>
+          <button type="button" aria-pressed="true" disabled={(rascunho?.length ?? 0) < 2} onClick={() => setJanela({ modo: 'rota', rota: novaRota(rascunho) })}>
+            Concluir rota
+          </button>
+        </div>
+      </>
+    ),
+    comodo: (
       <>
         {/* Forma do cômodo novo: retângulo (arrastando) ou livre (ponto a ponto) */}
         {!rascunhoRegiao.length && (
           <div className={styles.formaComodo} role="radiogroup" aria-label="Forma do cômodo">
-            <button type="button" role="radio" aria-checked={formaComodo === 'retangulo'} onClick={() => setFormaComodo('retangulo')}>▭ Retângulo</button>
-            <button type="button" role="radio" aria-checked={formaComodo === 'livre'} onClick={() => setFormaComodo('livre')}>✎ Livre</button>
+            <button type="button" role="radio" aria-checked={formaComodo === 'retangulo'} onClick={() => setFormaComodo('retangulo')}><IconeMapa nome="retangulo" tamanho={18} /><span>Retângulo</span></button>
+            <button type="button" role="radio" aria-checked={formaComodo === 'livre'} onClick={() => setFormaComodo('livre')}><IconeMapa nome="livre" tamanho={18} /><span>Livre</span></button>
           </div>
         )}
         <span className={styles.aviso}>
           {rascunhoRegiao.length
-            ? `Clique nos cantos do cômodo; clique no 1º ponto para fechar (${rascunhoRegiao.length})`
+            ? `Toque nos cantos do cômodo; toque no 1º ponto para fechar (${rascunhoRegiao.length}).`
             : formaComodo === 'retangulo'
-              ? 'Arraste no mapa de um canto ao outro do cômodo. Clique num cômodo para editar.'
-              : 'Clique nos cantos, um por um; clique no 1º ponto para fechar. Clique num cômodo para editar.'}
+              ? 'Arraste no mapa de um canto ao outro do cômodo. Toque num cômodo para editar.'
+              : 'Toque nos cantos, um por um; toque no 1º ponto para fechar. Toque num cômodo para editar.'}
         </span>
         {rascunhoRegiao.length > 0 && (
-          <>
+          <div className={styles.linhaBotoes}>
             <button type="button" onClick={() => setRascunhoRegiao((r) => r.slice(0, -1))}>Desfazer ponto</button>
             <button type="button" aria-pressed="true" disabled={rascunhoRegiao.length < 3} onClick={() => setJanela({ modo: 'regiao', regiao: novaRegiao(rascunhoRegiao) })}>
               Fechar cômodo
             </button>
-          </>
+          </div>
         )}
-        <button type="button" onClick={() => trocarFerramenta('comodo')}>Concluir</button>
       </>
-    ) : rascunho !== null ? (
+    ),
+    nevoa: (
       <>
-        <span className={styles.aviso}>Clique no mapa para marcar os pontos da rota ({rascunho.length})</span>
-        <button type="button" onClick={() => setRascunho((r) => r.slice(0, -1))} disabled={!rascunho.length}>Desfazer ponto</button>
-        <button type="button" aria-pressed="true" disabled={rascunho.length < 2} onClick={() => setJanela({ modo: 'rota', rota: novaRota(rascunho) })}>
-          Concluir rota
-        </button>
-        <button type="button" onClick={() => { setRascunho(null); setFerramenta('mover'); }}>Cancelar</button>
-      </>
-    ) : (
-      <>
-        <button type="button" onClick={() => trocarFerramenta('desenhar')} title="Desenhar no mapa (caneta, dedo ou mouse): todos veem, e some sozinho">✎ Desenhar</button>
-        <button type="button" aria-pressed={ferramenta === 'pino'} onClick={() => trocarFerramenta('pino')} title="Clique no mapa para pôr um pino">+ Pino</button>
-        <button type="button" aria-pressed={ferramenta === 'rota'} onClick={() => { trocarFerramenta('rota'); setRascunho([]); }} title="Clique nos pontos do caminho">Rota</button>
-        <button type="button" aria-pressed={ferramenta === 'texto'} onClick={() => trocarFerramenta('texto')} title="Clique no mapa para colar um post-it">Post-it</button>
-        <button type="button" aria-pressed={ferramenta === 'escala'} onClick={() => trocarFerramenta('escala')} title="Marque dois pontos de distância conhecida">Escala</button>
-        <button type="button" onClick={() => trocarFerramenta('comodo')} title="Marcar cômodos: clicar num cômodo aproxima (ou abre a planta dele)">Cômodos</button>
-        {usaNevoa && (
-          <>
-            <button type="button" aria-pressed={ferramenta === 'revelar'} onClick={() => trocarFerramenta('revelar')} title="Pincel que apaga a névoa">Revelar</button>
-            <button type="button" aria-pressed={ferramenta === 'cobrir'} onClick={() => trocarFerramenta('cobrir')} title="Pincel que pinta a névoa de volta">Cobrir</button>
-            {(ferramenta === 'revelar' || ferramenta === 'cobrir') && PINCEIS.map((p) => (
-              <button key={p.rotulo} type="button" aria-pressed={pincel === p.raio} onClick={() => setPincel(p.raio)} title={`Pincel ${p.rotulo}`}>
-                {p.rotulo}
+        {/* Revelar ou cobrir */}
+        <div className={styles.formaComodo} role="radiogroup" aria-label="Revelar ou cobrir">
+          <button type="button" role="radio" aria-checked={ferramenta === 'revelar'} onClick={() => setFerramenta('revelar')} title="Apaga a névoa (os jogadores passam a ver)">
+            <IconeMapa nome="olho" tamanho={18} /><span>Revelar</span>
+          </button>
+          <button type="button" role="radio" aria-checked={ferramenta === 'cobrir'} onClick={() => setFerramenta('cobrir')} title="Pinta a névoa de volta">
+            <IconeMapa nome="nevoa" tamanho={18} /><span>Cobrir</span>
+          </button>
+        </div>
+        {/* Como: pincel (pintar à mão) ou uma forma (arrastar no mapa) */}
+        <div className={`${styles.formaComodo} ${styles.soIcones}`} role="radiogroup" aria-label="Pincel ou forma">
+          {FORMAS_NEVOA.map((f) => (
+            <button key={f.id} type="button" role="radio" aria-checked={formaNevoa === f.id} onClick={() => setFormaNevoa(f.id)} title={f.dica} aria-label={f.rotulo}>
+              <IconeMapa nome={f.id} tamanho={18} /><span>{f.rotulo}</span>
+            </button>
+          ))}
+        </div>
+        {formaNevoa === 'pincel' ? (
+          <div className={styles.formaComodo} role="radiogroup" aria-label="Tamanho do pincel">
+            {PINCEIS.map((p) => (
+              <button key={p.rotulo} type="button" role="radio" aria-checked={pincel === p.raio} onClick={() => setPincel(p.raio)} title={`Pincel ${p.nome}`}>
+                {p.nome}
               </button>
             ))}
-            <button type="button" onClick={() => salvarNevoa('limpa')}>Revelar tudo</button>
-            <button type="button" onClick={() => window.confirm('Cobrir o mapa inteiro de névoa?') && salvarNevoa('')}>Cobrir tudo</button>
-          </>
+          </div>
+        ) : (
+          <span className={styles.aviso}>{FORMAS_NEVOA.find((f) => f.id === formaNevoa)?.dica}</span>
         )}
-        <button type="button" aria-pressed={Boolean(atual?.dados.atual)} onClick={marcarAtual} title="O mapa onde o grupo está aparece na Visão geral">
-          {atual?.dados.atual ? '★ Mapa atual' : '☆ Mapa atual'}
-        </button>
-        <button type="button" onClick={() => setJanela({ modo: 'mapa', mapa: { ...atual, imagem: carregado?.imagem } })}>Editar mapa</button>
+        <div className={`${styles.linhaBotoes} ${styles.linhaDividida}`}>
+          <button type="button" onClick={() => salvarNevoa('limpa')}><IconeMapa nome="olho" tamanho={18} /><span>Revelar tudo</span></button>
+          <button type="button" onClick={() => window.confirm('Cobrir o mapa inteiro de névoa?') && salvarNevoa('')}><IconeMapa nome="nevoa" tamanho={18} /><span>Cobrir tudo</span></button>
+        </div>
       </>
-    )
+    ),
+    medir: (
+      <>
+        <div className={styles.formaComodo} role="radiogroup" aria-label="Medir">
+          <button type="button" role="radio" aria-checked={ferramenta === 'regua'} onClick={() => setFerramenta('regua')}>Régua</button>
+          <button type="button" role="radio" aria-checked={ferramenta === 'escala'} onClick={() => setFerramenta('escala')}>Escala</button>
+        </div>
+        <span className={styles.aviso}>
+          {ferramenta === 'escala'
+            ? 'Toque em dois pontos cuja distância você sabe (ex.: o começo e o fim de uma rua).'
+            : 'Toque ponto a ponto para medir; toque duas vezes para recomeçar.'}
+        </span>
+      </>
+    ),
+    mapa: (
+      <>
+      {/* Movimentação dos jogadores neste mapa */}
+      <div className={styles.formaComodo} role="radiogroup" aria-label="Quem movimenta neste mapa">
+        <button type="button" role="radio" aria-checked={!jogadoresMovem} onClick={() => jogadoresMovem && alternarMovimento()}><IconeMapa nome="cadeado" tamanho={18} /><span>Só o mestre</span></button>
+        <button type="button" role="radio" aria-checked={jogadoresMovem} onClick={() => !jogadoresMovem && alternarMovimento()} title="Jogadores também movem"><IconeMapa nome="cadeadoAberto" tamanho={18} /><span>Todos movem</span></button>
+      </div>
+      <span className={styles.aviso}>
+        {jogadoresMovem
+          ? 'Cada jogador arrasta o token do próprio agente e navega o mapa (arrastar e zoom) como quiser.'
+          : 'Só você move os tokens. A tela dos jogadores fica parada no mapa inteiro e segue você quando troca de mapa ou entra num cômodo.'}
+      </span>
+      <div className={`${styles.linhaBotoes} ${styles.linhaDividida}`}>
+        <button type="button" aria-pressed={Boolean(atual?.dados.atual)} onClick={marcarAtual} title={atual?.dados.atual ? 'Este é o mapa atual (aparece na Visão geral). Toque para desmarcar' : 'Marcar como mapa atual: o mapa onde o grupo está aparece na Visão geral'}>
+          <IconeMapa nome="estrela" cheio={Boolean(atual?.dados.atual)} tamanho={18} />
+          <span>Mapa atual</span>
+        </button>
+        <button type="button" onClick={() => { setMenuMapa(false); setJanela({ modo: 'mapa', mapa: { ...atual, imagem: carregado?.imagem } }); }}><IconeMapa nome="editar" tamanho={18} /><span>Editar mapa</span></button>
+      </div>
+      </>
+    ),
+  };
+
+  // Abrir/fechar a lista (menu que desce). Fechada, o mapa fica livre.
+  function alternarLista() {
+    const abrir = barraEscondida;
+    setBarraEscondida(!abrir);
+    localStorage.setItem('hubrpg:mapa-barra-escondida', abrir ? '0' : '1');
+    if (!abrir) fecharGrupo();
+  }
+  const listaAberta = !barraEscondida;
+  const nomeDoGrupo = GRUPOS.find((g) => g.id === grupoAberto)?.rotulo;
+
+  const ferramentas = mestre && (
+    <div className={styles.ferramentasMapa} data-lista={listaAberta || undefined} data-grupo={grupoAberto || undefined}>
+      <button
+        type="button"
+        className={styles.cabecaMenu}
+        onClick={alternarLista}
+        aria-expanded={listaAberta}
+        title={listaAberta ? 'Recolher as ferramentas' : 'Abrir as ferramentas'}
+      >
+        <IconeMapa nome="ferramentas" />
+        <span>{nomeDoGrupo && !listaAberta ? nomeDoGrupo : 'Ferramentas'}</span>
+        <i aria-hidden="true">{listaAberta ? '▴' : '▾'}</i>
+      </button>
+
+      {listaAberta && (
+        <nav className={styles.trilho} aria-label="Ferramentas do mapa">
+          {GRUPOS.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              aria-pressed={grupoAberto === g.id}
+              onClick={() => abrirGrupo(g.id)}
+              title={g.dica}
+            >
+              <IconeMapa nome={ICONE_DO_GRUPO[g.id]} />
+              <span>{g.rotulo}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {grupoAberto && (
+        <section className={styles.painel} aria-label={`Opções: ${nomeDoGrupo}`}>
+          <header>
+            <b>{nomeDoGrupo}</b>
+            <button type="button" className={styles.fecharPainel} onClick={fecharGrupo} aria-label="Fechar a ferramenta" title="Fechar">✕</button>
+          </header>
+          {opcoesDoGrupo[grupoAberto]}
+        </section>
+      )}
+    </div>
   );
 
   // Régua: todos usam (só mostra, não salva); sem escala, só o mestre vê o botão (para lembrar de definir)
   const temEscala = Boolean(atual?.dados.escala);
-  const botaoRegua = (temEscala || mestre) && (
+  // (o mestre mede pela coluna de ferramentas: "Medir")
+  const botaoRegua = !mestre && temEscala && (
     <button type="button" aria-pressed={ferramenta === 'regua'} onClick={() => trocarFerramenta('regua')} title="Clique ponto a ponto; duplo clique recomeça">
       Régua
     </button>
@@ -617,6 +787,7 @@ export default function Mapas({ campanha }) {
             onClick={() => {
               const escolher = agenteEscolhido !== a.id;
               setAgenteEscolhido(escolher ? a.id : null);
+              setMenuMapa(false);
               setFerramenta(escolher ? 'token' : 'mover');
               setRascunho(null);
             }}
@@ -670,6 +841,9 @@ export default function Mapas({ campanha }) {
               aria-current={m.id === caminho[0]?.id ? 'page' : undefined}
               className={m.dados.oculto ? styles.mapaOculto : ''}
               onClick={() => irPara(m.id)}
+              // Mapa travado: o jogador fica onde o mestre está (não troca de mapa sozinho)
+              disabled={travado && m.id !== caminho[0]?.id}
+              title={travado && m.id !== caminho[0]?.id ? 'O mestre conduz os mapas' : undefined}
             >
               {m.nome}
             </button>
@@ -690,18 +864,19 @@ export default function Mapas({ campanha }) {
             </ol>
           )}
 
-          {ferramenta === 'regua' && (
+          {/* Jogadores: a dica da régua (o mestre vê no painel da ferramenta) */}
+          {!mestre && ferramenta === 'regua' && (
             <p className={styles.dica}>
               {temEscala ? 'Clique ponto a ponto para medir; duplo clique recomeça.' : 'Este mapa ainda não tem escala: use “Escala” e marque dois pontos de distância conhecida.'}
             </p>
           )}
-          {ferramenta === 'escala' && <p className={styles.dica}>Clique em dois pontos cuja distância você sabe (ex.: o começo e o fim de uma rua).</p>}
 
           {carregado === undefined ? (
             <p className={styles.dica}>Abrindo o mapa…</p>
           ) : (
             <Visualizador
               key={atual.id}
+              preencher
               imagem={carregado.imagem}
               pergaminho={atual.dados.pergaminho}
               mestre={mestre}
@@ -728,6 +903,9 @@ export default function Mapas({ campanha }) {
               onSelecionar={setSelecionado}
               onClicarMapa={clicarMapa}
               onMover={mover}
+              podeArrastar={podeArrastar}
+              travado={travado}
+              formaNevoa={formaNevoa}
               cartao={cartao}
               ferramentas={ferramentas}
               rodape={bandeja}

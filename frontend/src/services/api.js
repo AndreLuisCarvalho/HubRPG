@@ -171,6 +171,8 @@ export const api = {
   focoDoMapa: (campanhaId) => requisicao(`/campanhas/${campanhaId}/foco-mapa`),
   focarMapa: (campanhaId, mapaId, como = null) =>
     requisicao(`/campanhas/${campanhaId}/foco-mapa`, { method: 'PUT', body: { mapaId, como } }),
+  // Mover um token: o mestre qualquer um; o jogador o do próprio agente, se o mestre liberou no mapa
+  moverToken: (mapaId, fichaId, pos) => requisicao(`/mapas/${mapaId}/token/${fichaId}`, { method: 'PUT', body: pos }),
   // Caneta do mestre: repassa o traço para as telas de todos (não fica salvo)
   rabisco: (campanhaId, corpo) => requisicao(`/campanhas/${campanhaId}/rabisco`, { method: 'PUT', body: corpo }),
 

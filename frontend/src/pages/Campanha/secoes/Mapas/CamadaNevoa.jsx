@@ -45,6 +45,28 @@ function desenharPapel(w, h) {
 }
 
 /**
+ * O contorno de uma forma da névoa, de a até b (em px da tela que recebe):
+ * retângulo = a caixa do arrasto · círculo = centro em a, raio até b · triângulo = ponta no meio
+ * do lado de onde o arrasto começou, base no lado oposto.
+ */
+export function caminhoDaForma(ctx, forma, a, b) {
+  if (forma === 'circulo') {
+    ctx.arc(a.x, a.y, Math.hypot(b.x - a.x, b.y - a.y), 0, Math.PI * 2);
+    return;
+  }
+  const x0 = Math.min(a.x, b.x);
+  const x1 = Math.max(a.x, b.x);
+  if (forma === 'triangulo') {
+    ctx.moveTo((x0 + x1) / 2, a.y);
+    ctx.lineTo(x1, b.y);
+    ctx.lineTo(x0, b.y);
+    ctx.closePath();
+    return;
+  }
+  ctx.rect(x0, Math.min(a.y, b.y), x1 - x0, Math.abs(b.y - a.y));
+}
+
+/**
  * Névoa do mapa: uma máscara (o que está coberto) desenhada como pergaminho manchado.
  * Na visão do mestre fica meio transparente. O pincel (pintar) revela ou cobre;
  * salvar() exporta a máscara em PNG e avisa onMudar.
@@ -130,6 +152,17 @@ export default function CamadaNevoa({ ref, largura, altura, mascara, transparent
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.globalCompositeOperation = 'source-over';
+      redesenhar();
+    },
+    // Forma inteira (arrastada no mapa, de a até b em frações): revela ou cobre a área de uma vez
+    pintarForma(forma, a, b, modo) {
+      const ctx = mascaraRef.current.getContext('2d');
+      ctx.globalCompositeOperation = modo === 'revelar' ? 'destination-out' : 'source-over';
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      caminhoDaForma(ctx, forma, { x: a.x * w, y: a.y * h }, { x: b.x * w, y: b.y * h });
+      ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
       redesenhar();
     },
