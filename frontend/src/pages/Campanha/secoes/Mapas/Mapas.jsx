@@ -14,7 +14,9 @@ import FormRegiao from './FormRegiao';
 import FormRota from './FormRota';
 import { caminhoAte, MAPA_NOVO, novaNota, novaRegiao, novaRota, novoPino } from './regrasMapa';
 import useRabiscos from './useRabiscos';
+import HallSessoes from './HallSessoes';
 import IconeMapa from './IconeMapa';
+import { mapasDaSessao } from '../Sessoes/EncerrarMapas';
 import Visualizador from './Visualizador';
 import styles from './Mapas.module.scss';
 
@@ -73,6 +75,8 @@ export default function Mapas({ campanha }) {
   const [janela, setJanela] = useState(null);   // { modo: 'mapa' | 'pino' | 'rota', ... }
   const mestre = visao === 'mestre';
   const { usuario } = useConta();
+  const [relatorios, setRelatorios] = useState([]);   // relatórios de mapa (hall do mestre)
+  const carregarRelatorios = () => api.relatoriosMapa(campanha.id).then(setRelatorios).catch(() => {});
 
   useEffect(() => {
     const efeito = { ativo: true };
@@ -91,7 +95,8 @@ export default function Mapas({ campanha }) {
         setCatalogo({ sessoes, arquivos, itens, fichas });
         // Sem um mapa pedido no endereço: abre onde o mestre está (se a conta puder ver)
         const pedido = new URLSearchParams(window.location.search).get('mapa');
-        if (!pedido && foco.mapaId && m.some((x) => x.id === foco.mapaId)) setBusca({ mapa: String(foco.mapaId) }, { replace: true });
+        // (o mestre começa no hall das sessões, sem pular para um mapa)
+        if (!pedido && !mestre && foco.mapaId && m.some((x) => x.id === foco.mapaId)) setBusca({ mapa: String(foco.mapaId) }, { replace: true });
       })
       .catch((e) => efeito.ativo && setErro(e.message));
     return () => { efeito.ativo = false; };
@@ -108,9 +113,37 @@ export default function Mapas({ campanha }) {
     }).catch(() => {});
   });
 
+  // Hall: relatórios ao abrir; sessões e relatórios de novo quando mudarem (aviso "sessoes")
+  useEffect(() => { if (mestre) carregarRelatorios(); }, [mestre]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useAoMudar(campanha.id, ['sessoes'], () => {
+    api.listarSessoes(campanha.id).then((sessoes) => setCatalogo((c) => ({ ...c, sessoes }))).catch(() => {});
+    if (mestre) carregarRelatorios();
+  }, { esperar: false });
+  const trocarSessao = (sessao) => setCatalogo((c) => ({ ...c, sessoes: c.sessoes.map((x) => (x.id === sessao.id ? sessao : x)) }));
+
   const visiveis = (mapas ?? []).filter((m) => mestre || !m.dados.oculto);
   const pedido = Number(busca.get('mapa'));
-  const atual = visiveis.find((m) => m.id === pedido) ?? visiveis[0] ?? null;
+
+  // Hall das sessões (mestre): sem sessão escolhida nem mapa pedido, mostra o hall.
+  // sessaoSel: 'todos' | 'sem' | id da sessão — filtra a lista de mapas (cômodos vão com o mapa de fora)
+  const sessaoSel = mestre ? busca.get('sessao') : null;
+  const noHall = mestre && !sessaoSel && !pedido;
+  const sessoesCampanha = catalogo.sessoes ?? [];
+  const sessaoEscolhida = sessaoSel && !['todos', 'sem'].includes(sessaoSel) ? sessoesCampanha.find((x) => String(x.id) === sessaoSel) ?? null : null;
+  const raizDe = (m) => {
+    let atualM = m;
+    for (let i = 0; i < 20 && atualM?.dados.paiId; i += 1) atualM = (mapas ?? []).find((x) => x.id === atualM.dados.paiId) ?? null;
+    return atualM ?? m;
+  };
+  const ligadosEmSessao = new Set(sessoesCampanha.flatMap(mapasDaSessao));
+  const naSessao = (m) => {
+    if (!sessaoSel || sessaoSel === 'todos') return true;
+    const raiz = raizDe(m);
+    if (sessaoSel === 'sem') return !ligadosEmSessao.has(raiz.id);
+    return mapasDaSessao(sessaoEscolhida).includes(raiz.id);
+  };
+  const filtrados = visiveis.filter(naSessao);
+  const atual = noHall ? null : visiveis.find((m) => m.id === pedido) ?? filtrados[0] ?? null;
   const jogadoresMovem = Boolean(atual?.dados.jogadoresMovem);
 
   // Tempo real: o mestre trocou de mapa ou entrou/saiu de um cômodo. As telas na visão dos
@@ -158,7 +191,7 @@ export default function Mapas({ campanha }) {
     setRascunho(null);
     setRascunhoRegiao([]);
     setTransicao(comoEntra);
-    setBusca({ mapa: String(id) });
+    setBusca(sessaoSel ? { sessao: sessaoSel, mapa: String(id) } : { mapa: String(id) });
     if (avisar && campanha.papel === 'mestre') api.focarMapa(campanha.id, id, comoEntra).catch(() => {});
   }
 
@@ -282,6 +315,13 @@ export default function Mapas({ campanha }) {
     } else {
       const salvo = await api.criarMapa(campanha.id, { ...mapa, imagem: mapa.imagem ?? '' });
       setMapas((lista) => [...lista, comPadroes(semPesados(salvo))]);
+      // Criado dentro de uma sessão: já fica ligado a ela
+      if (sessaoEscolhida) {
+        const ids = [...mapasDaSessao(sessaoEscolhida), salvo.id];
+        api.atualizarSessao(sessaoEscolhida.id, { mapas: JSON.stringify(ids) })
+          .then((sessao) => setCatalogo((c) => ({ ...c, sessoes: c.sessoes.map((x) => (x.id === sessao.id ? sessao : x)) })))
+          .catch(() => {});
+      }
       setPesados((p) => ({ ...p, [salvo.id]: { imagem: salvo.imagem ?? '', nevoa: '' } }));
       irPara(salvo.id);
     }
@@ -361,7 +401,7 @@ export default function Mapas({ campanha }) {
       await api.excluirMapa(mapa.id);
       setMapas((lista) => lista.filter((m) => m.id !== mapa.id && m.dados.paiId !== mapa.id));
       setJanela(null);
-      setBusca({});
+      setBusca(sessaoSel ? { sessao: sessaoSel } : {});
     } catch (e) {
       setErro(e.message);
     }
@@ -826,15 +866,44 @@ export default function Mapas({ campanha }) {
       {erro && <p className="erro">{erro}</p>}
       {!mapas && !erro && <p className={styles.dica}>Carregando…</p>}
 
-      {mapas && visiveis.length === 0 && (
+      {mapas && noHall && (
+        <HallSessoes
+          campanhaId={campanha.id}
+          sessoes={sessoesCampanha}
+          mapas={visiveis}
+          relatorios={relatorios}
+          agentes={Object.fromEntries(agentes.map((a) => [a.id, a.nome]))}
+          onAbrir={(sel) => setBusca({ sessao: sel })}
+          onSessao={(sessao) => { trocarSessao(sessao); api.listarMapas(campanha.id).then((m) => setMapas(m.map(comPadroes))).catch(() => {}); }}
+          onRelatorios={carregarRelatorios}
+        />
+      )}
+
+      {/* Mestre dentro de uma sessão: de onde são estes mapas e a volta para o hall */}
+      {mapas && mestre && !noHall && (
+        <div className={styles.sessaoAtual}>
+          <button type="button" onClick={() => setBusca({})}>← Sessões</button>
+          <span>
+            {sessaoSel === 'sem' ? 'Mapas sem sessão'
+              : sessaoEscolhida ? <>Sessão {sessaoEscolhida.numero}{sessaoEscolhida.titulo ? ` · ${sessaoEscolhida.titulo}` : ''}</>
+                : 'Todos os mapas'}
+          </span>
+        </div>
+      )}
+
+      {mapas && !noHall && visiveis.length === 0 && (
         <p className={styles.vazio}>
           {mestre ? 'Nenhum mapa ainda. Crie o primeiro: com uma imagem ou um pergaminho em branco.' : 'Nenhum mapa revelado ainda.'}
         </p>
       )}
 
-      {visiveis.length > 0 && (
+      {!noHall && visiveis.length > 0 && filtrados.length === 0 && (
+        <p className={styles.vazio}>Nenhum mapa nesta sessão. Ligue um no hall (← Sessões) ou crie um novo (+ Novo mapa).</p>
+      )}
+
+      {!noHall && filtrados.length > 0 && (
         <nav className={styles.mapas} aria-label="Mapas da campanha">
-          {visiveis.filter((m) => !m.dados.paiId).map((m) => (
+          {filtrados.filter((m) => !m.dados.paiId).map((m) => (
             <button
               key={m.id}
               type="button"

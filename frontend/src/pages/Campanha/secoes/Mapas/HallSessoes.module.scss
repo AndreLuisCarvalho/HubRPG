@@ -1,0 +1,108 @@
+@use '../../../../styles/mixins' as *;
+
+// Hall dos Mapas: atalhos em cima e um cartão por sessão (rola por dentro, a página não)
+.hall {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+
+  @include celular { flex: none; overflow: visible; }
+}
+
+.atalhos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+
+  @include telefone { grid-template-columns: minmax(0, 1fr); }
+}
+
+.atalho {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s;
+
+  b { font-size: 0.95rem; }
+  small { font-size: 0.8rem; color: var(--texto-suave); }
+
+  &:hover:not(:disabled) { border-color: var(--cor); }
+  &:disabled { opacity: 0.55; cursor: default; }
+}
+
+.vazio { font-size: 0.88rem; color: var(--texto-suave); }
+
+.sessoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @include telefone { grid-template-columns: minmax(0, 1fr); }
+}
+
+.cartao {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--superficie);
+
+  header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+
+    > div { display: grid; gap: 2px; min-width: 0; }
+    b { font-size: 1rem; }
+    small { font-size: 0.8rem; color: var(--texto-suave); }
+  }
+}
+
+.numero {
+  @include fonte-ficha;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  color: var(--cor);
+}
+
+.abrir {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--cor);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--cor) 22%, var(--fundo));
+  color: var(--texto);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+
+  em {
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--borda);
+    font-style: normal;
+    font-size: 0.72rem;
+  }
+
+  &:disabled { border-color: var(--borda); background: none; color: var(--texto-suave); cursor: default; }
+}
