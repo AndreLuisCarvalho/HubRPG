@@ -1,8 +1,16 @@
 @use '../../../../styles/mixins' as *;
 
 .pagina {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
+  // Computador/tablet: a página ocupa a altura da tela e o mapa fica com o que sobra (sem rolar a página)
+  flex: 1 1 0;
+  min-height: 0;
+
+  > * { flex: none; }
+
+  @include celular { flex: none; }
 }
 
 .topo {
@@ -232,9 +240,9 @@
   gap: 8px;
   max-width: 100%;
   padding: 6px 10px;
-  border: 1px solid rgba(227, 211, 173, 0.35);
-  border-radius: 30px;
-  background: rgba(20, 15, 10, 0.82);
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--superficie) 94%, transparent);
   overflow-x: auto;
   backdrop-filter: blur(2px);
 }
@@ -587,3 +595,232 @@
   background: none;
   color: var(--carimbo, #e76e6e);
 }
+
+/* ---------- Ferramentas do mestre no mapa: menu que desce + painel de opções ---------- */
+// Mesmo padrão do menu lateral do site: fundo --superficie, borda --borda, ícone na cor do tema,
+// item aberto em giz. Computador/tablet: lista e painel lado a lado; celular em pé: um embaixo do outro.
+$caixa-fundo: color-mix(in srgb, var(--superficie) 94%, transparent);
+
+.ferramentasMapa {
+  position: absolute;
+  inset: 0 0 auto 0;   // a largura toda (para o painel caber), mas o toque passa nos vãos
+  display: grid;
+  grid-template-columns: max-content;
+  justify-items: start;
+  align-items: start;
+  gap: 8px;
+  max-height: 100%;
+  pointer-events: none;
+
+  > * { pointer-events: auto; }
+
+  // Lista aberta e uma ferramenta escolhida: o painel fica ao lado da lista
+  &[data-lista][data-grupo] {
+    grid-template-columns: max-content minmax(0, 344px);   // o painel: sempre do mesmo tamanho (até 330px)
+
+    .cabecaMenu { grid-column: 1; }
+    .trilho { grid-column: 1; grid-row: 2; }
+    .painel { grid-column: 2; grid-row: 1 / span 2; }
+  }
+
+  @include telefone {
+    right: 0;
+    grid-template-columns: minmax(0, 1fr) !important;
+
+    // Com uma ferramenta aberta, a lista dá lugar ao painel (o botão de cima mostra o nome dela)
+    &[data-grupo] .trilho { display: none; }
+    .painel { grid-column: 1 !important; grid-row: auto !important; }
+    .cabecaMenu { justify-self: start; }
+  }
+}
+
+// O botão que abre/fecha a lista (como o « do menu do site)
+.cabecaMenu {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: $caixa-fundo;
+  color: var(--texto);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+  backdrop-filter: blur(3px);
+  transition: color 0.15s, border-color 0.15s;
+
+  svg { color: var(--cor); }
+  i { font-style: normal; font-size: 0.7rem; color: var(--texto-suave); }
+
+  &:hover { border-color: var(--cor); }
+  &[aria-expanded='true'] { border-color: var(--cor); }
+}
+
+// A lista: itens como os do menu lateral (ícone + nome)
+.trilho {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 168px;
+  max-height: 100%;
+  padding: 6px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: $caixa-fundo;
+  overflow-y: auto;
+  backdrop-filter: blur(3px);
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--texto-suave);
+    font: inherit;
+    font-size: 0.9rem;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+
+    svg { flex: none; color: var(--cor); }
+
+    &:hover { background: rgba(217, 211, 196, 0.06); color: var(--texto); }
+
+    // A ferramenta aberta: em giz, como a página aberta no menu do site
+    &[aria-pressed='true'] {
+      background: rgba(217, 211, 196, 0.08);
+      color: var(--tinta);
+      font-weight: 600;
+
+      svg { color: var(--tinta); }
+    }
+  }
+}
+
+.painel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;   // espaço entre as linhas do painel
+  // Todos os painéis do mesmo tamanho (o da Rota): largura fixa, altura mínima igual
+  width: min(344px, 100%);
+  min-width: 0;
+  min-height: 134px;
+  max-height: 100%;
+  padding: 12px 16px 16px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: $caixa-fundo;
+  overflow-y: auto;
+  backdrop-filter: blur(3px);
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    align-self: stretch;
+    margin-bottom: -4px;   // o título fica mais perto da primeira linha
+
+    b { @include sobretitulo; }
+  }
+
+  // Botões do painel: no padrão dos botões do site, com altura boa para o dedo
+  // (ícone de traço na cor do tema + texto, alinhados no meio)
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    min-width: 44px;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    background: var(--fundo);
+    color: var(--texto);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: border-color 0.15s;
+
+    &:hover { border-color: var(--texto-suave); }
+    &:disabled { opacity: 0.4; cursor: default; }
+
+    svg { flex: none; color: var(--cor); }
+
+    &[aria-pressed='true'],
+    &[aria-checked='true'] {
+      border-color: var(--cor);
+      background: color-mix(in srgb, var(--cor) 28%, var(--fundo));
+    }
+  }
+
+  // Avisos: texto discreto, sem caixa
+  .aviso {
+    align-self: stretch;
+    padding: 0;
+    background: none;
+    color: var(--texto-suave);
+    font-size: 0.8rem;
+    font-weight: 400;
+    line-height: 1.4;
+  }
+
+  // Grupos de escolha (forma, espessura, pincel): a largura toda, partes iguais,
+  // cada botão separado (com folga entre eles, sem grudar)
+  .formaComodo {
+    display: flex;
+    align-self: stretch;
+    gap: 8px;
+
+    button { flex: 1; margin: 0; border-radius: 6px; }
+    button:first-child, button:last-child { margin: 0; border-radius: 6px; }
+  }
+
+  .coresCaneta {
+    align-self: stretch;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    background: var(--fundo);
+
+    > button[role='radio'] { width: 28px; min-width: 28px; height: 28px; min-height: 28px; }
+  }
+}
+
+.fecharPainel {
+  min-height: 32px !important;
+  border-color: transparent !important;
+  background: none !important;
+  color: var(--texto-suave) !important;
+
+  &:hover { color: var(--texto) !important; }
+}
+
+// Uma fileira de botões que quebra linha (com folga entre eles)
+.linhaBotoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+// Dois botões dividindo a linha em partes iguais (sem quebrar)
+.linhaDividida {
+  flex-wrap: nowrap;
+  align-self: stretch;
+  gap: 8px;
+
+  > button { flex: 1; min-width: 0; }
+}
+
+// Grupo só com ícones (ex.: as formas da névoa): o nome fica no título do botão
+.soIcones span { display: none; }

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db.js';
 import { ehMestre, soMestre } from '../permissoes.js';
+import { publicar } from '../tempoReal.js';
 
 /*
  * Mapas da campanha (aba Mapas). "dados" é o JSON leve (pinos, tokens, rotas, opções); "imagem" é a
@@ -68,6 +69,40 @@ router.put('/mapas/:id', soMestre, async (req, res) => {
   // Devolve sem imagem e névoa (quem mandou já tem; evita trafegar MBs a cada pino)
   const { imagem: _imagem, nevoa: _nevoa, ...resto } = await buscar(atual.id);
   res.json(resto);
+});
+
+/*
+ * Mover um token (agente) no mapa. O mestre move qualquer um; o jogador só o do PRÓPRIO agente,
+ * e só se o mestre liberou neste mapa (dados.jogadoresMovem). Só o x/y do token muda.
+ */
+router.put('/mapas/:id/token/:fichaId', async (req, res) => {
+  const mapa = await buscar(req.params.id);
+  if (!mapa) return res.status(404).json({ erro: 'Mapa não encontrado' });
+  let dados;
+  try { dados = JSON.parse(mapa.dados || '{}'); } catch { dados = {}; }
+  const fichaId = Number(req.params.fichaId);
+  const tokens = Array.isArray(dados.tokens) ? dados.tokens : [];
+  if (!tokens.some((t) => t.fichaId === fichaId)) return res.status(404).json({ erro: 'Esse agente não está no mapa' });
+
+  if (!ehMestre(req)) {
+    if (dados.oculto || !dados.jogadoresMovem) return res.status(403).json({ erro: 'O mestre não liberou mover neste mapa' });
+    const ficha = await db.get('SELECT dono_id FROM fichas WHERE id = ? AND campanha_id = ?', fichaId, mapa.campanha_id);
+    if (!ficha || ficha.dono_id !== req.usuario.id) return res.status(403).json({ erro: 'Só dá para mover o seu agente' });
+  }
+
+  const limitar = (v) => Math.min(1, Math.max(0, Number(v)));
+  const x = limitar(req.body?.x);
+  const y = limitar(req.body?.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return res.status(400).json({ erro: 'Posição inválida' });
+
+  // Relê na hora de gravar (o mestre pode ter mexido no mapa nesse meio-tempo)
+  const agora = await buscar(mapa.id);
+  let atuais;
+  try { atuais = JSON.parse(agora.dados || '{}'); } catch { atuais = {}; }
+  atuais.tokens = (atuais.tokens ?? []).map((t) => (t.fichaId === fichaId ? { ...t, x, y } : t));
+  await db.run('UPDATE mapas SET dados = ? WHERE id = ?', JSON.stringify(atuais), mapa.id);
+  await publicar(mapa.campanha_id, { tabela: 'mapas', id: mapa.id, acao: 'mudou', origem: req.get('x-origem') ?? null });
+  res.json({ fichaId, x, y });
 });
 
 router.delete('/mapas/:id', soMestre, async (req, res) => {

@@ -10,6 +10,11 @@ $celular: 800px;
   @media (pointer: coarse) and (min-width: #{$celular + 1}) and (min-height: 541px) { @content; }
 }
 
+// Só o celular em pé (tela bem estreita): tablet em pé e celular deitado ficam de fora
+@mixin telefone {
+  @media (max-width: 560px) { @content; }
+}
+
 // Só o celular deitado (o combate põe o campo e a barra lado a lado)
 @mixin deitado {
   @media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) { @content; }
