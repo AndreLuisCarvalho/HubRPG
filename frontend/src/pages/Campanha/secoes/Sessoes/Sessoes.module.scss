@@ -57,10 +57,13 @@
 }
 
 // Cartões lado a lado em telas largas (um por linha no celular)
+// A lista ocupa toda a altura que sobra (não só a dos cartões): assim os menus que abrem para
+// baixo (ex.: "+ Ligar mapa") cabem sem a lista ganhar rolagem. Só rola com muitas sessões.
 .pagina > .lista {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
+  padding-bottom: 4px;
 
   @include celular { overflow: visible; }
 }
