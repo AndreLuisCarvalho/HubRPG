@@ -822,3 +822,26 @@ $caixa-fundo: color-mix(in srgb, var(--superficie) 94%, transparent);
 
 // Grupo só com ícones (ex.: as formas da névoa): o nome fica no título do botão
 .soIcones span { display: none; }
+
+// Dentro de uma sessão (mestre): a volta para o hall e de onde são os mapas
+.sessaoAtual {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  button {
+    min-height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    background: var(--superficie);
+    color: var(--texto-suave);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+
+    &:hover { border-color: var(--cor); color: var(--texto); }
+  }
+
+  span { @include fonte-ficha; font-size: 0.78rem; letter-spacing: 0.1em; color: var(--cor); text-transform: uppercase; }
+}
