@@ -13,6 +13,7 @@ import parentesRouter from './routes/parentes.js';
 import fundosCombateRouter from './routes/fundosCombate.js';
 import imagensDadoRouter from './routes/imagensDado.js';
 import roteiroCampanhaRouter from './routes/roteiroCampanha.js';
+import relatoriosMapaRouter from './routes/relatoriosMapa.js';
 import { combateDoJogador, combatesParaJogador } from './permissoes.js';
 import dadosDaContaRouter from './routes/dadosDaConta.js';
 import minhaContaRouter from './routes/minhaConta.js';
@@ -86,12 +87,13 @@ app.use('/api', imagensDadoRouter);
 app.use('/api', fichasRouter);
 app.use('/api', arquivosRouter);
 app.use('/api', mapasRouter);
+app.use('/api', relatoriosMapaRouter);
 app.use('/api', parentesRouter);
 app.use('/api', fundosCombateRouter);
 
 app.use('/api', criarRotasDeItens({
   tabela: 'sessoes',
-  campos: { numero: null, titulo: '', data: '', resumo: '', notas_mestre: '' },
+  campos: { numero: null, titulo: '', data: '', resumo: '', notas_mestre: '', mapas: '[]' },
   ordem: 'numero, id',
   // Se não informar o número, vira a próxima sessão da campanha
   preparar: async (dados, campanhaId) => {

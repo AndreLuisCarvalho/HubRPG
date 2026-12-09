@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../../../services/api';
 import { PERICIAS } from '../../../../sistemas/ordemParanormal/modelo';
 import Modal from '../../../../components/Modal/Modal';
+import EncerrarMapas from '../Sessoes/EncerrarMapas';
 import { dadosCompletos, novoId } from './missao';
 import { agoraLocal, rascunhoDaSessao } from './resumoDaMesa';
 import styles from './ModoMesa.module.scss';
@@ -23,6 +24,8 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
   const [nota, setNota] = useState('');
   const [encerrando, setEncerrando] = useState(null);   // o rascunho da sessão (o modal aberto)
   const [salvandoSessao, setSalvandoSessao] = useState(false);
+  // Depois de salvar a sessão: encerrar os mapas dela (os das cenas da missão)
+  const [mapasDaSessao, setMapasDaSessao] = useState(null);   // { sessao, mapas }
   const temporizador = useRef(null);
   const pendente = useRef(null);
 
@@ -73,11 +76,15 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
     e.preventDefault();
     setSalvandoSessao(true);
     try {
+      // A sessão já nasce ligada aos mapas das cenas da missão (os que ainda existem)
+      const mapas = await api.listarMapas(campanhaId).catch(() => []);
+      const ids = [...new Set(d.cenas.map((c) => c.mapaId).filter(Boolean))].filter((id) => mapas.some((m) => m.id === id));
       const sessao = await api.criarSessao(campanhaId, {
         titulo: encerrando.titulo.trim(),
         data: agoraLocal(),
         resumo: encerrando.resumo.trim(),
         notas_mestre: encerrando.notas_mestre.trim(),
+        mapas: JSON.stringify(ids),
       });
       setD((atual) => {
         const novo = {
@@ -92,6 +99,7 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
       });
       onSessaoCriada?.(sessao);
       setEncerrando(null);
+      if (ids.length) setMapasDaSessao({ sessao, mapas });
     } catch (falha) {
       onErro(`Não foi possível salvar a sessão: ${falha.message}`);
     } finally {
@@ -158,6 +166,19 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
               </button>
             </div>
           </form>
+        )}
+      </Modal>
+
+      <Modal aberto={Boolean(mapasDaSessao)} onFechar={() => setMapasDaSessao(null)} sobretitulo={mapasDaSessao ? `Sessão ${mapasDaSessao.sessao.numero}` : ''} titulo="Encerrar mapas" largura="620px">
+        {mapasDaSessao && (
+          <EncerrarMapas
+            campanhaId={campanhaId}
+            sessao={mapasDaSessao.sessao}
+            mapas={mapasDaSessao.mapas}
+            agentes={Object.fromEntries(fichas.filter((f) => f.tipo === 'jogador').map((f) => [f.id, f.nome]))}
+            onCancelar={() => setMapasDaSessao(null)}
+            onFeito={() => setMapasDaSessao(null)}
+          />
         )}
       </Modal>
 

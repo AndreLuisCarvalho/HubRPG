@@ -6,6 +6,7 @@ import { lerVisao } from '../../visao';
 import RelatorioCombate from '../Combate/RelatorioCombate';
 import { relatorioPara } from '../Combate/relatorio';
 import { formatarData, organizarSessoes, quantoFalta } from './agenda';
+import MapasDaSessao from './MapasDaSessao';
 import ResumoSessao from './ResumoSessao';
 import styles from './Sessoes.module.scss';
 
@@ -28,6 +29,12 @@ export default function Sessoes({ campanha }) {
   const [combates, setCombates] = useState([]);
   const [lendo, setLendo] = useState(null);   // combate com o relatório aberto
   const mestre = lerVisao(campanha.id) === 'mestre';
+  // Mapas: os da campanha (para ligar à sessão), os relatórios guardados e o nome de cada agente
+  const [mapas, setMapas] = useState([]);
+  const [relatorios, setRelatorios] = useState([]);
+  const [agentes, setAgentes] = useState({});
+  const carregarRelatorios = () => api.relatoriosMapa(campanha.id).then(setRelatorios).catch(() => {});
+  const carregarMapas = () => (mestre ? api.listarMapas(campanha.id).then(setMapas).catch(() => {}) : null);
 
   useEffect(() => {
     const efeito = { ativo: true };
@@ -39,6 +46,20 @@ export default function Sessoes({ campanha }) {
       .catch(() => {});
     return () => { efeito.ativo = false; };
   }, [campanha.id]);
+
+  useEffect(() => {
+    carregarRelatorios();
+    carregarMapas();
+    if (mestre) {
+      api.listarFichas(campanha.id, 'jogador')
+        .then((fs) => setAgentes(Object.fromEntries(fs.map((f) => [f.id, f.nome]))))
+        .catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir (e ao trocar de visão)
+  }, [campanha.id, mestre]);
+
+  // Tempo real: relatório de mapa novo/apagado (aviso de "sessoes") ou mapa criado/apagado
+  useAoMudar(campanha.id, ['sessoes', 'mapas'], () => { carregarRelatorios(); carregarMapas(); }, { esperar: false });
 
   // Tempo real: sessão nova ou editada, combate encerrado (espera terminar o formulário aberto).
   // Combate: só o que mudou (durante a luta, cada golpe é um aviso; a lista inteira pesaria)
@@ -141,6 +162,18 @@ export default function Sessoes({ campanha }) {
                 podeEditar={campanha.papel === 'mestre'}
                 onEditar={() => setEditando(s.id)}
                 onExcluir={() => excluir(s)}
+                mapasBloco={(
+                  <MapasDaSessao
+                    campanhaId={campanha.id}
+                    sessao={s}
+                    mestre={mestre}
+                    mapas={mapas}
+                    relatorios={relatorios}
+                    agentes={agentes}
+                    onSessao={(salva) => { setSessoes((lista) => lista.map((x) => (x.id === salva.id ? salva : x))); carregarMapas(); }}
+                    onRelatorios={carregarRelatorios}
+                  />
+                )}
               />
             )}
           </li>
@@ -162,7 +195,7 @@ export default function Sessoes({ campanha }) {
   );
 }
 
-function CartaoSessao({ sessao, marcada, combates, onLerCombate, podeEditar, onEditar, onExcluir }) {
+function CartaoSessao({ sessao, marcada, combates, onLerCombate, podeEditar, onEditar, onExcluir, mapasBloco }) {
   const [verNotas, setVerNotas] = useState(false);
 
   return (
@@ -199,6 +232,9 @@ function CartaoSessao({ sessao, marcada, combates, onLerCombate, podeEditar, onE
           </ul>
         </div>
       )}
+
+      {/* Mapas da sessão: ligar (mestre), encerrar e os relatórios */}
+      {mapasBloco}
 
       {/* Escondidas por padrão: não é sigilo de verdade (ainda não há login), só discrição */}
       {sessao.notas_mestre && verNotas && (

@@ -1,0 +1,224 @@
+@use '../../../../styles/mixins' as *;
+
+// Bloco "Mapas" no cartão da sessão (mesmo jeito do bloco "Combates")
+.bloco {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--borda);
+}
+
+.titulo {
+  @include fonte-ficha;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  color: var(--cor);
+}
+
+.ligados {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--fundo);
+  font-size: 0.84rem;
+
+  button {
+    padding: 2px 6px;
+    border: 0;
+    background: none;
+    color: var(--texto-suave);
+    cursor: pointer;
+    &:hover { color: var(--texto); }
+  }
+}
+
+.ligar { min-width: 170px; }
+
+.encerrarBotao {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--cor);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--cor) 22%, var(--fundo));
+  color: var(--texto);
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.vazio { font-size: 0.8rem; color: var(--texto-suave); }
+
+// Relatórios guardados: miniaturas
+.relatorios {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  button {
+    display: grid;
+    gap: 4px;
+    width: 100%;
+    padding: 6px;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    background: var(--fundo);
+    color: var(--texto);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover { border-color: var(--cor); }
+    b { font-size: 0.86rem; }
+    small { font-size: 0.74rem; color: var(--texto-suave); }
+  }
+}
+
+.miniatura,
+.miniaturaGrande {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #1a1510;
+
+  img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  i { font-style: normal; font-size: 0.72rem; color: var(--texto-suave); }
+}
+
+.miniatura { aspect-ratio: 4 / 3; }
+.miniaturaGrande { max-height: 60vh; }
+
+// Relatório aberto: a miniatura grande e a legenda ao lado
+.relatorio {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+
+  @include celular { grid-template-columns: minmax(0, 1fr); }
+}
+
+.legenda {
+  display: grid;
+  gap: 14px;
+  font-size: 0.86rem;
+
+  h4 { margin-bottom: 6px; @include fonte-ficha; font-size: 0.7rem; letter-spacing: 0.12em; color: var(--cor); text-transform: uppercase; }
+  ol, ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  em { color: var(--texto-suave); font-size: 0.78rem; }
+
+  ol li {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+
+    > i {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      background: var(--cor-pino);
+      color: #fff;
+      font-style: normal;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    span { display: grid; gap: 2px; }
+    small { color: var(--texto-suave); }
+  }
+}
+
+.apagar {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #ff6b6b;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+/* ---------- Janela "Encerrar mapas" ---------- */
+.encerrar { display: grid; gap: 14px; }
+.ajuda { font-size: 0.84rem; line-height: 1.5; color: var(--texto-suave); }
+
+.listaEncerrar {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    background: var(--fundo);
+  }
+}
+
+.escolhas {
+  display: flex;
+  gap: 6px;
+
+  button {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    background: none;
+    color: var(--texto-suave);
+    font: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+
+    &[aria-checked='true'] { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 28%, var(--fundo)); color: var(--texto); }
+    &[aria-checked='true'][data-perigo] { border-color: #c4202f; background: color-mix(in srgb, #c4202f 26%, var(--fundo)); }
+  }
+}
+
+.andamento { font-size: 0.84rem; color: var(--tinta); }
+
+.botoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+
+  button {
+    min-height: 38px;
+    padding: 0 16px;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    background: none;
+    color: var(--texto);
+    font: inherit;
+    cursor: pointer;
+    &:disabled { opacity: 0.5; cursor: default; }
+  }
+
+  .primario { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 30%, var(--fundo)); }
+}
