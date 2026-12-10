@@ -16,7 +16,7 @@ import { ehMestre } from '../permissoes.js';
  *   Criar e excluir são sempre do mestre.
  */
 export function criarRotasDeItens({ tabela, campos, obrigatorio, ordem = 'id', preparar, jogador = {} }) {
-  const router = Router();
+  const router = Router({ caseSensitive: true });
   const nomesCampos = Object.keys(campos);
 
   const buscarItem = (id) => db.get(`SELECT * FROM ${tabela} WHERE id = ?`, Number(id));

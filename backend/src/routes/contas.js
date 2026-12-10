@@ -9,7 +9,7 @@ import { apagarCampanha } from './campanhas.js';
  * Tela de Contas (só o dono do site): quem tem conta, em quais campanhas está, bloquear e
  * desbloquear (bloqueada não entra e libera a vaga) e tirar alguém de uma campanha.
  */
-const router = Router();
+const router = Router({ caseSensitive: true });
 router.use('/contas', exigirDono);
 
 router.get('/contas', async (req, res) => {

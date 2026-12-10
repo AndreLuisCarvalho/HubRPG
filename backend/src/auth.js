@@ -280,7 +280,7 @@ async function naoERobo(corpo) {
 
 const robo = (res) => res.status(400).json({ erro: 'Confirme o "não sou um robô" de novo', robo: true });
 
-export const rotasDeLogin = Router();
+export const rotasDeLogin = Router({ caseSensitive: true });
 
 // O que o site precisa saber para mostrar a tela de login
 rotasDeLogin.get('/auth/config', (req, res) => {
@@ -397,6 +397,9 @@ export async function papelNa(campanhaId, usuarioId) {
  */
 export async function exigirCampanha(req, res, next) {
   const partes = req.path.split('/').filter(Boolean);
+  // O nome do recurso sempre em minúsculas: "/Fichas/12" não pode escapar da conferência
+  // (as rotas também diferenciam maiúsculas, mas a conferência não depende disso)
+  if (partes[0]) partes[0] = partes[0].toLowerCase();
   // Id que não é só dígitos ("58.0", "0x3A", "5.8e1") viraria o mesmo número nas rotas (Number())
   // sem passar pela conferência abaixo: recusa logo. /campanhas/entrar e /campanhas/endereco/… seguem.
   const ehItem = partes[0] === 'campanhas' || TABELAS.includes(partes[0]);

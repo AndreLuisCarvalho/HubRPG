@@ -8,7 +8,7 @@ import { ehMestre } from '../permissoes.js';
  * Quem participa da campanha vê (os dados aparecem para todos na mesa); envia e apaga o dono da
  * ficha ou o mestre. Até 3 por ficha: uma por kit (o site deixa cada kit usar uma só).
  */
-const router = Router();
+const router = Router({ caseSensitive: true });
 const LIMITE = 3;   // uma imagem por kit (cada ficha tem 3 kits)
 const TAMANHO_MAXIMO = 700_000;   // caracteres do data URL (o site já manda reduzida, ~50 KB)
 

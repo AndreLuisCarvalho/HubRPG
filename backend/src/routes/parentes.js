@@ -6,7 +6,7 @@ import { ehMestre } from '../permissoes.js';
  * Parentes dos agentes: só o dono do agente e o mestre veem, criam, editam e apagam.
  * A "notaMestre" fica só com o mestre: o jogador não recebe e, ao editar, não apaga.
  */
-const router = Router();
+const router = Router({ caseSensitive: true });
 
 const CAMPOS = ['foto', 'relacao', 'situacao', 'idade', 'mora', 'aparencia', 'historia', 'notaMestre'];
 

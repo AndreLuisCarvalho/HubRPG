@@ -9,7 +9,7 @@ import { ehMestre, soMestre } from '../permissoes.js';
  * Jogador: só vê os liberados, nunca a senha nem a nota do mestre; o trancado vem sem conteúdo
  * até ele acertar a senha (conferida aqui no servidor, em /destrancar).
  */
-const router = Router();
+const router = Router({ caseSensitive: true });
 
 const buscar = (id) => db.get('SELECT * FROM arquivos WHERE id = ?', Number(id));
 const campanhaExiste = (id) => db.get('SELECT id FROM campanhas WHERE id = ?', Number(id));

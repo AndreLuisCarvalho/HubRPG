@@ -18,7 +18,7 @@ import { darRecompensas, registrarNaSessao, textoDoRegistro } from '../puzzleRec
  * do agente (o máximo de PV/SAN é calculado pelas regras do sistema, no site). Cada penalidade
  * guarda as fichas "pendentes"; a tela pede /aplicar (vale uma vez só) e então desconta.
  */
-const router = Router();
+const router = Router({ caseSensitive: true });
 
 const LIMITE_LOG = 80;
 const lerJson = (t) => { try { return JSON.parse(t || '{}'); } catch { return {}; } };
