@@ -112,49 +112,152 @@ export async function combatesParaJogador(combates, campanhaId) {
 
 /*
  * O que vale quando o JOGADOR salva o combate (ele age na luta e grava o combate inteiro, mas só
- * recebeu a versão dele):
- * - fica como o mestre deixou: o nome, a sessão, os dados físicos, quem está na luta e, de cada
- *   um, se está oculto, o lado e a ficha. Participante novo vindo do jogador é ignorado; o que
- *   faltar volta para a mesma posição;
- * - os ocultos voltam inteiros (a "sombra" que o jogador tinha não substitui nada);
- * - o registro: o que já estava (com as linhas do mestre) + as linhas novas do jogador;
- * - o relatório não muda pelo jogador.
+ * recebeu a versão dele). O mestre continua podendo tudo; o jogador fica com o que a luta precisa:
+ * - combate encerrado (ou de estado desconhecido): nada muda;
+ * - preparando: só a iniciativa (a rolagem dele) e linhas novas no registro;
+ * - em andamento: age (PV de quem não tem ficha, condições, ações, pedidos de reação/resistência,
+ *   vez e rodada), mas não mexe no estado, no início, nos dados físicos nem no relatório;
+ * - de cada participante fica como o mestre deixou o que é fixo (lado, ficha, nome, máximos,
+ *   defesa…); o PV vai de 0 ao máximo. Participante novo vindo do jogador é ignorado; o que
+ *   faltar volta para a mesma posição; os ocultos voltam inteiros (a "sombra" não substitui nada);
+ * - a vez precisa ser de alguém da luta; a rodada fica igual ou avança uma;
+ * - o registro: o que já estava (com as linhas do mestre), intocado, + até 10 linhas novas por vez,
+ *   com texto limitado.
  */
-const DO_MESTRE = ['oculto', 'lado', 'fichaId'];
+const FIXOS_DO_PARTICIPANTE = [
+  'oculto', 'lado', 'fichaId', 'copia', 'catalogo', 'grupo', 'numero', 'nome',
+  'pvMax', 'peMax', 'sanMax', 'defesa', 'elemento', 'iniciativaFormula',
+];
+const NO_TOPO_SO_DO_MESTRE = ['estado', 'inicio', 'dadosFisicos', 'relatorio'];
 const LIMITE_LOG = 150;
+const LINHAS_POR_VEZ = 10;
+const TEXTO_DA_LINHA = 500;
+const CARIMBOS = ['acerto', 'falha', 'critico', 'sucesso', 'fracasso'];
+
+const numeroEntre = (v, min, max) => {
+  const n = Number(v);
+  return v !== null && v !== '' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : undefined;
+};
+const textoCurto = (t) => (t == null ? null : String(t).slice(0, TEXTO_DA_LINHA));
+
+function participanteDoJogador(p, original, preparando) {
+  if (original.oculto) return original;
+  if (preparando) {
+    // Antes da luta: só a iniciativa que ele rolou
+    const iniciativa = numeroEntre(p.iniciativa, -50, 200);
+    return {
+      ...original,
+      ...(p.iniciativa !== undefined && { iniciativa: p.iniciativa === null ? null : iniciativa ?? original.iniciativa }),
+      ...(p.iniRolagem && typeof p.iniRolagem === 'object' && { iniRolagem: p.iniRolagem }),
+    };
+  }
+  const mudado = { ...p };
+  for (const c of FIXOS_DO_PARTICIPANTE) {
+    if (c in original) mudado[c] = original[c];
+    else delete mudado[c];
+  }
+  if ('pv' in original || 'pv' in p) {
+    const max = Number.isFinite(Number(original.pvMax)) ? Number(original.pvMax) : 9999;
+    mudado.pv = numeroEntre(p.pv, 0, max) ?? original.pv;
+  }
+  if (p.iniciativa !== undefined) mudado.iniciativa = p.iniciativa === null ? null : numeroEntre(p.iniciativa, -50, 200) ?? original.iniciativa;
+  return mudado;
+}
+
+function linhaDoJogador(e, rodada) {
+  const extra = e.dados && typeof e.dados === 'object' && JSON.stringify(e.dados).length <= 2000 ? e.dados : undefined;
+  return {
+    id: String(e.id).slice(0, 40),
+    rodada,
+    tipo: String(e.tipo ?? 'acao').slice(0, 20),
+    texto: textoCurto(e.texto) ?? '',
+    textoJogadores: textoCurto(e.textoJogadores),
+    carimbo: CARIMBOS.includes(e.carimbo) ? e.carimbo : null,
+    ...(extra && { dados: extra }),
+  };
+}
+
 export function combateDoJogador(corpo, atual) {
   const antes = lerJson(atual.dados) ?? {};
   const pedido = corpo.dados === undefined ? null : lerJson(corpo.dados);
   if (!pedido) return {};
+  const preparando = antes.estado === 'preparando';
+  if (!preparando && antes.estado !== 'andamento') return {};   // encerrado: o jogador não mexe mais
 
   const deAntes = new Map((antes.participantes ?? []).map((p) => [p.id, p]));
   const participantes = (Array.isArray(pedido.participantes) ? pedido.participantes : [])
-    .filter((p) => p && deAntes.has(p.id))
-    .map((p) => {
-      const original = deAntes.get(p.id);
-      if (original.oculto) return original;
-      const travado = Object.fromEntries(DO_MESTRE.map((c) => [c, original[c]]));
-      return { ...p, ...travado };
-    });
+    .filter((p, i, lista) => p && deAntes.has(p.id) && lista.findIndex((x) => x?.id === p.id) === i)
+    .map((p) => participanteDoJogador(p, deAntes.get(p.id), preparando));
   const vieram = new Set(participantes.map((p) => p.id));
   (antes.participantes ?? []).forEach((p, i) => {
     if (!vieram.has(p.id)) participantes.splice(Math.min(i, participantes.length), 0, p);
   });
 
+  const rodadaAntes = Number(antes.rodada) || 0;
+  const rodada = preparando ? antes.rodada : (numeroEntre(pedido.rodada, rodadaAntes, rodadaAntes + 1) ?? antes.rodada);
+
   const jaTinha = new Set((antes.log ?? []).map((e) => e.id));
-  const novas = (Array.isArray(pedido.log) ? pedido.log : []).filter((e) => e?.id && !jaTinha.has(e.id));
+  const novas = (Array.isArray(pedido.log) ? pedido.log : [])
+    .filter((e) => e?.id && !jaTinha.has(e.id))
+    .slice(0, LINHAS_POR_VEZ)
+    .map((e) => linhaDoJogador(e, rodada));
   const log = [...(antes.log ?? []), ...novas].slice(-LIMITE_LOG);
 
-  const dados = { ...pedido, participantes, log, dadosFisicos: antes.dadosFisicos, relatorio: antes.relatorio };
-  if (antes.dadosFisicos === undefined) delete dados.dadosFisicos;
-  if (antes.relatorio === undefined) delete dados.relatorio;
+  // Preparando: o resto do combate fica como estava
+  if (preparando) return { dados: JSON.stringify({ ...antes, participantes, log }) };
+
+  const dados = { ...pedido, participantes, log, rodada };
+  for (const c of NO_TOPO_SO_DO_MESTRE) {
+    if (c in antes) dados[c] = antes[c];
+    else delete dados[c];
+  }
+  if (!vieram.has(dados.vez) && !deAntes.has(dados.vez)) dados.vez = antes.vez ?? null;
   return { dados: JSON.stringify(dados) };
 }
 
-// Na luta o jogador mexe nos recursos de quem está no combate (dano nas ameaças, cura nos aliados)
+/*
+ * Na luta o jogador mexe nos recursos de quem está no combate (dano nas ameaças, cura nos aliados),
+ * mas só nos valores atuais: números de 0 ao máximo (quando o máximo está gravado na ficha), nunca
+ * os máximos, atributos ou o resto. Devolve o pedaço de "dados" que vale, ou null se o pedido traz
+ * outra coisa.
+ */
 const DADOS_DE_COMBATE = ['atuais', 'temporarios', 'contagens', 'pv', 'npc'];
-export const soDadosDeCombate = (corpo) => {
+const TETO = 999;
+export function dadosDeCombateDoJogador(corpo, fichaAtual) {
   const chaves = Object.keys(corpo ?? {});
-  const dados = corpo?.dados ?? {};
-  return chaves.every((c) => c === 'dados') && Object.keys(dados).every((c) => DADOS_DE_COMBATE.includes(c));
-};
+  const pedido = corpo?.dados;
+  if (!pedido || typeof pedido !== 'object' || !chaves.every((c) => c === 'dados')) return null;
+  if (!Object.keys(pedido).every((c) => DADOS_DE_COMBATE.includes(c))) return null;
+  const d = fichaAtual?.dados ?? {};
+  const maximoDe = (k, ...onde) => {
+    const m = onde.map((o) => Number(o?.[`${k}Max`])).find((x) => Number.isFinite(x) && x >= 0);
+    return m ?? TETO;
+  };
+  // Mescla só números (0 ao limite) no objeto que já existe; chaves de máximo não mudam
+  const numeros = (vindo, original, limite) => {
+    if (!vindo || typeof vindo !== 'object' || Array.isArray(vindo)) return undefined;
+    const novo = { ...(original ?? {}) };
+    for (const [k, v] of Object.entries(vindo)) {
+      if (k.endsWith('Max') || k.length > 30) continue;
+      const n = numeroEntre(v, 0, limite(k));
+      if (n !== undefined) novo[k] = Math.round(n);
+    }
+    return novo;
+  };
+
+  const limpo = {};
+  if (pedido.atuais !== undefined) limpo.atuais = numeros(pedido.atuais, d.atuais, (k) => maximoDe(k, d, d.atuais));
+  if (pedido.temporarios !== undefined) limpo.temporarios = numeros(pedido.temporarios, d.temporarios, () => TETO);
+  if (pedido.contagens !== undefined) limpo.contagens = numeros(pedido.contagens, d.contagens, () => 10);
+  if (pedido.pv !== undefined) {
+    const pv = numeroEntre(pedido.pv, 0, maximoDe('pv', d));
+    if (pv !== undefined) limpo.pv = Math.round(pv);
+  }
+  if (pedido.npc !== undefined && d.npc && typeof d.npc === 'object') {
+    // NPC simples: só o PV atual muda; o resto do bloco fica como o mestre deixou
+    const pv = numeroEntre(pedido.npc?.pv, 0, maximoDe('pv', d.npc));
+    if (pv !== undefined) limpo.npc = { ...d.npc, pv: Math.round(pv) };
+  }
+  for (const k of Object.keys(limpo)) if (limpo[k] === undefined) delete limpo[k];
+  return limpo;
+}

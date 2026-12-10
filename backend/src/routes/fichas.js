@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { ehImagemSegura } from '../imagens.js';
 import { db } from '../db.js';
-import { ehMestre, fichaBasica, fichaDaLuta, fichasEmCombate, soDadosDeCombate } from '../permissoes.js';
+import { ehMestre, fichaBasica, fichaDaLuta, fichasEmCombate, dadosDeCombateDoJogador } from '../permissoes.js';
 import { sincronizarKit } from './dadosDaConta.js';
 import { versaoDaImagem } from '../db.js';
 import { assinaturaDaFoto } from '../auth.js';
@@ -144,8 +144,10 @@ router.put('/fichas/:id', async (req, res) => {
   let corpo = req.body ?? {};
   if (!ehMestre(req)) {
     const proprio = atual.dono_id === req.usuario.id;
-    const naLuta = !proprio && (await fichasEmCombate(atual.campanha_id)).has(atual.id) && soDadosDeCombate(corpo);
-    if (!proprio && !naLuta) return res.status(403).json({ erro: 'Você só pode editar o seu agente' });
+    // Ficha de outro na luta: só os valores atuais, com limites (permissoes.js)
+    const daLuta = !proprio && (await fichasEmCombate(atual.campanha_id)).has(atual.id) ? dadosDeCombateDoJogador(corpo, atual) : null;
+    if (!proprio && !daLuta) return res.status(403).json({ erro: 'Você só pode editar o seu agente' });
+    if (daLuta) corpo = { dados: daLuta };
     // O jogador não troca o tipo nem o dono
     const { tipo: _tipo, dono_id: _dono, ...resto } = corpo;
     corpo = resto;
