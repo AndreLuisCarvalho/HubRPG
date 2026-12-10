@@ -17,6 +17,7 @@ import relatoriosMapaRouter from './routes/relatoriosMapa.js';
 import { combateDoJogador, combatesParaJogador } from './permissoes.js';
 import dadosDaContaRouter from './routes/dadosDaConta.js';
 import minhaContaRouter from './routes/minhaConta.js';
+import puzzlesRouter from './routes/puzzles.js';
 
 const app = express();
  
@@ -90,6 +91,7 @@ app.use('/api', mapasRouter);
 app.use('/api', relatoriosMapaRouter);
 app.use('/api', parentesRouter);
 app.use('/api', fundosCombateRouter);
+app.use('/api', puzzlesRouter);
 
 app.use('/api', criarRotasDeItens({
   tabela: 'sessoes',

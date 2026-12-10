@@ -10,6 +10,7 @@ const TEXTOS = {
   arquivo: { texto: 'O mestre liberou o arquivo', link: (id) => `arquivos?abrir=${id}` },
   item: { texto: 'O mestre liberou o item', link: (id) => `itens?abrir=${id}` },
   mapa: { texto: 'O mestre revelou o mapa', link: (id) => `mapas?mapa=${id}` },
+  puzzle: { texto: 'Novo puzzle para o grupo', link: (id) => `puzzles?abrir=${id}` },
 };
 
 /**
@@ -31,7 +32,7 @@ export default function AvisosTempoReal({ campanha, onAtualizar }) {
     relogios.current.push(setTimeout(() => setAvisos((lista) => lista.filter((a) => a.chave !== aviso.chave)), DURACAO));
   }
 
-  useAoMudar(campanha.id, ['campanhas', 'membros', 'arquivos', 'itens', 'mapas'], (eventos) => {
+  useAoMudar(campanha.id, ['campanhas', 'membros', 'arquivos', 'itens', 'mapas', 'puzzles'], (eventos) => {
     for (const e of eventos) {
       if (e.tabela === 'membros' && e.acao === 'apagou' && e.id === usuario.id) return navigate('/');
       if (e.tabela === 'campanhas' && e.acao === 'apagou') return navigate('/');
