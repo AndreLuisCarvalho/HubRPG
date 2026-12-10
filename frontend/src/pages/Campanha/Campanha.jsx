@@ -55,12 +55,14 @@ export default function Campanha() {
   useEffect(() => {
     function aoTeclar(e) {
       const digitando = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
-      const modalAberto = document.querySelector('dialog[open]');   // o Esc é do modal
-      if (e.key === 'Escape' && !digitando && !modalAberto) navigate('/');
+      // O Esc é do modal ou do menu aberto (ex.: a grade do NEX), não da campanha
+      const modalAberto = document.querySelector('dialog[open], [role="dialog"]:not(dialog)');
+      // Esc = Início da campanha (Visão geral); trocar de campanha é pelo nome dela no menu
+      if (e.key === 'Escape' && !digitando && !modalAberto && !e.defaultPrevented) navigate(`/campanha/${endereco}`);
     }
     window.addEventListener('keydown', aoTeclar);
     return () => window.removeEventListener('keydown', aoTeclar);
-  }, [navigate]);
+  }, [navigate, endereco]);
 
   if (erro) {
     return (

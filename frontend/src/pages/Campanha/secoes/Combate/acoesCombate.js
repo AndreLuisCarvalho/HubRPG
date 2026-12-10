@@ -10,7 +10,7 @@ import { armaPeloNome, ehCura, itensUsaveis } from './itensEmCombate';
 import { custoDaExecucao } from './economia';
 import { GRAUS, PERICIAS } from '../../../../sistemas/ordemParanormal/modelo';
 import {
-  bonusPericia, calcularDefesa, custoDoRitual, dadosDoTeste, dtDeRituais, ehMonstro, ehNpcSimples,
+  bonusDeReacao, bonusPericia, calcularDefesa, custoDoRitual, dadosDoTeste, dtDeRituais, ehMonstro, ehNpcSimples,
   ehTreinada, limitePePorTurno, rdDaProtecao,
 } from '../../../../sistemas/ordemParanormal/regras';
 import { formulaDoTeste, lerListaDeTestes } from '../../../../sistemas/ordemParanormal/rolagens';
@@ -133,7 +133,7 @@ export function comAjuste(formula, ajuste) {
  * Regra da mesa: todo agente pode Esquivar e Bloquear. Sem treino em Reflexos/Fortitude, conta
  * como treinado só aqui na reação (a ficha continua mostrando a perícia como está).
  */
-const comoTreinado = (dados, id) => bonusPericia(dados, id) + (ehTreinada(dados, id) ? 0 : GRAUS.treinado.bonus);
+const comoTreinado = bonusDeReacao;   // a mesma conta da ficha (regras.js)
 
 export function reacoesDe(base) {
   if (base.tipo !== 'agente') return { esquiva: null, bloqueio: null };

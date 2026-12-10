@@ -78,11 +78,70 @@
   }
 
   // Invisível por cima do núcleo: clicar abre a lista de NEX
-  select {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
+  // Agora é um botão: sem a aparência padrão
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+
+  &:hover { box-shadow: inset 0 0 0 1px var(--cor); }
+  &:focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
+}
+
+// Grade de NEX/estágio: um cartão no meio do círculo, no padrão do site
+.escolher {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 5;
+  display: grid;
+  gap: 10px;
+  width: min(300px, 92%);
+  padding: 12px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--superficie);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  transform: translate(-50%, -50%);
+}
+
+.tituloEscolher {
+  @include fonte-ficha;
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  color: var(--cor);
+  text-transform: uppercase;
+}
+
+.gradeNivel {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+
+  &[data-poucos] { grid-template-columns: repeat(3, 1fr); }
+
+  button {
+    min-height: 38px;
+    padding: 0;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    background: var(--fundo);
+    color: var(--texto-suave);
+    @include fonte-ficha;
+    font-size: 0.85rem;
     cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+
+    &:hover { border-color: var(--texto-suave); color: var(--texto); }
+
+    &[aria-checked='true'] {
+      border-color: var(--cor);
+      background: color-mix(in srgb, var(--cor) 28%, var(--fundo));
+      color: var(--tinta);
+      font-weight: 700;
+    }
+
+    @include tablet { min-height: 44px; }
   }
 }
 
@@ -102,7 +161,7 @@
   place-content: center;
   text-align: center;
   line-height: 1;
-  pointer-events: none;   // deixa o clique passar para o select
+  pointer-events: none;   // o clique vai para o botão do núcleo
   @include fonte-ficha;
 
   b { font-size: 7cqw; }

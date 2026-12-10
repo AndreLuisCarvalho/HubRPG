@@ -493,14 +493,16 @@ export function calcularDefesa(dados) {
     + Math.max(0, equipamento) + Math.max(0, outros) + bonusDaOrigem(dados).defesa;
 }
 
-// Reações de defesa (livro p. 88). Só existem com a perícia treinada; senão devolvem null.
-// Esquiva: soma o bônus de Reflexos na Defesa contra um ataque.
-export const calcularEsquiva = (dados) =>
-  ehTreinada(dados, 'reflexos') ? calcularDefesa(dados) + bonusPericia(dados, 'reflexos') : null;
+// Reações de defesa (livro p. 88). REGRA DA MESA: todo personagem pode Esquivar e Bloquear, mesmo
+// sem treino — sem treino em Reflexos/Fortitude, conta como treinado só para a reação (a perícia
+// na ficha continua como está). Ficha e combate usam a mesma conta.
+export const bonusDeReacao = (dados, id) => bonusPericia(dados, id) + (ehTreinada(dados, id) ? 0 : GRAUS.treinado.bonus);
 
-// Bloqueio: contra ataque corpo a corpo, recebe RD igual ao bônus de Fortitude.
-export const calcularBloqueio = (dados) =>
-  ehTreinada(dados, 'fortitude') ? bonusPericia(dados, 'fortitude') : null;
+// Esquiva: soma o bônus de Reflexos na Defesa contra um ataque
+export const calcularEsquiva = (dados) => calcularDefesa(dados) + bonusDeReacao(dados, 'reflexos');
+
+// Bloqueio: contra ataque corpo a corpo, recebe RD igual ao bônus de Fortitude
+export const calcularBloqueio = (dados) => bonusDeReacao(dados, 'fortitude');
 
 export function resumo(dados) {
   if (ehNpcSimples(dados)) return dados.papel || 'NPC';

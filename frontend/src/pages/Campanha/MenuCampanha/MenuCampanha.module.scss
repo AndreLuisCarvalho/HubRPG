@@ -92,6 +92,12 @@
   gap: 4px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--borda);
+  color: inherit;
+  text-decoration: none;
+
+  // É um link (trocar de campanha): realça ao passar o mouse
+  &:hover .nome { color: var(--tinta); }
+  &:hover .trocar { color: var(--cor); }
 
   @include celular {
     flex: 1;
@@ -100,6 +106,20 @@
     padding-bottom: 0;
     border-bottom: 0;
   }
+}
+
+.trocar {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  font-size: 0.74rem;
+  color: var(--texto-suave);
+  transition: color 0.15s;
+
+  svg { flex: none; color: var(--cor); }
+
+  @include celular { display: none; }   // no celular o topo é uma linha só (o nome continua tocável)
 }
 
 .sistema {
