@@ -10,6 +10,9 @@ export const PUZZLE_NOVO = {
     modo: 'compartilhado',
     limite: 3,
     negativo: { quando: 'nunca', efeito: 'nada', quantidade: 1, alvo: 'quem', texto: '' },
+    dicas: [],
+    testeDicas: { pericias: ['investigacao'] },
+    tempo: { minutos: 0, aoAcabar: 'avisa' },
     textoFinal: '',
     notaMestre: '',
     liberado: false,
@@ -20,7 +23,7 @@ export const TIPOS = [
   { id: 'senha', nome: 'Senha', pronto: true },
   { id: 'cadeado', nome: 'Cadeado', pronto: true },
   { id: 'relogio', nome: 'Relógio', pronto: true },
-  { id: 'cifra', nome: 'Cifra' },
+  { id: 'cifra', nome: 'Cifra', pronto: true },
 ];
 
 /* ---------- Cadeado e relógio: a posição (rodinhas/ponteiros) vira o texto da resposta ---------- */
@@ -111,11 +114,42 @@ export const MODOS = {
 const RECURSOS = { san: 'SAN', pv: 'PV' };
 
 /** "−3 SAN de quem errou, a cada erro" (para o mestre conferir o que montou) */
-export function resumoNegativo(neg) {
-  if (!neg || neg.quando === 'nunca' || !neg.quando) return 'Nenhum';
-  const quando = neg.quando === 'erro' ? 'a cada erro' : 'ao acabarem as tentativas';
-  const efeito = RECURSOS[neg.efeito] ? `−${neg.quantidade} ${RECURSOS[neg.efeito]} ${neg.alvo === 'grupo' ? 'do grupo todo' : 'de quem errou'}` : 'só narrativo';
-  return `${efeito}, ${quando}`;
+export function resumoNegativo(neg, tempo) {
+  const noErro = neg?.quando && neg.quando !== 'nunca';
+  const noTempo = Number(tempo?.minutos) > 0 && tempo?.aoAcabar === 'negativo';
+  if (!noErro && !noTempo) return 'Nenhum';
+  const recurso = RECURSOS[neg?.efeito];
+  const partes = [];
+  if (noErro) {
+    const quando = neg.quando === 'erro' ? 'a cada erro' : 'ao acabarem as tentativas';
+    partes.push(recurso ? `−${neg.quantidade} ${recurso} ${neg.alvo === 'grupo' ? 'do grupo todo' : 'de quem errou'}, ${quando}` : `só narrativo, ${quando}`);
+  }
+  if (noTempo) partes.push(recurso ? `−${neg.quantidade} ${recurso} do grupo todo, ao acabar o tempo` : 'só narrativo, ao acabar o tempo');
+  return partes.join(' · ');
+}
+
+/** "10 min · trava" para o mestre */
+export function resumoTempo(tempo) {
+  const min = Number(tempo?.minutos) || 0;
+  if (!min) return 'Sem tempo';
+  return `${min} min · ${AO_ACABAR[tempo.aoAcabar ?? 'avisa']?.nome.toLowerCase()}`;
+}
+
+/* ---------- Dicas e tempo ---------- */
+export const MAX_DICAS = 3;
+export const novaDica = (dt) => ({ id: Math.random().toString(36).slice(2, 10), texto: '', imagem: '', dt });
+// Perícias que costumam servir para puzzle (aparecem primeiro no form)
+export const PERICIAS_DE_PUZZLE = ['investigacao', 'ocultismo', 'percepcao', 'atualidades', 'ciencias', 'tecnologia'];
+export const AO_ACABAR = {
+  avisa: { nome: 'Só avisa', descricao: 'Mostra “Tempo esgotado”, mas ainda dá para tentar' },
+  trava: { nome: 'Trava', descricao: 'Ninguém tenta mais, até você destravar' },
+  negativo: { nome: 'Trava + lado negativo', descricao: 'Trava e o grupo todo sofre o lado negativo do puzzle' },
+};
+
+/** 754000 → "12:34" */
+export function formatarTempo(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
 /** Situação do puzzle para a lista: resolvido > travado > liberado > rascunho */
@@ -124,7 +158,7 @@ export function situacao(puzzle, mestre) {
   if (estado?.resolvido) return { id: 'resolvido', nome: 'Resolvido' };
   const limite = Number(dados.limite) || 0;
   const travado = mestre
-    ? (dados.modo !== 'individual' && limite > 0 && (estado?.erros ?? 0) >= limite)
+    ? (estado?.travadoPorTempo || (dados.modo !== 'individual' && limite > 0 && (estado?.erros ?? 0) >= limite))
     : estado?.travado;
   if (travado) return { id: 'travado', nome: 'Travado' };
   if (mestre && !dados.liberado) return { id: 'rascunho', nome: 'Rascunho' };

@@ -3,9 +3,12 @@ import { api } from '../../../../services/api';
 import { confirmar } from '../../../../components/Confirmar/Confirmar';
 import { EVENTO_TENTOU } from '../../PenalidadesDePuzzle';
 import { ouvirCampanha } from '../../../../services/tempoReal';
-import { MODOS, nomeDoTipo, posicaoInicial, posicaoParaTexto, respostaLegivel, resumoNegativo } from './puzzle';
+import { MODOS, nomeDoTipo, posicaoInicial, posicaoParaTexto, respostaLegivel, resumoNegativo, resumoTempo } from './puzzle';
 import Cadeado from './Cadeado';
 import Relogio from './Relogio';
+import { TabelaCifra, TextoCifrado } from './MesaCifra';
+import Cronometro from './Cronometro';
+import MesaDicas from './MesaDicas';
 import { IconeAberto, IconeCadeado, IconeCerto, IconeErrado, IconeGrupo, IconeOlho, IconePessoa, IconeRaio } from './Icones';
 import styles from './Puzzles.module.scss';
 
@@ -15,7 +18,7 @@ const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '
  * A mesa de um puzzle: o enunciado, o campo de resposta e as tentativas, ao vivo para o grupo.
  * Mestre: vê a resposta, testa sem contar (nada fica salvo), libera, destrava, recomeça.
  */
-export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar, onVoltar }) {
+export default function MesaPuzzle({ puzzle, campanha, mestre, onMudou, onEditar, onApagar, onVoltar }) {
   const { dados, estado } = puzzle;
   const [resposta, setResposta] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -29,6 +32,21 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
   const [posicao, setPosicao] = useState(() => posicaoInicial(dados));
   const [mexendo, setMexendo] = useState(null);   // "Ana está girando…" (outra tela)
   const envio = useRef({ ultimo: 0, relogio: null, pendente: null });
+  // Cifra: a unidade escolhida e as letras anotadas (aparecem na hora; o servidor confirma)
+  const [selecionada, setSelecionada] = useState(null);
+  const [anotadas, setAnotadas] = useState({});
+  const tabela = { ...(estado.tabela ?? {}), ...anotadas };
+  useEffect(() => { setAnotadas({}); }, [estado.tabela]);
+
+  async function anotar(unidade, letra) {
+    setAnotadas((a) => ({ ...a, [unidade]: letra || undefined }));
+    try {
+      onMudou(await api.anotarCifra(puzzle.id, unidade, letra));
+    } catch (falha) {
+      setErro(falha.message);
+      setAnotadas((a) => { const { [unidade]: _, ...resto } = a; return resto; });
+    }
+  }
 
   // Trocou de puzzle: limpa a resposta e o retorno
   useEffect(() => { setResposta(''); setRetorno(null); setErro(''); setPosicao(posicaoInicial(dados)); }, [puzzle.id]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -69,7 +87,7 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
   const limite = Number(dados.limite) || 0;
   const individual = dados.modo === 'individual';
   const erros = estado.erros ?? 0;
-  const travado = mestre ? (!individual && limite > 0 && erros >= limite) : estado.travado;
+  const travado = mestre ? (estado.travadoPorTempo || (!individual && limite > 0 && erros >= limite)) : estado.travado;
   const restantes = limite ? Math.max(0, limite - erros) : null;
   // Mestre no individual: quem está travado (para destravar um por um)
   const travadosIndividuais = mestre && individual && limite
@@ -159,8 +177,14 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
             </div>
             <div>
               <dt>Lado negativo</dt>
-              <dd>{resumoNegativo(dados.negativo)}</dd>
+              <dd>{resumoNegativo(dados.negativo, dados.tempo)}</dd>
             </div>
+            {Number(dados.tempo?.minutos) > 0 && (
+              <div>
+                <dt>Tempo</dt>
+                <dd>{resumoTempo(dados.tempo)}</dd>
+              </div>
+            )}
           </dl>
           {travadosIndividuais.length > 0 && (
             <div className={styles.travados}>
@@ -181,11 +205,42 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
         </section>
       )}
 
+      <Cronometro puzzle={puzzle} mestre={mestre} onMudou={onMudou} onErro={setErro} />
+
       <section className={styles.folha}>
         {dados.imagem && <img src={dados.imagem} alt="" className={styles.imagemEnunciado} />}
         {dados.enunciado ? <p>{dados.enunciado}</p> : <p className={styles.semTexto}>Sem enunciado.</p>}
         {estado.resolvido && <span className={styles.carimbo} aria-hidden="true">Resolvido</span>}
       </section>
+
+      {dados.tipo === 'cifra' && dados.cifra && (
+        <section className={styles.mesaCifra}>
+          <span className={styles.rotuloSecao}>
+            {estado.resolvido ? 'Texto cifrado' : mestre && individual ? 'Cada jogador anota a sua tabela (esta é só sua, para testar)' : mestre ? 'Tabela do grupo (verde = certo, vermelho = errado)' : `Toque num pedaço e digite a letra${individual ? '' : ': o grupo anota junto'}`}
+          </span>
+          <TextoCifrado
+            cifra={dados.cifra}
+            tabela={tabela}
+            selecionada={selecionada}
+            onSelecionar={setSelecionada}
+            onAnotar={anotar}
+            desativado={estado.resolvido || (travado && !mestre)}
+            verdade={mestre}
+          />
+          <details className={styles.detalhesTabela} open>
+            <summary>Tabela</summary>
+            <TabelaCifra
+              cifra={dados.cifra}
+              tabela={tabela}
+              selecionada={selecionada}
+              onSelecionar={setSelecionada}
+              onAnotar={anotar}
+              desativado={estado.resolvido || (travado && !mestre)}
+              verdade={mestre}
+            />
+          </details>
+        </section>
+      )}
 
       {estado.resolvido ? (
         <section className={styles.resolvido}>
@@ -200,7 +255,7 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
           <IconeCadeado tamanho={22} />
           <div>
             <b>Travado</b>
-            <p>{individual ? 'Suas tentativas acabaram.' : 'As tentativas do grupo acabaram.'} Só o mestre pode destravar.</p>
+            <p>{estado.travadoPorTempo ? 'O tempo acabou.' : individual ? 'Suas tentativas acabaram.' : 'As tentativas do grupo acabaram.'} Só o mestre pode destravar.</p>
           </div>
         </section>
       ) : (
@@ -220,7 +275,7 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
             </div>
           ) : (
           <label className={styles.campo}>
-            <span>{mestre ? 'Testar uma resposta (não conta nada)' : 'Sua resposta'}</span>
+            <span>{mestre ? 'Testar uma resposta (não conta nada)' : dados.tipo === 'cifra' ? 'A mensagem decifrada' : 'Sua resposta'}</span>
             <div className={`${styles.linhaResposta} ${tremer ? styles.errou : ''}`}>
               <input
                 ref={campo}
@@ -257,6 +312,8 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
 
       {erro && <p className="erro">{erro}</p>}
 
+      <MesaDicas puzzle={puzzle} mestre={mestre} campanha={campanha} onMudou={onMudou} onErro={setErro} />
+
       <section className={styles.tentativas}>
         <h3>
           Tentativas
@@ -270,7 +327,7 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
               <li key={l.id} className={l.certo ? styles.certa : ''}>
                 <span className={styles.marca}>{l.certo ? <IconeCerto tamanho={14} /> : <IconeErrado tamanho={14} />}</span>
                 <span className={styles.quem}>{l.nome}</span>
-                <span className={styles.texto}>“{respostaLegivel(dados, l.texto)}”</span>
+                <span className={styles.texto}>{l.tempo ? 'Tempo esgotado' : `“${respostaLegivel(dados, l.texto)}”`}</span>
                 <time>{hora(l.em)}</time>
                 {l.penalidade && (
                   <small className={styles.efeito}>

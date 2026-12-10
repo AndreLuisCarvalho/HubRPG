@@ -27,18 +27,52 @@ const avisar = (req, id, acao = 'mudou') => publicar(req.campanhaId, { tabela: '
 
 // "Hospital  São Lucas" = "hospital sao lucas"
 const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+// Cifra: só letras e números contam ("A chave, no porão!" = "a chave no porao")
+const normalizarCifra = (t) => normalizar(t).replace(/[^a-z0-9]/g, '');
 
-const estadoVazio = () => ({ resolvido: false, erros: 0, errosPor: {}, log: [], penalidades: [] });
+/*
+ * estado (além das tentativas):
+ *   dicas: [ids] liberadas para todos · dicasPor: { [usuarioId]: [ids] } (ganhas no teste, modo individual)
+ *   teste: { aberto, feitos: [{ usuarioId, nome, agente, pericia, total, ganhou, manual, em }] } (o teste de dicas)
+ *   cronometro: { rodando, ate (ms, rodando), restante (ms, parado), esgotado } · travadoPorTempo
+ */
+const estadoVazio = () => ({
+  resolvido: false, erros: 0, errosPor: {}, log: [], penalidades: [],
+  dicas: [], dicasPor: {}, teste: { aberto: false, feitos: [] }, cronometro: null, travadoPorTempo: false,
+});
 const lerEstado = (p) => ({ ...estadoVazio(), ...lerJson(p.estado) });
 
 // Quantos erros contam para esta conta (compartilhado: do grupo; individual: os dela)
 const errosDe = (d, e, usuarioId) => (d.modo === 'individual' ? Number(e.errosPor?.[usuarioId] ?? 0) : Number(e.erros ?? 0));
 const limiteDe = (d) => Math.max(0, Number(d.limite) || 0);
-const travadoPara = (d, e, usuarioId) => !e.resolvido && limiteDe(d) > 0 && errosDe(d, e, usuarioId) >= limiteDe(d);
+const travadoPara = (d, e, usuarioId) => !e.resolvido
+  && (Boolean(e.travadoPorTempo) || (limiteDe(d) > 0 && errosDe(d, e, usuarioId) >= limiteDe(d)));
+
+/* ---------- Dicas e tempo ---------- */
+const MAX_DICAS = 3;
+const dicasDe = (d) => (Array.isArray(d.dicas) ? d.dicas : []).filter((x) => x?.id).slice(0, MAX_DICAS);
+// As dicas que um teste com este total ganha: cada dica tem a sua DT (sem DT = só o mestre libera)
+const dicasGanhas = (d, total) => dicasDe(d).filter((x) => Number(x.dt) > 0 && total >= Number(x.dt)).map((x) => x.id);
+const minutosDe = (d) => Math.max(0, Math.min(600, Number(d.tempo?.minutos) || 0));
+
+// Quanto falta (ms). null = sem relógio. Vai como "restante" para a tela contar a partir de quando recebeu
+// (assim o relógio do celular de cada um não importa)
+function restanteDe(d, e, agora = Date.now()) {
+  const c = e.cronometro;
+  if (!minutosDe(d)) return null;
+  if (!c) return minutosDe(d) * 60000;
+  if (c.esgotado) return 0;
+  return c.rodando ? Math.max(0, c.ate - agora) : Math.max(0, c.restante);
+}
+const cronometroParaTela = (d, e) => (minutosDe(d)
+  ? { rodando: Boolean(e.cronometro?.rodando && !e.cronometro?.esgotado), restante: restanteDe(d, e), esgotado: Boolean(e.cronometro?.esgotado) }
+  : null);
 
 /* ---------- O que cada um vê ---------- */
 function paraMestre(p) {
-  return { ...p, dados: lerJson(p.dados), estado: lerEstado(p) };
+  const d = lerJson(p.dados);
+  const e = lerEstado(p);
+  return { ...p, dados: d, estado: { ...e, cronometro: cronometroParaTela(d, e) } };
 }
 
 function paraJogador(p, usuarioId) {
@@ -46,13 +80,33 @@ function paraJogador(p, usuarioId) {
   if (!d.liberado) return null;
   const e = lerEstado(p);
   const { resposta: _r, variacoes: _v, notaMestre: _n, textoFinal, ...visivel } = d;
+  // Cifra: o segredo (deslocamento, que símbolo é cada letra) nunca vai para o jogador
+  if (visivel.cifra) {
+    const { segredo: _s, ...cifra } = visivel.cifra;
+    visivel.cifra = cifra;
+  }
   const individual = d.modo === 'individual';
+  // Dicas: só as que esta conta já tem (liberadas pelo mestre ou ganhas no teste), sem a DT
+  const minhas = new Set([...(e.dicas ?? []), ...(individual ? e.dicasPor?.[usuarioId] ?? [] : [])]);
+  const todas = dicasDe(d);
+  visivel.dicas = todas.filter((x) => minhas.has(x.id)).map(({ id, texto, imagem }) => ({ id, texto: texto ?? '', imagem: imagem ?? '' }));
+  visivel.totalDicas = todas.length;
+  const feitos = e.teste?.feitos ?? [];
   return {
     id: p.id,
     campanha_id: p.campanha_id,
     nome: p.nome,
     dados: { ...visivel, ...(e.resolvido && { textoFinal: textoFinal ?? '' }) },
     estado: {
+      teste: {
+        aberto: Boolean(e.teste?.aberto),
+        feitos: individual ? feitos.filter((f) => f.usuarioId === usuarioId) : feitos,
+        jaFiz: feitos.some((f) => f.usuarioId === usuarioId),
+      },
+      cronometro: cronometroParaTela(d, e),
+      travadoPorTempo: Boolean(e.travadoPorTempo),
+      // Cifra: a tabela de anotação (do grupo, ou a minha no modo individual)
+      ...(d.tipo === 'cifra' && { tabela: individual ? (e.tabelas?.[usuarioId] ?? {}) : (e.tabela ?? {}) }),
       resolvido: e.resolvido,
       resolvidoPor: e.resolvidoPor ?? null,
       resolvidoEm: e.resolvidoEm ?? null,
@@ -116,6 +170,37 @@ const agentesDoGrupo = async (campanhaId) => (await db.all(
 )).map((f) => f.id);
 
 /*
+ * O tempo acabou? Marca esgotado e faz o que o mestre escolheu (dados.tempo.aoAcabar):
+ *   'avisa' = só mostra "Tempo esgotado" · 'trava' = ninguém tenta mais · 'negativo' = trava e o grupo sofre
+ * o lado negativo do puzzle. Muda "e" e devolve true só na vez em que acabou.
+ */
+async function esgotarSeAcabou(campanhaId, d, e) {
+  const c = e.cronometro;
+  if (e.resolvido || !minutosDe(d) || !c?.rodando || c.esgotado || Date.now() < c.ate) return false;
+  e.cronometro = { rodando: false, restante: 0, esgotado: true };
+  const aoAcabar = d.tempo?.aoAcabar ?? 'avisa';
+  const entrada = { id: novoId(), usuarioId: null, nome: 'Tempo', texto: '', certo: false, tempo: true, em: new Date().toISOString() };
+  if (aoAcabar === 'trava' || aoAcabar === 'negativo') {
+    e.travadoPorTempo = true;
+    entrada.travou = true;
+  }
+  const neg = d.negativo ?? {};
+  const recurso = ['san', 'pv'].includes(neg.efeito) ? neg.efeito : null;
+  if (aoAcabar === 'negativo' && (recurso || neg.texto)) {
+    const quantidade = recurso ? Math.max(0, Math.min(999, Number(neg.quantidade) || 0)) : 0;
+    const fichas = recurso && quantidade ? await agentesDoGrupo(campanhaId) : [];
+    const penalidade = {
+      id: novoId(), texto: String(neg.texto ?? '').slice(0, 300), recurso, quantidade,
+      alvo: 'grupo', quem: 'Tempo', fichas, pendentes: fichas, em: entrada.em,
+    };
+    e.penalidades = [...(e.penalidades ?? []), penalidade].slice(-30);
+    entrada.penalidade = { texto: penalidade.texto, recurso, quantidade, alvo: 'grupo' };
+  }
+  e.log = [...e.log, entrada].slice(-LIMITE_LOG);
+  return true;
+}
+
+/*
  * Tentar uma resposta: { resposta, teste? }.
  * teste = o mestre experimentando antes de liberar: confere, mas não conta nada.
  * Devolve { certo, puzzle, penalidade? } (penalidade = o texto e o efeito, para a tela mostrar).
@@ -129,8 +214,9 @@ router.post('/puzzles/:id/tentar', async (req, res) => {
 
   const resposta = String(req.body?.resposta ?? '').slice(0, 200);
   if (!normalizar(resposta)) return res.status(400).json({ erro: 'Escreva uma resposta' });
-  const aceitas = [d.resposta, ...(Array.isArray(d.variacoes) ? d.variacoes : [])].map(normalizar).filter(Boolean);
-  const certo = aceitas.includes(normalizar(resposta));
+  const comparar = d.tipo === 'cifra' ? normalizarCifra : normalizar;
+  const aceitas = [d.resposta, ...(Array.isArray(d.variacoes) ? d.variacoes : [])].map(comparar).filter(Boolean);
+  const certo = aceitas.includes(comparar(resposta));
 
   // Mestre testando: só confere
   if (mestre && req.body?.teste) return res.json({ certo, teste: true });
@@ -138,6 +224,12 @@ router.post('/puzzles/:id/tentar', async (req, res) => {
   const e = lerEstado(p);
   const usuarioId = req.usuario.id;
   if (e.resolvido) return res.status(409).json({ erro: 'Esse puzzle já foi resolvido' });
+  // O tempo pode ter acabado sem nenhuma tela avisar (todo mundo com a aba fechada)
+  if (await esgotarSeAcabou(req.campanhaId, d, e)) {
+    await db.run('UPDATE puzzles SET estado = ? WHERE id = ?', JSON.stringify(e), p.id);
+    await avisar(req, p.id);
+  }
+  if (e.travadoPorTempo) return res.status(423).json({ erro: 'O tempo acabou. Só o mestre destrava' });
   if (travadoPara(d, e, usuarioId)) return res.status(423).json({ erro: 'Travado: sem tentativas. Só o mestre destrava' });
 
   const nome = req.usuario.nome || 'Alguém';
@@ -146,6 +238,8 @@ router.post('/puzzles/:id/tentar', async (req, res) => {
 
   if (certo) {
     Object.assign(e, { resolvido: true, resolvidoPor: { usuarioId, nome }, resolvidoEm: entrada.em });
+    // Resolveu: o relógio para onde estava
+    if (e.cronometro?.rodando) e.cronometro = { rodando: false, restante: Math.max(0, e.cronometro.ate - Date.now()), esgotado: false };
   } else {
     if (d.modo === 'individual') e.errosPor = { ...e.errosPor, [usuarioId]: errosDe(d, e, usuarioId) + 1 };
     else e.erros = Number(e.erros ?? 0) + 1;
@@ -204,6 +298,38 @@ router.put('/campanhas/:campanhaId/puzzles/:id/girar', async (req, res) => {
   res.status(204).end();
 });
 
+/*
+ * Cifra: anotar na tabela { unidade, letra } (letra '' apaga). Fica salva: no modo do grupo, uma tabela
+ * só para todos (ao vivo); no individual, uma por conta. As letras reveladas pelo mestre não mudam.
+ */
+router.put('/puzzles/:id/tabela', async (req, res) => {
+  const p = await buscar(req.params.id);
+  if (!p || p.campanha_id !== req.campanhaId) return res.status(404).json({ erro: 'Puzzle não encontrado' });
+  const d = lerJson(p.dados);
+  if ((!ehMestre(req) && !d.liberado) || d.tipo !== 'cifra') return res.status(404).json({ erro: 'Puzzle não encontrado' });
+  const e = lerEstado(p);
+  if (e.resolvido) return res.status(409).json({ erro: 'Essa cifra já foi resolvida' });
+
+  const unidade = String(req.body?.unidade ?? '');
+  const letra = String(req.body?.letra ?? '').toUpperCase();
+  if (!unidade.trim() || unidade.length > 12 || !(d.cifra?.cifrado ?? []).includes(unidade)) return res.status(400).json({ erro: 'Esse pedaço não está na cifra' });
+  if (d.cifra?.reveladas?.[unidade]) return res.status(400).json({ erro: 'Essa letra o mestre já revelou' });
+  if (letra && !/^[A-Z0-9]$/.test(letra)) return res.status(400).json({ erro: 'Use uma letra ou número' });
+
+  const mexer = (tabela) => {
+    const nova = { ...(tabela ?? {}) };
+    if (letra) nova[unidade] = letra;
+    else delete nova[unidade];
+    return nova;
+  };
+  if (d.modo === 'individual') e.tabelas = { ...e.tabelas, [req.usuario.id]: mexer(e.tabelas?.[req.usuario.id]) };
+  else e.tabela = mexer(e.tabela);
+
+  await db.run('UPDATE puzzles SET estado = ? WHERE id = ?', JSON.stringify(e), p.id);
+  if (d.modo !== 'individual') await avisar(req, p.id);   // individual: só a minha tela muda
+  res.json(ver(req, await buscar(p.id)));
+});
+
 // Mestre destrava: zera os erros (de uma conta, no individual; sem conta = de todos)
 router.post('/puzzles/:id/destravar', soMestre, async (req, res) => {
   const p = await buscar(req.params.id);
@@ -211,7 +337,7 @@ router.post('/puzzles/:id/destravar', soMestre, async (req, res) => {
   const e = lerEstado(p);
   const usuarioId = Number(req.body?.usuarioId) || null;
   if (usuarioId) e.errosPor = { ...e.errosPor, [usuarioId]: 0 };
-  else Object.assign(e, { erros: 0, errosPor: {} });
+  else Object.assign(e, { erros: 0, errosPor: {}, travadoPorTempo: false });
   await db.run('UPDATE puzzles SET estado = ? WHERE id = ?', JSON.stringify(e), p.id);
   await avisar(req, p.id);
   res.json(paraMestre(await buscar(p.id)));
@@ -224,6 +350,155 @@ router.post('/puzzles/:id/reiniciar', soMestre, async (req, res) => {
   await db.run('UPDATE puzzles SET estado = ? WHERE id = ?', JSON.stringify(estadoVazio()), p.id);
   await avisar(req, p.id);
   res.json(paraMestre(await buscar(p.id)));
+});
+
+/* ---------- Dicas ---------- */
+const PUZZLE_SUMIU = { erro: 'Puzzle não encontrado' };
+async function doMestre(req, res) {
+  const p = await buscar(req.params.id);
+  if (!p || p.campanha_id !== req.campanhaId) { res.status(404).json(PUZZLE_SUMIU); return null; }
+  return { p, d: lerJson(p.dados), e: lerEstado(p) };
+}
+async function salvarEAvisar(req, res, p, e) {
+  await db.run('UPDATE puzzles SET estado = ? WHERE id = ?', JSON.stringify(e), p.id);
+  await avisar(req, p.id);
+  res.json(ver(req, await buscar(p.id)));
+}
+
+// Mestre libera (ou esconde) uma dica para todos: { liberada }
+router.post('/puzzles/:id/dicas/:dicaId', soMestre, async (req, res) => {
+  const achado = await doMestre(req, res);
+  if (!achado) return;
+  const { p, d, e } = achado;
+  const dicaId = req.params.dicaId;
+  if (!dicasDe(d).some((x) => x.id === dicaId)) return res.status(404).json({ erro: 'Dica não encontrada' });
+  const sem = (lista) => (lista ?? []).filter((x) => x !== dicaId);
+  if (req.body?.liberada === false) {
+    e.dicas = sem(e.dicas);
+    e.dicasPor = Object.fromEntries(Object.entries(e.dicasPor ?? {}).map(([u, l]) => [u, sem(l)]));
+  } else {
+    e.dicas = [...sem(e.dicas), dicaId];
+  }
+  await salvarEAvisar(req, res, p, e);
+});
+
+// Mestre abre o teste de dicas (cada um pode testar de novo: começa outra rodada) ou fecha: { aberto }
+router.post('/puzzles/:id/teste', soMestre, async (req, res) => {
+  const achado = await doMestre(req, res);
+  if (!achado) return;
+  const { p, e } = achado;
+  e.teste = req.body?.aberto ? { aberto: true, feitos: [] } : { ...e.teste, aberto: false };
+  await salvarEAvisar(req, res, p, e);
+});
+
+/*
+ * Resultado de um teste de dicas.
+ *   Jogador (o site rolou com a ficha): { fichaId, pericia, total } — o teste precisa estar aberto, uma vez por rodada.
+ *   Mestre (rolaram na mesa e ele digita): { total, pericia?, usuarioId? } — no individual diz de quem é.
+ * Ganha as dicas cuja DT o total alcançou: no modo do grupo para todos, no individual só para quem testou.
+ */
+router.post('/puzzles/:id/testar', async (req, res) => {
+  const p = await buscar(req.params.id);
+  if (!p || p.campanha_id !== req.campanhaId) return res.status(404).json(PUZZLE_SUMIU);
+  const d = lerJson(p.dados);
+  const mestre = ehMestre(req);
+  if (!mestre && !d.liberado) return res.status(404).json(PUZZLE_SUMIU);
+  const e = lerEstado(p);
+  if (e.resolvido) return res.status(409).json({ erro: 'Esse puzzle já foi resolvido' });
+
+  const total = Number(req.body?.total);
+  if (!Number.isInteger(total) || total < -20 || total > 200) return res.status(400).json({ erro: 'Resultado inválido' });
+  const pericias = Array.isArray(d.testeDicas?.pericias) ? d.testeDicas.pericias : [];
+  const pericia = String(req.body?.pericia ?? '').slice(0, 40);
+  const individual = d.modo === 'individual';
+  let usuarioId;
+  let nome;
+  let agente = '';
+
+  if (mestre) {
+    usuarioId = Number(req.body?.usuarioId) || null;
+    if (individual && !usuarioId) return res.status(400).json({ erro: 'Diga de quem é o teste' });
+    const ficha = usuarioId && await db.get(
+      "SELECT f.nome AS agente, u.nome FROM fichas f JOIN usuarios u ON u.id = f.dono_id WHERE f.campanha_id = ? AND f.dono_id = ? AND f.tipo = 'jogador'",
+      req.campanhaId, usuarioId,
+    );
+    if (usuarioId && !ficha) return res.status(400).json({ erro: 'Esse jogador não tem agente nesta campanha' });
+    nome = ficha?.nome ?? 'Mesa';
+    agente = ficha?.agente ?? '';
+  } else {
+    if (!e.teste?.aberto) return res.status(423).json({ erro: 'O mestre ainda não abriu o teste' });
+    usuarioId = req.usuario.id;
+    if ((e.teste.feitos ?? []).some((f) => f.usuarioId === usuarioId)) return res.status(409).json({ erro: 'Você já fez esse teste' });
+    if (!pericias.includes(pericia)) return res.status(400).json({ erro: 'Essa perícia não vale para este teste' });
+    const ficha = await db.get('SELECT nome, dono_id FROM fichas WHERE id = ? AND campanha_id = ?', Number(req.body?.fichaId), req.campanhaId);
+    if (!ficha || ficha.dono_id !== usuarioId) return res.status(403).json({ erro: 'Esse agente não é seu' });
+    nome = req.usuario.nome || 'Alguém';
+    agente = ficha.nome ?? '';
+  }
+
+  const ganhas = dicasGanhas(d, total);
+  if (individual) {
+    const antes = e.dicasPor?.[usuarioId] ?? [];
+    e.dicasPor = { ...e.dicasPor, [usuarioId]: [...new Set([...antes, ...ganhas])] };
+  } else {
+    e.dicas = [...new Set([...(e.dicas ?? []), ...ganhas])];
+  }
+  const feito = { usuarioId, nome, agente, pericia, total, ganhou: ganhas.length, manual: mestre, em: new Date().toISOString() };
+  e.teste = { aberto: Boolean(e.teste?.aberto), feitos: [...(e.teste?.feitos ?? []), feito].slice(-30) };
+  await db.run('UPDATE puzzles SET estado = ? WHERE id = ?', JSON.stringify(e), p.id);
+  await avisar(req, p.id);
+  res.json({ ganhou: ganhas.length, puzzle: ver(req, await buscar(p.id)) });
+});
+
+/* ---------- Tempo ---------- */
+/*
+ * Mestre controla o relógio: { acao: 'iniciar' | 'pausar' | 'zerar' | 'mais', minutos? }
+ * iniciar = começa ou continua de onde parou · zerar = volta ao tempo cheio, parado (e tira a trava do tempo)
+ * mais = soma minutos (padrão 1), mesmo depois de esgotado
+ */
+router.post('/puzzles/:id/tempo', soMestre, async (req, res) => {
+  const achado = await doMestre(req, res);
+  if (!achado) return;
+  const { p, d, e } = achado;
+  const cheio = minutosDe(d) * 60000;
+  if (!cheio) return res.status(400).json({ erro: 'Esse puzzle não tem tempo' });
+  const agora = Date.now();
+  const restante = restanteDe(d, e, agora);
+  const acao = req.body?.acao;
+
+  if (acao === 'iniciar') {
+    if (e.resolvido) return res.status(409).json({ erro: 'Esse puzzle já foi resolvido' });
+    if (restante <= 0) return res.status(400).json({ erro: 'O tempo já acabou: zere ou dê mais tempo' });
+    e.cronometro = { rodando: true, ate: agora + restante, esgotado: false };
+  } else if (acao === 'pausar') {
+    e.cronometro = { rodando: false, restante, esgotado: restante <= 0 && Boolean(e.cronometro?.esgotado) };
+  } else if (acao === 'zerar') {
+    e.cronometro = null;
+    e.travadoPorTempo = false;
+  } else if (acao === 'mais') {
+    const mais = Math.max(1, Math.min(60, Number(req.body?.minutos) || 1)) * 60000;
+    const rodando = Boolean(e.cronometro?.rodando);
+    e.cronometro = rodando ? { ...e.cronometro, ate: e.cronometro.ate + mais } : { rodando: false, restante: restante + mais, esgotado: false };
+    e.travadoPorTempo = false;
+  } else {
+    return res.status(400).json({ erro: 'Ação inválida' });
+  }
+  await salvarEAvisar(req, res, p, e);
+});
+
+// Uma tela viu o relógio chegar a zero: o servidor confere a hora e faz o "acabou" (uma vez só)
+router.post('/puzzles/:id/tempo/acabou', async (req, res) => {
+  const p = await buscar(req.params.id);
+  if (!p || p.campanha_id !== req.campanhaId) return res.status(404).json(PUZZLE_SUMIU);
+  const d = lerJson(p.dados);
+  if (!ehMestre(req) && !d.liberado) return res.status(404).json(PUZZLE_SUMIU);
+  const e = lerEstado(p);
+  if (await esgotarSeAcabou(req.campanhaId, d, e)) {
+    // Só grava se ninguém fez antes (várias telas chegam a zero juntas)
+    const { changes } = await db.run('UPDATE puzzles SET estado = ? WHERE id = ? AND estado = ?', JSON.stringify(e), p.id, p.estado);
+    if (changes) await avisar(req, p.id);
+  }
+  res.json(ver(req, await buscar(p.id)));
 });
 
 /*

@@ -599,7 +599,8 @@
 
     &:hover:not(:disabled) { color: var(--texto); }
 
-    &[aria-checked='true'] {
+    &[aria-checked='true'],
+    &[aria-pressed='true'] {
       border-color: var(--cor);
       background: color-mix(in srgb, var(--cor) 22%, transparent);
       color: var(--texto);
@@ -885,3 +886,471 @@
   border: 1px dashed color-mix(in srgb, var(--cor) 50%, var(--borda));
   border-radius: 3px;
 }
+
+/* ---------- Cifra ---------- */
+.mesaCifra {
+  display: grid;
+  gap: 10px;
+}
+
+.rotuloSecao { @include rotulo-campo; }
+
+// O texto cifrado: palavras que quebram linha inteiras; cada pedaço com a letra anotada embaixo
+.textoCifrado {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+  padding: 16px;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.25);
+
+  &:focus-visible { outline: 2px solid var(--cor); outline-offset: 2px; }
+}
+
+.palavraCifra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.celulaCifra {
+  display: grid;
+  grid-template-rows: 30px 26px;
+  justify-items: center;
+  align-items: center;
+  min-width: 30px;
+  padding: 2px 3px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { border-color: var(--borda); }
+  &:disabled { cursor: default; }
+
+  .deMorse & { min-width: 38px; }
+
+  &.selecionada {
+    border-color: var(--cor);
+    background: color-mix(in srgb, var(--cor) 16%, transparent);
+  }
+}
+
+.cimaCifra {
+  display: grid;
+  place-items: center;
+  @include fonte-titulo;
+  font-size: 1.3rem;
+  color: var(--texto);
+}
+
+.morse { font-size: 1rem; letter-spacing: 0.08em; }
+
+.baixoCifra {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 22px;
+  border-top: 1px solid var(--texto-suave);
+  @include fonte-titulo;
+  font-size: 1.1rem;
+  color: var(--cor);
+}
+
+.revelada .baixoCifra,
+.revelada input { color: var(--texto-suave) !important; font-style: italic; }
+
+.letraCerta { color: #6fbf73 !important; }
+.baixoCifra.letraCerta, .celulaCifra.letraCerta .baixoCifra { color: #6fbf73; }
+.celulaCifra.letraErrada .baixoCifra, input.letraErrada { color: var(--carimbo, #e76e6e) !important; }
+.celulaCifra.letraCerta .baixoCifra { color: #6fbf73; }
+
+.pontuacao {
+  align-self: flex-end;
+  padding-bottom: 4px;
+  @include fonte-titulo;
+  font-size: 1.2rem;
+  color: var(--texto-suave);
+}
+
+.sigiloImagem { object-fit: contain; }
+
+.detalhesTabela {
+  summary {
+    @include rotulo-campo;
+    cursor: pointer;
+    margin-bottom: 8px;
+  }
+}
+
+.tabelaCifra {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+
+    &.selecionada { border-color: var(--cor); }
+  }
+
+  input {
+    width: 30px;
+    padding: 4px 0;
+    border: 1px solid var(--borda);
+    border-radius: 2px;
+    background: rgba(0, 0, 0, 0.3);
+    color: var(--cor);
+    @include fonte-titulo;
+    font-size: 1.05rem;
+    text-align: center;
+    text-transform: uppercase;
+
+    &:focus { outline: none; border-color: var(--cor); }
+    &:disabled { opacity: 0.8; }
+  }
+}
+
+.unidadeTabela {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 30px;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  @include fonte-titulo;
+  font-size: 1.05rem;
+  cursor: pointer;
+  overflow: hidden;
+
+  .morse { font-size: 0.8rem; }
+}
+
+/* ---------- Formulário: cifra ---------- */
+.alfabetoSimbolos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    width: 46px;
+    padding: 4px 2px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+  }
+
+  b { font-size: 0.72rem; color: var(--texto-suave); }
+  label { display: grid; place-items: center; height: 28px; cursor: pointer; color: var(--texto); }
+  img { object-fit: contain; }
+
+  button {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--borda);
+    border-radius: 50%;
+    background: var(--superficie);
+    color: var(--texto-suave);
+    font-size: 0.7rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+}
+
+.chipsLetras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+
+  button {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--borda);
+    border-radius: 2px;
+    background: none;
+    color: var(--texto-suave);
+    @include fonte-titulo;
+    font-size: 0.95rem;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      border-color: var(--cor);
+      background: color-mix(in srgb, var(--cor) 22%, transparent);
+      color: var(--texto);
+    }
+  }
+}
+
+/* ---------- Dicas (form) ---------- */
+.listaDicas {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+  }
+
+  .numeroSimbolo { padding-top: 10px; }
+}
+
+.corpoDica {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+
+  .botoesLinha { align-items: center; }
+}
+
+.miniDica {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border: 1px solid var(--borda);
+  border-radius: 2px;
+}
+
+.dtDica {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 0.74rem;
+  color: var(--texto-suave);
+
+  input { width: 64px; text-align: center; }
+}
+
+.outraPericia {
+  justify-self: start;
+  max-width: 100%;
+}
+
+/* ---------- Tempo (mesa) ---------- */
+.cronometro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--cor);
+
+  .botoesLinha { margin-left: auto; }
+
+  @include telefone { .botoesLinha { margin-left: 0; width: 100%; } }
+}
+
+.tempoTexto {
+  display: grid;
+  gap: 2px;
+
+  b {
+    font-size: 1.6rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--texto);
+  }
+
+  small { font-size: 0.74rem; color: var(--texto-suave); }
+}
+
+.urgente {
+  border-color: color-mix(in srgb, var(--carimbo, #b3362c) 60%, transparent);
+  color: var(--carimbo, #b3362c);
+
+  .tempoTexto b { color: var(--carimbo, #e76e6e); animation: pulsar 1s ease-in-out infinite; }
+}
+
+.esgotado {
+  border-color: color-mix(in srgb, var(--carimbo, #b3362c) 60%, transparent);
+  background: color-mix(in srgb, var(--carimbo, #b3362c) 12%, transparent);
+  color: var(--carimbo, #b3362c);
+
+  .tempoTexto b { color: var(--carimbo, #e76e6e); }
+}
+
+@keyframes pulsar {
+  50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .urgente .tempoTexto b { animation: none; }
+}
+
+/* ---------- Dicas (mesa) ---------- */
+.dicas {
+  display: grid;
+  gap: 10px;
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    @include rotulo-campo;
+    color: var(--cor);
+
+    small { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--texto-suave); }
+  }
+}
+
+.listaDicasMesa {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px dashed var(--borda);
+    border-radius: 3px;
+
+    > div { display: grid; gap: 6px; min-width: 0; }
+    p { font-size: 0.92rem; line-height: 1.55; white-space: pre-wrap; }
+  }
+
+  .numeroSimbolo { padding-top: 2px; color: var(--cor); }
+}
+
+.dicaLiberada {
+  border-style: solid !important;
+  border-color: color-mix(in srgb, var(--cor) 45%, var(--borda)) !important;
+  background: color-mix(in srgb, var(--cor) 7%, transparent);
+}
+
+.imagemDica {
+  max-width: min(100%, 320px);
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 2px;
+}
+
+.testeDicas {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.cabecaTeste {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--cor);
+
+  span { color: var(--texto); font-size: 0.9rem; }
+  small { color: var(--texto-suave); }
+  button { margin-left: auto; }
+}
+
+.rolarDicas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  small { margin-left: 6px; font-size: 0.72rem; opacity: 0.8; font-variant-numeric: tabular-nums; text-transform: none; }
+}
+
+.resultadoManual {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--borda);
+
+  > span { font-size: 0.8rem; color: var(--texto-suave); }
+  input { width: 110px; }
+}
+
+.feitos {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    font-size: 0.84rem;
+    color: var(--texto-suave);
+
+    b { color: var(--texto); font-weight: 600; }
+    small { font-size: 0.72rem; }
+  }
+}
+
+.totalTeste {
+  min-width: 2.2em;
+  padding: 0 6px;
+  border: 1px solid var(--borda);
+  border-radius: 2px;
+  text-align: center;
+  color: var(--texto) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+// Campos das dicas: o mesmo visual dos outros campos do form
+.corpoDica textarea,
+.dtDica input,
+.outraPericia,
+.resultadoManual input,
+.resultadoManual select,
+.rolarDicas select {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--texto);
+  color-scheme: dark;
+  font: inherit;
+  font-size: 0.9rem;
+
+  &:focus { outline: none; border-color: var(--cor); }
+}
+
+.corpoDica textarea { width: 100%; resize: vertical; line-height: 1.5; }
+.dtDica input { padding: 6px 4px; }

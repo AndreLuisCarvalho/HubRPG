@@ -7,6 +7,8 @@ import {
 } from './puzzle';
 import Cadeado from './Cadeado';
 import Relogio from './Relogio';
+import FormCifra, { cifraDoFormulario, cifraParaSalvar } from './FormCifra';
+import FormDicas from './FormDicas';
 import styles from './Puzzles.module.scss';
 
 const MAX_SIMBOLOS = 12;
@@ -50,12 +52,15 @@ export default function FormPuzzle({ inicial, onSalvar, onCancelar }) {
   const [nome, setNome] = useState(inicial.nome);
   const [dados, setDados] = useState(inicial.dados);
   const [variacoes, setVariacoes] = useState((inicial.dados.variacoes ?? []).join('\n'));
+  const [cf, setCf] = useState(() => cifraDoFormulario(inicial.dados));
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const mudar = (campo, valor) => setDados((d) => ({ ...d, [campo]: valor }));
   const neg = dados.negativo ?? {};
   const mudarNeg = (campo, valor) => setDados((d) => ({ ...d, negativo: { ...d.negativo, [campo]: valor } }));
-  const temNegativo = neg.quando && neg.quando !== 'nunca';
+  // O tempo acabando também pode disparar o lado negativo
+  const negativoNoTempo = Number(dados.tempo?.minutos) > 0 && dados.tempo?.aoAcabar === 'negativo';
+  const temNegativo = (neg.quando && neg.quando !== 'nunca') || negativoNoTempo;
   const temEfeito = neg.efeito === 'san' || neg.efeito === 'pv';
 
   async function escolherImagem(e) {
@@ -104,7 +109,13 @@ export default function FormPuzzle({ inicial, onSalvar, onCancelar }) {
     e.preventDefault();
     if (!nome.trim()) return setErro('Dê um nome ao puzzle');
     let resposta = dados.resposta ?? '';
-    if (dados.tipo === 'cadeado') {
+    let cifra = null;
+    if (dados.tipo === 'cifra') {
+      const pronta = cifraParaSalvar(cf);
+      if (pronta.erro) return setErro(pronta.erro);
+      cifra = pronta.cifra;
+      resposta = cf.mensagem.trim();
+    } else if (dados.tipo === 'cadeado') {
       if (cadeado.conjunto === 'simbolos' && simbolos.filter((s) => s.texto?.trim() || s.imagem).length < 2) {
         return setErro('Crie pelo menos 2 símbolos (com nome ou imagem)');
       }
@@ -128,6 +139,8 @@ export default function FormPuzzle({ inicial, onSalvar, onCancelar }) {
           variacoes: dados.tipo === 'senha' ? variacoes.split(/\n|;/).map((v) => v.trim()).filter(Boolean) : [],
           ...(dados.tipo === 'cadeado' && { cadeado: { ...cadeado, simbolos: simbolos.filter((s) => s.texto?.trim() || s.imagem) } }),
           ...(dados.tipo === 'relogio' && { relogio }),
+          ...(cifra && { cifra }),
+          dicas: (dados.dicas ?? []).filter((d) => d.texto?.trim() || d.imagem).map((d) => ({ ...d, texto: d.texto.trim() })),
         },
       });
     } catch (falha) {
@@ -187,6 +200,8 @@ export default function FormPuzzle({ inicial, onSalvar, onCancelar }) {
           <small className={styles.ajuda}>Maiúsculas, acentos e espaços a mais não contam: “São Lucas” = “sao lucas”.</small>
         </>
       )}
+
+      {dados.tipo === 'cifra' && <FormCifra cf={cf} onMudar={setCf} Escolha={Escolha} onErro={setErro} />}
 
       {dados.tipo === 'cadeado' && (
         <fieldset className={styles.grupo}>
@@ -287,6 +302,8 @@ export default function FormPuzzle({ inicial, onSalvar, onCancelar }) {
         </div>
       </div>
 
+      <FormDicas dados={dados} onMudar={mudar} Escolha={Escolha} onErro={setErro} />
+
       <fieldset className={styles.grupo}>
         <legend>Lado negativo</legend>
         <div className={styles.campo}>
@@ -301,6 +318,7 @@ export default function FormPuzzle({ inicial, onSalvar, onCancelar }) {
               { id: 'limite', nome: 'Ao acabar as tentativas', desativado: !Number(dados.limite) },
             ]}
           />
+          {negativoNoTempo && <small className={styles.ajuda}>E também quando o tempo acaba (aí o grupo todo sofre).</small>}
         </div>
 
         {temNegativo && (
