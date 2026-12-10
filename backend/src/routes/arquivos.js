@@ -37,8 +37,12 @@ function paraJogador(arquivo) {
   const fechado = Boolean(senha) && !d.destrancado;
   const visto = { ...arquivo, dados: JSON.stringify({ ...resto, senha: fechado ? '•' : '' }) };
   if (fechado && 'conteudo' in visto) visto.conteudo = '';
+  // Trechos censurados [[assim]]: o jogador recebe só o tamanho (a tarja sai igual), não o texto
+  if (typeof visto.conteudo === 'string' && !visto.conteudo.startsWith('data:')) visto.conteudo = semCensurado(visto.conteudo);
   return visto;
 }
+
+const semCensurado = (texto) => texto.replace(/\[\[([^\]]*)\]\]/g, (_, t) => `[[${'█'.repeat(t.length)}]]`);
 
 // "Hospital  São Lucas" = "hospital sao lucas"
 const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();

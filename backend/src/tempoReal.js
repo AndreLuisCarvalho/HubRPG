@@ -102,7 +102,8 @@ export async function avisarMudancas(req, res, next) {
       origem: req.get('x-origem') ?? null,
     };
     // Mapa: mudou só o leve (pinos, tokens…), sem imagem nem névoa — a tela não precisa baixar tudo
-    if (alvo.tabela === 'mapas' && acao === 'mudou' && !('imagem' in (req.body ?? {})) && !('nevoa' in (req.body ?? {}))) {
+    // (ligar/desligar a névoa também troca a imagem dos jogadores: a rota marca res.locals.mapaPesado)
+    if (alvo.tabela === 'mapas' && acao === 'mudou' && !res.locals.mapaPesado && !('imagem' in (req.body ?? {})) && !('nevoa' in (req.body ?? {}))) {
       evento.leve = true;
     }
     if (liberavel && corpo?.dados !== undefined && acao !== 'apagou') {
