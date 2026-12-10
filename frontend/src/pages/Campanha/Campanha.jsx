@@ -15,6 +15,7 @@ import { anotarRegrasMedo } from '../../sistemas/ordemParanormal/medo';
 import AvisosTempoReal from './AvisosTempoReal';
 import SomParaTodos from './SomParaTodos';
 import ImagemParaTodos from './ImagemParaTodos';
+import PenalidadesDePuzzle from './PenalidadesDePuzzle';
 
 // Leitor do livro: só baixa ao abrir a seção
 const Livro = lazy(() => import('./secoes/Livro/Livro'));
@@ -27,6 +28,7 @@ const carregarCombate = () => import('./secoes/Combate/Combate');
 const Combate = lazy(carregarCombate);
 const Roteiro = lazy(() => import('./secoes/Roteiro/Roteiro'));   // só o mestre
 const Investigacao = lazy(() => import('./secoes/Investigacao/Investigacao'));
+const Puzzles = lazy(() => import('./secoes/Puzzles/Puzzles'));
 
 export default function Campanha() {
   const { endereco } = useParams();
@@ -102,6 +104,7 @@ export default function Campanha() {
             <Route path="mapas" element={<Suspense fallback={null}><Mapas campanha={campanha} /></Suspense>} />
             <Route path="combate" element={<Suspense fallback={null}><Combate campanha={campanha} /></Suspense>} />
             <Route path="investigacao" element={<Suspense fallback={null}><Investigacao campanha={campanha} onAtualizar={setCampanha} /></Suspense>} />
+            <Route path="puzzles" element={<Suspense fallback={null}><Puzzles campanha={campanha} /></Suspense>} />
             <Route path="roteiro"element={mestre ? <Suspense fallback={null}><Roteiro campanha={campanha} /></Suspense> : <Navigate to=".." replace />} />
             <Route path=":secao" element={<EmBreve />} />
           </Routes>
@@ -110,6 +113,7 @@ export default function Campanha() {
         </ImagemParaTodos>
         <AvisosTempoReal campanha={campanha} onAtualizar={setCampanha} />
         <SomParaTodos campanha={campanha} />
+        <PenalidadesDePuzzle campanha={campanha} />
       </div>
   );
 }

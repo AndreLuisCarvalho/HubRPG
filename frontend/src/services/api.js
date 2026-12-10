@@ -221,6 +221,22 @@ export const api = {
   salvarRoteiroDaCampanha: (campanhaId, dados) =>
     requisicao(`/campanhas/${campanhaId}/roteiro`, { method: 'PUT', body: { dados } }),
 
+  // Puzzles: "dados" (o que o mestre monta) e "estado" (a mesa) vêm como objeto.
+  // O jogador nunca recebe a resposta: o acerto é conferido no servidor (tentarPuzzle)
+  listarPuzzles: (campanhaId) => requisicao(`/campanhas/${campanhaId}/puzzles`),
+  buscarPuzzle: (id) => requisicao(`/puzzles/${id}`),
+  criarPuzzle: (campanhaId, puzzle) => requisicao(`/campanhas/${campanhaId}/puzzles`, { method: 'POST', body: puzzle }),
+  atualizarPuzzle: (id, puzzle) => requisicao(`/puzzles/${id}`, { method: 'PUT', body: puzzle }),
+  excluirPuzzle: (id) => requisicao(`/puzzles/${id}`, { method: 'DELETE' }),
+  // { certo, puzzle, penalidade } · teste = o mestre experimentando (não conta nada)
+  tentarPuzzle: (id, resposta, teste = false) => requisicao(`/puzzles/${id}/tentar`, { method: 'POST', body: { resposta, teste } }),
+  destravarPuzzle: (id, usuarioId = null) => requisicao(`/puzzles/${id}/destravar`, { method: 'POST', body: { usuarioId } }),
+  reiniciarPuzzle: (id) => requisicao(`/puzzles/${id}/reiniciar`, { method: 'POST' }),
+  // Lado negativo: o que esta conta deve descontar nos agentes dela, e "vou aplicar" (vale uma vez)
+  penalidadesDePuzzle: (campanhaId) => requisicao(`/campanhas/${campanhaId}/puzzles/penalidades`),
+  aplicarPenalidade: (puzzleId, penalidadeId, fichaId) =>
+    requisicao(`/puzzles/${puzzleId}/penalidades/${penalidadeId}/aplicar`, { method: 'POST', body: { fichaId } }),
+
   // Imagens próprias dos dados de uma ficha (fundo das faces)
   listarImagensDado: (fichaId) => requisicao(`/fichas/${fichaId}/imagens-dado`),
   // Imagem da conta (peça com ficha: 'conta') ou a antiga, de uma ficha

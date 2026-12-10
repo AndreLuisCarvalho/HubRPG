@@ -30,6 +30,8 @@ const GRUPOS = [
       { caminho: 'roteiro', rotulo: 'Roteiro', icone: '◫', soMestre: true },
       // Todos: o mural com as pistas que o mestre marcou como encontradas
       { caminho: 'investigacao', rotulo: 'Investigação', icone: '⌕' },
+      // Todos: os enigmas que o mestre libera (o grupo resolve ao vivo)
+      { caminho: 'puzzles', rotulo: 'Puzzles', icone: '⧉' },
     ],
   },
   {
