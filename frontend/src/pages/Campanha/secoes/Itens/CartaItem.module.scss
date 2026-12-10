@@ -23,6 +23,8 @@
   position: relative;
   display: grid;
   grid-template-rows: auto auto auto 1fr auto;
+  // A coluna é sempre a largura da carta (um nome comprido não empurra a categoria para fora)
+  grid-template-columns: minmax(0, 1fr);
   gap: 2.4cqw;
   aspect-ratio: 63 / 88;
   padding: 4.5cqw;
@@ -77,8 +79,14 @@ button.carta {
   font-weight: 600;
   line-height: 1.1;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  // Até 2 linhas; a letra diminui conforme o nome cresce (data-tamanho, da carta)
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+
+  &[data-tamanho='medio'] { font-size: 5.6cqw; }
+  &[data-tamanho='longo'] { font-size: 4.7cqw; }
 }
 
 // Losango com o número romano (o "nível" da carta)

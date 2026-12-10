@@ -8,6 +8,14 @@ const SIMBOLO = {
   arma: '⚔', municao: '⁂', protecao: '⛨', acessorio: '✧', explosivo: '✹', operacional: '⌖', paranormal: '◬', outro: '▣',
 };
 
+// Nome comprido: letra menor (e quebra em até 2 linhas no CSS)
+const tamanhoDoNome = (nome) => {
+  const n = String(nome ?? '').length;
+  if (n > 26) return 'longo';
+  if (n > 16) return 'medio';
+  return undefined;
+};
+
 /**
  * Carta do item: moldura de card colecionável com cara de arquivo da Ordem.
  * Nome + categoria no topo, foto da evidência, linha de tipo, ficha de papel com o texto e o rodapé de combate.
@@ -30,7 +38,7 @@ export default function CartaItem({ item, onAbrir, grande = false }) {
     >
       <span className={styles.corpo}>
         <span className={styles.faixa}>
-          <b className={styles.nome}>{item.nome}</b>
+          <b className={styles.nome} data-tamanho={tamanhoDoNome(item.nome)}>{item.nome}</b>
           <span className={styles.categoria} title={`Categoria ${ROMANOS[dados.categoria] ?? 0}`}>
             <i>{ROMANOS[dados.categoria] ?? '0'}</i>
           </span>
