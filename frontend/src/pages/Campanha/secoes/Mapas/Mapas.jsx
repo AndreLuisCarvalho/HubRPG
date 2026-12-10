@@ -59,6 +59,23 @@ export default function Mapas({ campanha }) {
   const [pesados, setPesados] = useState({});
   const pesadosRef = useRef(pesados);
   pesadosRef.current = pesados;
+  // Imagem em primeira pessoa (POV) de cada mapa que tem uma: id → data URL (vem à parte, ao abrir)
+  const [povs, setPovs] = useState({});
+  const povsRef = useRef(povs);
+  povsRef.current = povs;
+  const pedindoPov = useRef(new Set());
+  function carregarPov(id, deNovo = false) {
+    if (!id || pedindoPov.current.has(id) || (!deNovo && povsRef.current[id] !== undefined)) return;
+    pedindoPov.current.add(id);
+    api.povDoMapa(id)
+      .then((pov) => setPovs((p) => ({ ...p, [id]: pov })))
+      .catch(() => {})
+      .finally(() => pedindoPov.current.delete(id));
+  }
+  // Organizar: o mestre arrasta os mapas da lista para a ordem que quiser
+  const [organizando, setOrganizando] = useState(false);
+  const [arrasto, setArrasto] = useState(null);   // { id, ids: ordem sendo arrastada }
+  const listaRef = useRef(null);
   const [catalogo, setCatalogo] = useState({ sessoes: [], arquivos: [], itens: [], fichas: [], puzzles: [] });
   const [erro, setErro] = useState('');
   const [visao, trocarVisao, podeTrocarVisao] = useVisao(campanha.id);
@@ -115,6 +132,10 @@ export default function Mapas({ campanha }) {
   useAoMudar(campanha.id, ['mapas'], (eventos) => {
     const tudo = eventos.some((e) => e.tabela === '*');
     api.listarMapas(campanha.id).then((m) => setMapas(m.map(comPadroes))).catch(() => {});
+    // POV trocada: baixa de novo a de quem já tinha aberto
+    for (const e of eventos) {
+      if (e.pov && e.id && povsRef.current[e.id] !== undefined) carregarPov(e.id, true);
+    }
     const pesadosMudaram = tudo
       ? Object.keys(pesadosRef.current).map(Number)
       : [...new Set(eventos.filter((e) => !e.leve && e.id).map((e) => e.id))];
@@ -195,6 +216,74 @@ export default function Mapas({ campanha }) {
       .catch((e) => efeito.ativo && setErro(e.message));
     return () => { efeito.ativo = false; };
   }, [atual, pesados]);
+
+  // A POV do mapa aberto já vem junto: a troca Planta ↔ Primeira pessoa fica na hora
+  useEffect(() => {
+    if (atual?.dados.temPov) carregarPov(atual.id);
+  }, [atual?.id, atual?.dados.temPov]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // A POV de um mapa para os formulários: '' sem POV, undefined enquanto baixa
+  const povDe = (id) => (id && (mapas ?? []).find((m) => m.id === id)?.dados.temPov ? povs[id] : '');
+  const emPov = Boolean(atual?.dados.temPov && atual.dados.vista === 'pov');
+  const imagemPov = atual ? povs[atual.id] : undefined;
+  const alternarVista = () => salvarDados(atual, { ...atual.dados, vista: emPov ? 'planta' : 'pov' });
+
+  // Grava a POV (undefined = não mexeu) e atualiza o aviso temPov do mapa
+  async function gravarPov(mapaId, pov) {
+    if (pov === undefined || !mapaId) return;
+    const salvo = await api.salvarPov(mapaId, pov);
+    setPovs((p) => ({ ...p, [mapaId]: pov }));
+    setMapas((lista) => lista.map((m) => (m.id === mapaId ? { ...m, dados: { ...m.dados, ...salvo.dados } } : m)));
+  }
+
+  /* ---------- Ordem dos mapas (organizar arrastando) ---------- */
+  function soltarOrdem(idsDaTela) {
+    // A lista na tela pode ser só os mapas de uma sessão: eles trocam de lugar entre si, nos mesmos
+    // "lugares" que ocupavam na ordem da campanha toda
+    const raizes = mapas.filter((m) => !m.dados.paiId).map((m) => m.id);
+    const naTela = new Set(idsDaTela);
+    const fila = [...idsDaTela];
+    const ordem = raizes.map((id) => (naTela.has(id) ? fila.shift() : id));
+    if (ordem.every((id, i) => id === raizes[i])) return;
+    // Sem mapa no endereço, o aberto é o 1º da lista: fixa ele, para não trocar de mapa ao reordenar
+    if (!pedido && atual) setBusca(sessaoSel ? { sessao: sessaoSel, mapa: String(atual.id) } : { mapa: String(atual.id) }, { replace: true });
+    const posicao = new Map(ordem.map((id, i) => [id, i]));
+    setMapas((lista) => [...lista].sort((a, b) => (posicao.get(a.id) ?? Infinity) - (posicao.get(b.id) ?? Infinity)));
+    api.ordenarMapas(campanha.id, ordem).catch((e) => setErro(`Não foi possível salvar a ordem: ${e.message}`));
+  }
+
+  // Onde o dedo/mouse está: o mapa embaixo dele (fora o arrastado) e se é antes ou depois dele
+  function moverArrasto(e) {
+    if (!arrasto) return;
+    const botoes = [...(listaRef.current?.querySelectorAll('[data-mapa]') ?? [])];
+    const alvo = botoes.find((b) => {
+      if (Number(b.dataset.mapa) === arrasto.id) return false;
+      const r = b.getBoundingClientRect();
+      return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4;
+    });
+    if (!alvo) return;
+    const r = alvo.getBoundingClientRect();
+    const alvoId = Number(alvo.dataset.mapa);
+    setArrasto((a) => {
+      const ids = a.ids.filter((id) => id !== a.id);
+      const i = ids.indexOf(alvoId) + (e.clientX > r.left + r.width / 2 ? 1 : 0);
+      ids.splice(i, 0, a.id);
+      return ids.every((id, k) => id === a.ids[k]) ? a : { ...a, ids };
+    });
+  }
+
+  // Teclado (organizando): ← → anda uma posição
+  function andarComTeclado(e, id, idsDaTela) {
+    const passo = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+    if (!passo) return;
+    e.preventDefault();
+    const i = idsDaTela.indexOf(id);
+    const j = i + passo;
+    if (j < 0 || j >= idsDaTela.length) return;
+    const ids = [...idsDaTela];
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    soltarOrdem(ids);
+    requestAnimationFrame(() => listaRef.current?.querySelector(`[data-mapa="${id}"]`)?.focus());
+  }
 
   function trocarFerramenta(nova) {
     setFerramenta((f) => (f === nova ? 'mover' : nova));
@@ -328,11 +417,12 @@ export default function Mapas({ campanha }) {
     }
   }
 
-  async function salvarMapa(mapa) {
+  async function salvarMapa(mapa, pov) {
     if (mapa.id) {
       const salvo = await api.atualizarMapa(mapa.id, mapa);
       setMapas((lista) => lista.map((m) => (m.id === salvo.id ? comPadroes(salvo) : m)));
       if (mapa.imagem !== undefined) setPesados((p) => ({ ...p, [salvo.id]: { ...p[salvo.id], imagem: mapa.imagem } }));
+      await gravarPov(salvo.id, pov);
     } else {
       const salvo = await api.criarMapa(campanha.id, { ...mapa, imagem: mapa.imagem ?? '' });
       setMapas((lista) => [...lista, comPadroes(semPesados(salvo))]);
@@ -344,6 +434,7 @@ export default function Mapas({ campanha }) {
           .catch(() => {});
       }
       setPesados((p) => ({ ...p, [salvo.id]: { imagem: salvo.imagem ?? '', nevoa: '' } }));
+      if (pov) await gravarPov(salvo.id, pov).catch((e) => setErro(`O mapa foi criado, mas a POV não foi salva: ${e.message}`));
       irPara(salvo.id);
     }
     setJanela(null);
@@ -360,11 +451,12 @@ export default function Mapas({ campanha }) {
 
   function editarRegiao(regiao) {
     carregarPlanta(regiao.mapaId);
+    if (mapas.find((m) => m.id === regiao.mapaId)?.dados.temPov) carregarPov(regiao.mapaId);
     setJanela({ modo: 'regiao', regiao });
   }
 
   // Salva o cômodo; com imagem, cria (ou atualiza) a planta dele, um mapa "dentro" deste
-  async function salvarRegiao(regiao, imagem) {
+  async function salvarRegiao(regiao, imagem, pov) {
     const pai = atual;
     let mapaId = regiao.mapaId;
     if (imagem && !mapaId) {
@@ -387,6 +479,7 @@ export default function Mapas({ campanha }) {
       setMapas((lista) => lista.map((m) => (m.id === mapaId ? comPadroes(salvo) : m)));
       if (imagem) setPesados((ps) => ({ ...ps, [mapaId]: { ...ps[mapaId], imagem } }));
     }
+    if (mapaId) await gravarPov(mapaId, pov);
     salvarDados(pai, { ...pai.dados, regioes: trocarNaLista(pai.dados.regioes, 'id', { ...regiao, mapaId }) });
     setJanela(null);
     setRascunhoRegiao([]);
@@ -853,6 +946,19 @@ export default function Mapas({ campanha }) {
     </button>
   );
 
+  // Planta ↔ Primeira pessoa: o mestre troca e a tela dos jogadores troca junto
+  const botaoVista = mestre && atual?.dados.temPov && (
+    <button
+      type="button"
+      className={styles.botaoVista}
+      onClick={() => { fecharGrupo(); setSelecionado(null); alternarVista(); }}
+      title={emPov ? 'Voltar à planta baixa (os jogadores voltam junto)' : 'Mostrar a primeira pessoa a todos'}
+    >
+      <IconeMapa nome={emPov ? 'planta' : 'pov'} tamanho={16} />
+      <span>{emPov ? 'Planta' : 'Primeira pessoa'}</span>
+    </button>
+  );
+
   // Bandeja de agentes: escolher um e clicar no mapa
   const bandeja = mestre && agentes.length > 0 && (
     <div className={styles.bandeja} role="group" aria-label="Agentes">
@@ -942,24 +1048,54 @@ export default function Mapas({ campanha }) {
       )}
 
       {/* A lista de mapas é do mestre: os jogadores veem só o mapa em que estão (o mestre conduz) */}
-      {mestre && !noHall && filtrados.length > 0 && (
-        <nav className={styles.mapas} aria-label="Mapas da campanha">
-          {filtrados.filter((m) => !m.dados.paiId).map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              aria-current={m.id === caminho[0]?.id ? 'page' : undefined}
-              className={m.dados.oculto ? styles.mapaOculto : ''}
-              onClick={() => irPara(m.id)}
-              // Mapa travado: o jogador fica onde o mestre está (não troca de mapa sozinho)
-              disabled={travado && m.id !== caminho[0]?.id}
-              title={travado && m.id !== caminho[0]?.id ? 'O mestre conduz os mapas' : undefined}
-            >
-              {m.nome}
-            </button>
-          ))}
-        </nav>
-      )}
+      {mestre && !noHall && filtrados.length > 0 && (() => {
+        const raizes = filtrados.filter((m) => !m.dados.paiId);
+        const idsDaTela = raizes.map((m) => m.id);
+        const naOrdem = arrasto ? arrasto.ids.map((id) => raizes.find((m) => m.id === id)).filter(Boolean) : raizes;
+        return (
+          <div className={styles.linhaMapas}>
+            <nav ref={listaRef} className={`${styles.mapas} ${organizando ? styles.organizando : ''}`} aria-label="Mapas da campanha">
+              {naOrdem.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  data-mapa={m.id}
+                  data-arrastando={arrasto?.id === m.id || undefined}
+                  aria-current={m.id === caminho[0]?.id ? 'page' : undefined}
+                  className={m.dados.oculto ? styles.mapaOculto : ''}
+                  onClick={() => !organizando && irPara(m.id)}
+                  title={organizando ? 'Arraste para mudar de lugar (ou use as setas do teclado)' : undefined}
+                  {...(organizando && {
+                    onPointerDown: (e) => {
+                      if (e.button !== 0) return;
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      setArrasto({ id: m.id, ids: idsDaTela });
+                    },
+                    onPointerMove: moverArrasto,
+                    onPointerUp: () => { if (arrasto) soltarOrdem(arrasto.ids); setArrasto(null); },
+                    onPointerCancel: () => setArrasto(null),
+                    onKeyDown: (e) => andarComTeclado(e, m.id, idsDaTela),
+                  })}
+                >
+                  {organizando && <IconeMapa nome="arrastar" tamanho={14} />}
+                  {m.nome}
+                </button>
+              ))}
+            </nav>
+            {raizes.length > 1 && (
+              <button
+                type="button"
+                className={styles.organizar}
+                aria-pressed={organizando}
+                onClick={() => { setOrganizando((o) => !o); setArrasto(null); }}
+                title={organizando ? 'Terminar de organizar' : 'Mudar a ordem dos mapas (arrastando)'}
+              >
+                {organizando ? 'Pronto' : 'Organizar'}
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       {atual && (
         <>
@@ -981,7 +1117,29 @@ export default function Mapas({ campanha }) {
             </p>
           )}
 
-          {carregado === undefined ? (
+          {emPov ? (
+            imagemPov === undefined ? (
+              <p className={styles.dica}>Abrindo a primeira pessoa…</p>
+            ) : (
+              // Primeira pessoa: só a imagem (zoom e arrastar); pinos, tokens, névoa e ferramentas voltam na planta
+              <Visualizador
+                key={`${atual.id}-pov`}
+                preencher
+                imagem={imagemPov}
+                pergaminho={false}
+                mestre={mestre}
+                ferramenta="mover"
+                barra={<>{botaoSair}{botaoVista}</>}
+                selecionado={null}
+                onSelecionar={() => {}}
+                onClicarMapa={() => {}}
+                onMover={() => {}}
+                podeArrastar={() => false}
+                travado={travado}
+                cartao={() => null}
+              />
+            )
+          ) : carregado === undefined ? (
             <p className={styles.dica}>Abrindo o mapa…</p>
           ) : (
             <Visualizador
@@ -997,7 +1155,7 @@ export default function Mapas({ campanha }) {
               notas={notas}
               escala={atual.dados.escala}
               onMedirEscala={(px) => setJanela({ modo: 'escala', px })}
-              barra={<>{botaoSair}{botaoRegua}</>}
+              barra={<>{botaoSair}{botaoVista}{botaoRegua}</>}
               rascunhoRota={rascunho}
               regioes={atual.dados.regioes}
               rascunhoRegiao={ferramenta === 'comodo' ? rascunhoRegiao : null}
@@ -1070,6 +1228,7 @@ export default function Mapas({ campanha }) {
             key={janela.regiao.id}
             inicial={janela.regiao}
             imagemAtual={janela.regiao.mapaId ? pesados[janela.regiao.mapaId]?.imagem : ''}
+            povAtual={povDe(janela.regiao.mapaId)}
             onSalvar={salvarRegiao}
             onCancelar={() => setJanela(null)}
             onExcluir={atual?.dados.regioes.some((r) => r.id === janela.regiao.id) ? () => apagarRegiao(janela.regiao) : undefined}
@@ -1082,6 +1241,7 @@ export default function Mapas({ campanha }) {
           <FormMapa
             key={janela.mapa.id ?? 'novo'}
             inicial={janela.mapa}
+            povAtual={povDe(janela.mapa.id)}
             onSalvar={salvarMapa}
             onCancelar={() => setJanela(null)}
             onExcluir={janela.mapa.id ? () => excluirMapa(janela.mapa) : undefined}

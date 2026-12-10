@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { reduzirDocumento } from '../../../../services/imagem';
+import CampoPov from './CampoPov';
 import styles from './Mapas.module.scss';
 import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
@@ -22,9 +23,11 @@ const CORES_COMODO = [
  * imagemAtual: a imagem da planta que já existe (undefined enquanto carrega, '' sem planta).
  * onSalvar(regiao, imagem): imagem undefined = não mexeu · '' = tirar a planta · data URL = nova
  */
-export default function FormRegiao({ inicial, imagemAtual, onSalvar, onCancelar, onExcluir }) {
+export default function FormRegiao({ inicial, imagemAtual, povAtual, onSalvar, onCancelar, onExcluir }) {
   const [regiao, setRegiao] = useState(inicial);
   const [imagemNova, setImagemNova] = useState(undefined);
+  const [povNova, setPovNova] = useState(undefined);   // undefined = não mexeu na POV
+  const pov = povNova ?? (inicial.mapaId ? povAtual : '');
   const [lendo, setLendo] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
@@ -55,7 +58,7 @@ export default function FormRegiao({ inicial, imagemAtual, onSalvar, onCancelar,
     try {
       setSalvando(true);
       setErro('');
-      await onSalvar({ ...regiao, nome: regiao.nome.trim() }, imagemNova);
+      await onSalvar({ ...regiao, nome: regiao.nome.trim() }, imagemNova, imagem ? povNova : undefined);
     } catch (falha) {
       setErro(falha.message);
       setSalvando(false);
@@ -89,6 +92,9 @@ export default function FormRegiao({ inicial, imagemAtual, onSalvar, onCancelar,
           Com imagem, o cômodo vira uma planta própria: ao entrar, ela aparece com pinos, névoa e tokens só dela.
         </small>
       </div>
+
+      {/* A POV fica na planta do cômodo: só com imagem */}
+      {imagem && <CampoPov imagem={pov} onMudar={setPovNova} onErro={setErro} />}
 
       <div className={styles.campo}>
         <span>Cor do cômodo</span>

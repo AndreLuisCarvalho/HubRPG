@@ -101,6 +101,64 @@
   }
 
   .mapaOculto { border-style: dashed; opacity: 0.7; }
+
+  // Organizar: todos à vista (quebra linha) e cada um se arrasta
+  &.organizando {
+    flex-wrap: wrap;
+    overflow: visible;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      border-style: dashed;
+
+      svg { color: var(--texto-suave); }
+
+      &[data-arrastando] {
+        cursor: grabbing;
+        border-style: solid;
+        border-color: #b8935c;
+        background: rgba(184, 147, 92, 0.28);
+        color: var(--texto);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      }
+    }
+  }
+}
+
+// A lista de mapas e o botão "Organizar" na mesma linha
+.linhaMapas {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+
+  .mapas { flex: 1; min-width: 0; }
+}
+
+.organizar {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 2px;
+  background: none;
+  color: var(--texto-suave);
+  @include fonte-ficha;
+  font-size: 0.8rem;
+  cursor: pointer;
+
+  &:hover { color: var(--texto); }
+  &[aria-pressed='true'] { border-color: #b8935c; color: var(--texto); background: rgba(184, 147, 92, 0.18); }
+}
+
+// Planta ↔ Primeira pessoa (na barra do mapa)
+.botaoVista {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 // Caminho de volta: Cidade › Hospital › Porão

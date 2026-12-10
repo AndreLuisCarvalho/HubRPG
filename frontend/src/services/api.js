@@ -172,6 +172,10 @@ export const api = {
   atualizarMapa: async (id, mapa) =>
     lerItem(await requisicao(`/mapas/${id}`, { method: 'PUT', body: escreverMapa(mapa) })),
   excluirMapa: (id) => requisicao(`/mapas/${id}`, { method: 'DELETE' }),
+  ordenarMapas: (campanhaId, ids) => requisicao(`/campanhas/${campanhaId}/mapas-ordem`, { method: 'PUT', body: { ids } }),
+  // Imagem em primeira pessoa (POV) do local: vem e vai à parte ('' = sem POV)
+  povDoMapa: async (id) => (await requisicao(`/mapas/${id}/pov`)).pov ?? '',
+  salvarPov: async (id, pov) => lerItem(await requisicao(`/mapas/${id}/pov`, { method: 'PUT', body: { pov } })),
   // Onde o mestre está no mapa (os jogadores seguem): { mapaId }
   focoDoMapa: (campanhaId) => requisicao(`/campanhas/${campanhaId}/foco-mapa`),
   focarMapa: (campanhaId, mapaId, como = null) =>

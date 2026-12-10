@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { reduzirDocumento } from '../../../../services/imagem';
+import CampoPov from './CampoPov';
 import styles from './Mapas.module.scss';
 
 const LIMITE_IMAGEM = 3.5 * 1024 * 1024;   // a requisição aceita 4 MB
 
 /** Criar / editar um mapa: nome, imagem (opcional: sem ela é um pergaminho em branco) e opções */
-export default function FormMapa({ inicial, onSalvar, onCancelar, onExcluir }) {
+// povAtual: a POV que o mapa já tem (undefined enquanto carrega, '' sem POV)
+export default function FormMapa({ inicial, povAtual, onSalvar, onCancelar, onExcluir }) {
   const [mapa, setMapa] = useState(inicial);
   const [imagemNova, setImagemNova] = useState(undefined);   // undefined = não mexeu na imagem
   const [lendo, setLendo] = useState(false);
@@ -13,6 +15,8 @@ export default function FormMapa({ inicial, onSalvar, onCancelar, onExcluir }) {
   const [erro, setErro] = useState('');
   const mudar = (campo, valor) => setMapa((m) => ({ ...m, dados: { ...m.dados, [campo]: valor } }));
   const imagem = imagemNova ?? mapa.imagem;
+  const [povNova, setPovNova] = useState(undefined);   // undefined = não mexeu na POV
+  const pov = povNova ?? (mapa.id ? povAtual : '');
 
   async function escolher(e) {
     const arquivo = e.target.files?.[0];
@@ -39,7 +43,7 @@ export default function FormMapa({ inicial, onSalvar, onCancelar, onExcluir }) {
     try {
       setSalvando(true);
       setErro('');
-      await onSalvar({ ...mapa, nome: mapa.nome.trim(), imagem: imagemNova });
+      await onSalvar({ ...mapa, nome: mapa.nome.trim(), imagem: imagemNova }, povNova);
     } catch (falha) {
       setErro(falha.message);
       setSalvando(false);
@@ -69,6 +73,8 @@ export default function FormMapa({ inicial, onSalvar, onCancelar, onExcluir }) {
         </div>
         <small className={styles.ajuda}>Desenho, mapa gerado, foto de um mapa de papel… A imagem é reduzida para até 2400 px.</small>
       </div>
+
+      <CampoPov imagem={pov} onMudar={setPovNova} onErro={setErro} />
 
       <label className={styles.marcar}>
         <input type="checkbox" checked={mapa.dados.pergaminho} onChange={(e) => mudar('pergaminho', e.target.checked)} />

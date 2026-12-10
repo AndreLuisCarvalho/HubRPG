@@ -11,7 +11,8 @@ import { publicar } from '../tempoReal.js';
  */
 const router = Router();
 
-const buscar = (id) => db.get('SELECT * FROM mapas WHERE id = ?', Number(id));
+// Sem a POV: ela vem só pela rota própria (as duas imagens juntas passariam do limite de uma resposta)
+const buscar = (id) => db.get('SELECT id, campanha_id, nome, dados, imagem, nevoa, ordem, criado_em FROM mapas WHERE id = ?', Number(id));
 const campanhaExiste = (id) => db.get('SELECT id FROM campanhas WHERE id = ?', Number(id));
 
 // Como o jogador vê o mapa (null = oculto): tira de cada lista (pinos, regiões, notas…) o que é oculto
@@ -33,7 +34,7 @@ function paraJogador(mapa) {
 router.get('/campanhas/:campanhaId/mapas', async (req, res) => {
   const campanhaId = Number(req.params.campanhaId);
   if (!(await campanhaExiste(campanhaId))) return res.status(404).json({ erro: 'Campanha não encontrada' });
-  const lista = await db.all('SELECT id, campanha_id, nome, dados, criado_em FROM mapas WHERE campanha_id = ? ORDER BY id', campanhaId);
+  const lista = await db.all('SELECT id, campanha_id, nome, dados, ordem, criado_em FROM mapas WHERE campanha_id = ? ORDER BY ordem, id', campanhaId);
   res.json(ehMestre(req) ? lista : lista.map(paraJogador).filter(Boolean));
 });
 
@@ -43,11 +44,32 @@ router.post('/campanhas/:campanhaId/mapas', soMestre, async (req, res) => {
   const { nome, dados = '{}', imagem = '' } = req.body ?? {};
   if (!nome) return res.status(400).json({ erro: 'O campo "nome" é obrigatório' });
 
+  // Mapa novo vai para o fim da lista
+  const { ultima } = await db.get('SELECT COALESCE(MAX(ordem), 0) AS ultima FROM mapas WHERE campanha_id = ?', campanhaId);
   const { lastInsertRowid } = await db.run(
-    'INSERT INTO mapas (campanha_id, nome, dados, imagem) VALUES (?, ?, ?, ?)',
-    campanhaId, nome, dados, imagem,
+    'INSERT INTO mapas (campanha_id, nome, dados, imagem, ordem) VALUES (?, ?, ?, ?, ?)',
+    campanhaId, nome, dados, imagem, Number(ultima) + 1,
   );
   res.status(201).json(await buscar(lastInsertRowid));
+});
+
+/*
+ * Ordem dos mapas (o mestre arrasta na lista): ids na ordem nova. Vale para a campanha toda;
+ * mapas que não vierem na lista (cômodos) ficam com a ordem que tinham.
+ */
+router.put('/campanhas/:campanhaId/mapas-ordem', soMestre, async (req, res) => {
+  const campanhaId = Number(req.params.campanhaId);
+  const ids = req.body?.ids;
+  if (!Array.isArray(ids) || !ids.length || ids.some((id) => !Number.isInteger(Number(id)))) {
+    return res.status(400).json({ erro: 'Mande "ids": a lista de mapas na ordem nova' });
+  }
+  const daCampanha = new Set((await db.all('SELECT id FROM mapas WHERE campanha_id = ?', campanhaId)).map((m) => m.id));
+  if (ids.some((id) => !daCampanha.has(Number(id)))) return res.status(400).json({ erro: 'Há mapa que não é desta campanha' });
+  for (const [i, id] of ids.entries()) {
+    await db.run('UPDATE mapas SET ordem = ? WHERE id = ?', i + 1, Number(id));
+  }
+  await publicar(campanhaId, { tabela: 'mapas', id: null, acao: 'mudou', leve: true, origem: req.get('x-origem') ?? null });
+  res.json({ ids: ids.map(Number) });
 });
 
 router.get('/mapas/:id', async (req, res) => {
@@ -62,13 +84,45 @@ router.put('/mapas/:id', soMestre, async (req, res) => {
   const atual = await buscar(req.params.id);
   if (!atual) return res.status(404).json({ erro: 'Mapa não encontrado' });
   const {
-    nome = atual.nome, dados = atual.dados, imagem = atual.imagem, nevoa = atual.nevoa,
+    nome = atual.nome, imagem = atual.imagem, nevoa = atual.nevoa,
   } = req.body ?? {};
+  let { dados = atual.dados } = req.body ?? {};
+  // temPov é do servidor (muda só pela rota da POV): uma tela com a lista antiga não apaga o aviso
+  try {
+    const novos = JSON.parse(dados || '{}');
+    const temPov = Boolean(JSON.parse(atual.dados || '{}').temPov);
+    if (Boolean(novos.temPov) !== temPov) dados = JSON.stringify({ ...novos, temPov });
+  } catch { /* dados inválidos: grava como veio, como antes */ }
 
   await db.run('UPDATE mapas SET nome = ?, dados = ?, imagem = ?, nevoa = ? WHERE id = ?', nome, dados, imagem, nevoa, atual.id);
   // Devolve sem imagem e névoa (quem mandou já tem; evita trafegar MBs a cada pino)
   const { imagem: _imagem, nevoa: _nevoa, ...resto } = await buscar(atual.id);
   res.json(resto);
+});
+
+/*
+ * Imagem em primeira pessoa (POV) do local: uma por mapa ou planta de cômodo. Fica fora do resto
+ * (cada imagem tem até ~3,5 MB). dados.temPov avisa a lista que o mapa tem uma.
+ * O jogador só vê a de um mapa revelado.
+ */
+router.get('/mapas/:id/pov', async (req, res) => {
+  const mapa = await db.get('SELECT id, dados, pov FROM mapas WHERE id = ?', Number(req.params.id));
+  if (!mapa || (!ehMestre(req) && !paraJogador(mapa))) return res.status(404).json({ erro: 'Mapa não encontrado' });
+  res.json({ id: mapa.id, pov: mapa.pov ?? '' });
+});
+
+router.put('/mapas/:id/pov', soMestre, async (req, res) => {
+  const mapa = await buscar(req.params.id);
+  if (!mapa) return res.status(404).json({ erro: 'Mapa não encontrado' });
+  const pov = req.body?.pov;
+  if (typeof pov !== 'string' || (pov && !pov.startsWith('data:image/'))) return res.status(400).json({ erro: 'Mande "pov": uma imagem (data URL) ou "" para tirar' });
+  let dados;
+  try { dados = JSON.parse(mapa.dados || '{}'); } catch { dados = {}; }
+  dados.temPov = Boolean(pov);
+  if (!pov && dados.vista === 'pov') dados.vista = 'planta';
+  await db.run('UPDATE mapas SET pov = ?, dados = ? WHERE id = ?', pov, JSON.stringify(dados), mapa.id);
+  await publicar(mapa.campanha_id, { tabela: 'mapas', id: mapa.id, acao: 'mudou', leve: true, pov: true, origem: req.get('x-origem') ?? null });
+  res.json({ id: mapa.id, dados: JSON.stringify(dados) });
 });
 
 /*
