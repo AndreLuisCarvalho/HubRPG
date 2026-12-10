@@ -194,6 +194,9 @@ async function iniciar() {
   await adicionarColuna('sessoes', 'mapas', "TEXT DEFAULT '[]'");
   // Névoa do mapa: máscara em PNG (data URL), separada para os pinos continuarem leves
   await adicionarColuna('mapas', 'nevoa', "TEXT DEFAULT ''");
+  // Ordem dos mapas na campanha (o mestre arrasta) e a imagem em primeira pessoa (POV) do local
+  await adicionarColuna('mapas', 'ordem', 'INTEGER DEFAULT 0');
+  await adicionarColuna('mapas', 'pov', "TEXT DEFAULT ''");
   // Código para entrar na campanha como jogador ("K7Q-2MX")
   await adicionarColuna('campanhas', 'codigo', 'TEXT');
   await db.run('CREATE UNIQUE INDEX IF NOT EXISTS campanhas_codigo ON campanhas (codigo)');

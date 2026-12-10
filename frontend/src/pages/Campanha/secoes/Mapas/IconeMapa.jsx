@@ -25,6 +25,10 @@ const CAMINHOS = {
   enquadrar: <><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></>,
   telaCheia: <><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" /><path d="M4 4l5 5M20 4l-5 5M4 20l5-5M20 20l-5-5" /></>,
   sairTelaCheia: <path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5" />,
+  arrastar: <><circle cx="9" cy="6" r="1" /><circle cx="15" cy="6" r="1" /><circle cx="9" cy="12" r="1" /><circle cx="15" cy="12" r="1" /><circle cx="9" cy="18" r="1" /><circle cx="15" cy="18" r="1" /></>,
+  // Planta baixa e primeira pessoa (POV)
+  planta: <><path d="M4 4h16v16H4z" /><path d="M4 11h6v9M14 4v7h6" /></>,
+  pov: <><path d="M3 20l5-8 4 5 3-4 6 7" /><path d="M3 20h18" /><circle cx="16.5" cy="6.5" r="2" /></>,
 };
 
 export default function IconeMapa({ nome, cheio = false, tamanho = 22 }) {
