@@ -9,6 +9,7 @@ import EnviarImagemDoDado from './EnviarImagemDoDado';
 import { api } from '../../../../services/api';
 import { useConta } from '../../../../conta/conta';
 import styles from './Dados.module.scss';
+import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
 const TIPOS = { jogador: 'Jogador', npc: 'NPC', monstro: 'Monstro' };
 const GRUPOS = [
@@ -141,7 +142,7 @@ export default function Dados({ campanha }) {
   }
 
   async function apagarImagem(id) {
-    if (!window.confirm('Apagar esta imagem? As peças que usam ela voltam para a cor.')) return;
+    if (!(await confirmar({ titulo: 'Apagar esta imagem?', texto: 'As peças que usam ela voltam para a cor.', confirmar: 'Apagar', perigo: true }))) return;
     try {
       if (fichaAberta) {
         await api.apagarImagemDado(fichaAberta.id, id);

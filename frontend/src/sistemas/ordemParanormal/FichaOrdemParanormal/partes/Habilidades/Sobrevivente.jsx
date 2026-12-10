@@ -3,6 +3,7 @@ import { CLASSES, TREINAMENTO_ESPECIAL } from '../../../modelo';
 import { estagioDe, habilidadesDoSobrevivente, treinamentoEspecial } from '../../../regras';
 import { TRILHAS } from '../../../trilhas';
 import styles from './Habilidades.module.scss';
+import { confirmar } from '../../../../../components/Confirmar/Confirmar';
 
 // Lista de habilidades por estágio (as liberadas acesas, as próximas apagadas)
 function ListaPorEstagio({ itens }) {
@@ -29,9 +30,9 @@ export function HabilidadesDoSobrevivente({ dados, onAlterarDados, mestre }) {
   const estagio = estagioDe(dados);
   const [escolhendo, setEscolhendo] = useState(false);
 
-  function treinar(classe) {
+  async function treinar(classe) {
     const nome = CLASSES[classe].nome;
-    if (!window.confirm(`Treinamento Especial: o sobrevivente vira ${nome} com NEX 5%, mantendo o que já tem. Não dá para desfazer. Continuar?`)) return;
+    if (!(await confirmar({ titulo: 'Treinamento Especial', texto: `O sobrevivente vira ${nome} com NEX 5%, mantendo o que já tem. Não dá para desfazer.`, confirmar: `Virar ${nome}` }))) return;
     onAlterarDados(treinamentoEspecial(dados, classe));
     setEscolhendo(false);
   }

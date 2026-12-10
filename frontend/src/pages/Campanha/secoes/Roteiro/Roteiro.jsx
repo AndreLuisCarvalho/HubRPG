@@ -14,6 +14,7 @@ import ModoMesa from './ModoMesa';
 import { LISTA_MODELOS, missaoDoModelo } from './modelos';
 import { sortear } from './ideias';
 import styles from './Roteiro.module.scss';
+import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
 /**
  * Roteiro (só o mestre): as missões da campanha montadas passo a passo — gancho, cenas, pistas,
@@ -72,7 +73,7 @@ export default function Roteiro({ campanha }) {
   }
 
   async function excluir(m) {
-    if (!window.confirm(`Apagar a missão "${m.nome}"? O roteiro dela some (os combates montados continuam na tela Combate).`)) return;
+    if (!(await confirmar({ titulo: 'Apagar a missão?', texto: `O roteiro de “${m.nome}” some. Os combates montados continuam na tela Combate.`, confirmar: 'Apagar', perigo: true }))) return;
     await api.excluirMissao(m.id);
     setMissoes((l) => l.filter((x) => x.id !== m.id));
     if (aberta?.id === m.id) abrir(null);
@@ -529,9 +530,9 @@ function EtapaConfronto({ d, mudar, campanha, fichas, jogadores, nomeMissao, onE
   useEffect(() => { carregarLivros().then((l) => setLivro(l.monstros)).catch(() => setLivro({})); }, []);
   const mudarConfronto = (id, k, v) => mudar((x) => ({ ...x, confrontos: x.confrontos.map((c) => (c.id === id ? { ...c, [k]: v } : c)) }));
   const novo = () => mudar((x) => ({ ...x, confrontos: [...x.confrontos, novoConfronto()] }));
-  const tirar = (c, n) => {
+  const tirar = async (c, n) => {
     const nome = c.nome || `Confronto ${n + 1}`;
-    if (!window.confirm(`Tirar "${nome}" da missão?${c.combateId ? ' O combate montado continua na tela Combate.' : ''}`)) return;
+    if (!(await confirmar({ titulo: 'Tirar o confronto?', texto: `“${nome}” sai da missão.${c.combateId ? ' O combate montado continua na tela Combate.' : ''}`, confirmar: 'Tirar', perigo: true }))) return;
     mudar((x) => ({ ...x, confrontos: x.confrontos.filter((y) => y.id !== c.id) }));
   };
   const cenas = [{ valor: null, rotulo: 'Sem cena' }, ...d.cenas.map((c, n) => ({ valor: c.id, rotulo: c.nome || `Cena ${n + 1}` }))];

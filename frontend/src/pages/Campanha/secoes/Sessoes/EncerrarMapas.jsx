@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../../../../services/api';
 import { gerarRelatorioDoMapa } from '../Mapas/relatorioMapa';
 import styles from './MapasDaSessao.module.scss';
+import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
 // O que fazer com cada mapa ao encerrar
 const ESCOLHAS = [
@@ -33,7 +34,7 @@ export default function EncerrarMapas({ campanhaId, sessao, mapas, agentes, onFe
 
   async function encerrar() {
     const excluindo = ligados.filter((m) => escolha[m.id] === 'excluir');
-    if (excluindo.length && !window.confirm(`Excluir de vez ${excluindo.map((m) => `“${m.nome}”`).join(', ')}? Não dá para desfazer.`)) return;
+    if (excluindo.length && !(await confirmar({ titulo: 'Excluir de vez?', texto: `${excluindo.map((m) => `“${m.nome}”`).join(', ')} serão apagados sem relatório. Não dá para desfazer.`, confirmar: 'Excluir', perigo: true }))) return;
     setErro('');
     const restantes = [];
     try {

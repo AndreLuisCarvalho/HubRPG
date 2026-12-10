@@ -4,6 +4,7 @@ import { api } from '../../../../services/api';
 import { useAoMudar } from '../../../../services/tempoReal';
 import CenasDoMestre from './CenasDoMestre';
 import styles from './Investigacao.module.scss';
+import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
 // Um giro de leve em cada papel (sempre o mesmo para a mesma pista)
 const giro = (id) => {
@@ -77,7 +78,9 @@ export default function Investigacao({ campanha, onAtualizar }) {
   }
 
   async function apagar(p) {
-    if (!window.confirm(p.privada ? 'Apagar esta nota?' : 'Tirar esta nota do mural?')) return;
+    if (!(await confirmar(p.privada
+      ? { titulo: 'Apagar esta nota?', confirmar: 'Apagar', perigo: true }
+      : { titulo: 'Tirar do mural?', texto: 'A nota sai do mural da equipe.', confirmar: 'Tirar', perigo: true }))) return;
     try {
       await api.apagarPistaDoGrupo(campanha.id, p.id);
       setNotas((l) => l.filter((x) => x.id !== p.id));

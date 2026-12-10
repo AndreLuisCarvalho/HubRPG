@@ -1,0 +1,59 @@
+@use '../../styles/mixins' as *;
+
+.corpo {
+  display: grid;
+  gap: 20px;
+}
+
+.texto {
+  font-size: 0.92rem;
+  line-height: 1.55;
+  text-align: center;
+  color: var(--texto-suave);
+  white-space: pre-line;
+}
+
+.botoes {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+
+  button {
+    min-width: 120px;
+    min-height: 42px;
+    padding: 0 18px;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    background: none;
+    color: var(--texto);
+    @include fonte-ficha;
+    font-size: 0.85rem;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+
+    &:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+  }
+
+  @include telefone {
+    flex-direction: column-reverse;
+    button { width: 100%; }
+  }
+}
+
+.cancelar:hover { border-color: var(--texto-suave); }
+
+.confirmar {
+  border-color: var(--cor) !important;
+  background: color-mix(in srgb, var(--cor) 28%, var(--fundo)) !important;
+
+  &:hover { background: color-mix(in srgb, var(--cor) 42%, var(--fundo)) !important; }
+}
+
+// Ação que apaga ou não tem volta: vermelho
+.perigo {
+  border-color: #c4202f !important;
+  background: color-mix(in srgb, #c4202f 26%, var(--fundo)) !important;
+
+  &:hover { background: color-mix(in srgb, #c4202f 40%, var(--fundo)) !important; }
+}

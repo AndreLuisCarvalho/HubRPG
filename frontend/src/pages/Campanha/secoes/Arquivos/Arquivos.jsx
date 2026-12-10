@@ -9,6 +9,7 @@ import Terminal from './Terminal';
 import VerArquivo from './VerArquivo';
 import { lerVisao, pedidoDeAbrir, useVisao } from '../../visao';
 import styles from './Arquivos.module.scss';
+import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
 // A lista guarda só o resumo; o conteúdo (pesado) é buscado ao abrir
 const semConteudo = ({ conteudo: _conteudo, ...resto }) => resto;
@@ -106,7 +107,7 @@ export default function Arquivos({ campanha }) {
   }
 
   async function excluir(arquivo) {
-    if (!window.confirm(`Apagar o arquivo “${arquivo.titulo}”? Isso não pode ser desfeito.`)) return;
+    if (!(await confirmar({ titulo: 'Apagar o arquivo?', texto: `“${arquivo.titulo}” será apagado. Isso não pode ser desfeito.`, confirmar: 'Apagar', perigo: true }))) return;
     try {
       await api.excluirArquivo(arquivo.id);
       setArquivos((lista) => lista.filter((a) => a.id !== arquivo.id));

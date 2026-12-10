@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { reduzirDocumento } from '../../../../services/imagem';
 import styles from './Mapas.module.scss';
+import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
 const LIMITE_IMAGEM = 3.5 * 1024 * 1024;
 
@@ -50,7 +51,7 @@ export default function FormRegiao({ inicial, imagemAtual, onSalvar, onCancelar,
   async function enviar(e) {
     e.preventDefault();
     if (!regiao.nome.trim()) return setErro('Dê um nome ao cômodo.');
-    if (imagemNova === '' && regiao.mapaId && !window.confirm('Tirar a imagem apaga a planta do cômodo (com os pinos, tokens e post-its dela). Continuar?')) return;
+    if (imagemNova === '' && regiao.mapaId && !(await confirmar({ titulo: 'Tirar a imagem?', texto: 'Isso apaga a planta do cômodo, com os pinos, tokens e post-its dela.', confirmar: 'Tirar e apagar', perigo: true }))) return;
     try {
       setSalvando(true);
       setErro('');

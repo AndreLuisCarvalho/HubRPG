@@ -5,6 +5,7 @@ import { api } from '../../../../services/api';
 import { TIPOS_PINO } from '../Mapas/regrasMapa';
 import EncerrarMapas, { mapasDaSessao } from './EncerrarMapas';
 import styles from './MapasDaSessao.module.scss';
+import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
 /**
  * Bloco "Mapas" no cartão de uma sessão:
@@ -24,7 +25,7 @@ export default function MapasDaSessao({ campanhaId, sessao, mestre, mapas, relat
   const salvarLigados = (ids) => api.atualizarSessao(sessao.id, { mapas: JSON.stringify(ids) }).then(onSessao).catch(() => {});
 
   async function apagarRelatorio(r) {
-    if (!window.confirm(`Apagar o relatório do mapa “${r.nome}”?`)) return;
+    if (!(await confirmar({ titulo: 'Apagar o relatório?', texto: `O relatório do mapa “${r.nome}” será apagado.`, confirmar: 'Apagar', perigo: true }))) return;
     await api.apagarRelatorioMapa(campanhaId, r.id).catch(() => {});
     setAberto(null);
     onRelatorios?.();

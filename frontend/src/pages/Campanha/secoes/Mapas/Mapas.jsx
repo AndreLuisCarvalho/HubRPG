@@ -20,6 +20,7 @@ import IconeMapa from './IconeMapa';
 import { mapasDaSessao } from '../Sessoes/EncerrarMapas';
 import Visualizador from './Visualizador';
 import styles from './Mapas.module.scss';
+import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
 const semPesados = ({ imagem: _imagem, nevoa: _nevoa, ...resto }) => resto;
 const comPadroes = (m) => ({ ...m, dados: { ...MAPA_NOVO.dados, ...m.dados } });
@@ -243,8 +244,8 @@ export default function Mapas({ campanha }) {
     setSelecionado({ tipo: 'pino', id: pino.id });
   }
 
-  function apagarPino(pino) {
-    if (!window.confirm(`Apagar o pino “${pino.nome || 'sem nome'}”?`)) return;
+  async function apagarPino(pino) {
+    if (!(await confirmar({ titulo: 'Apagar o pino?', texto: `“${pino.nome || 'sem nome'}” sai do mapa.`, confirmar: 'Apagar', perigo: true }))) return;
     mudar('pinos', (ps) => ps.filter((p) => p.id !== pino.id));
     setSelecionado(null);
   }
@@ -261,8 +262,8 @@ export default function Mapas({ campanha }) {
     setJanela(null);
   }
 
-  function apagarNota(nota) {
-    if (!window.confirm('Apagar este post-it?')) return;
+  async function apagarNota(nota) {
+    if (!(await confirmar({ titulo: 'Apagar este post-it?', confirmar: 'Apagar', perigo: true }))) return;
     mudar('notas', (ns) => ns.filter((n) => n.id !== nota.id));
     setJanela(null);
     setSelecionado(null);
@@ -283,8 +284,8 @@ export default function Mapas({ campanha }) {
     }
   }
 
-  function apagarRota(rota) {
-    if (!window.confirm(`Apagar a rota “${rota.nome || 'sem nome'}”?`)) return;
+  async function apagarRota(rota) {
+    if (!(await confirmar({ titulo: 'Apagar a rota?', texto: `“${rota.nome || 'sem nome'}” sai do mapa.`, confirmar: 'Apagar', perigo: true }))) return;
     mudar('rotas', (rs) => rs.filter((r) => r.id !== rota.id));
     setJanela(null);
     setSelecionado(null);
@@ -392,7 +393,7 @@ export default function Mapas({ campanha }) {
 
   async function apagarRegiao(regiao) {
     const aviso = regiao.mapaId ? ' A planta dele (com pinos, tokens e post-its) também será apagada.' : '';
-    if (!window.confirm(`Apagar o cômodo “${regiao.nome || 'sem nome'}”?${aviso}`)) return;
+    if (!(await confirmar({ titulo: 'Apagar o cômodo?', texto: `“${regiao.nome || 'sem nome'}” sai do mapa.${aviso}`, confirmar: 'Apagar', perigo: true }))) return;
     try {
       if (regiao.mapaId) {
         await api.excluirMapa(regiao.mapaId);
@@ -414,7 +415,7 @@ export default function Mapas({ campanha }) {
   async function excluirMapa(mapa) {
     const plantas = mapas.filter((m) => m.dados.paiId === mapa.id);
     const aviso = plantas.length ? ` As plantas dos ${plantas.length} cômodos dele também serão apagadas.` : '';
-    if (!window.confirm(`Apagar o mapa “${mapa.nome}” e tudo o que há nele?${aviso} Isso não pode ser desfeito.`)) return;
+    if (!(await confirmar({ titulo: 'Apagar o mapa?', texto: `“${mapa.nome}” e tudo o que há nele.${aviso} Isso não pode ser desfeito.`, confirmar: 'Apagar mapa', perigo: true }))) return;
     try {
       await Promise.all(plantas.map((m) => api.excluirMapa(m.id)));
       await api.excluirMapa(mapa.id);
@@ -722,7 +723,7 @@ export default function Mapas({ campanha }) {
         )}
         <div className={`${styles.linhaBotoes} ${styles.linhaDividida}`}>
           <button type="button" onClick={() => salvarNevoa('limpa')}><IconeMapa nome="olho" tamanho={18} /><span>Revelar tudo</span></button>
-          <button type="button" onClick={() => window.confirm('Cobrir o mapa inteiro de névoa?') && salvarNevoa('')}><IconeMapa nome="nevoa" tamanho={18} /><span>Cobrir tudo</span></button>
+          <button type="button" onClick={async () => (await confirmar({ titulo: 'Cobrir o mapa inteiro?', texto: 'Todo o mapa volta a ficar coberto de névoa para os jogadores.', confirmar: 'Cobrir tudo' })) && salvarNevoa('')}><IconeMapa nome="nevoa" tamanho={18} /><span>Cobrir tudo</span></button>
         </div>
       </>
     ),

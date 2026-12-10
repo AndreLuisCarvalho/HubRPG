@@ -14,6 +14,7 @@ import DoLivro from './DoLivro';
 import FormItem from './FormItem';
 import { pedidoDeAbrir } from '../../visao';
 import styles from './Itens.module.scss';
+import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
 const normalizar = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -94,7 +95,7 @@ export default function Itens({ campanha }) {
 
   async function excluir(item) {
     const aviso = item.dados.dono ? ` A cópia que está com ${item.dados.dono.nome} continua na ficha.` : '';
-    if (!window.confirm(`Apagar “${item.nome}” do catálogo?${aviso} Isso não pode ser desfeito.`)) return;
+    if (!(await confirmar({ titulo: 'Apagar do catálogo?', texto: `“${item.nome}” será apagado.${aviso} Isso não pode ser desfeito.`, confirmar: 'Apagar', perigo: true }))) return;
     try {
       await api.excluirItem(item.id);
       setItens((lista) => lista.filter((i) => i.id !== item.id));
