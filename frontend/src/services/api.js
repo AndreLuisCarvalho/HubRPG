@@ -40,6 +40,10 @@ async function requisicao(caminho, opcoes = {}) {
     body: opcoes.body ? JSON.stringify(opcoes.body) : undefined,
   });
 
+  // Token renovado pelo servidor (perto de vencer, ou novo depois de trocar a senha): fica no lugar do antigo
+  const tokenNovo = resposta.headers.get('X-Token-Novo');
+  if (tokenNovo && resposta.ok) guardarToken(tokenNovo);
+
   // Login vencido ou inválido: esquece o token e avisa a tela
   if (resposta.status === 401 && token && !caminho.startsWith('/auth/')) {
     guardarToken('');
@@ -78,6 +82,8 @@ export const api = {
   // Minha conta (devolvem { usuario })
   salvarPerfil: (mudancas) => requisicao('/conta/perfil', { method: 'PUT', body: mudancas }),
   trocarSenha: (atual, nova) => requisicao('/conta/senha', { method: 'PUT', body: { atual, nova } }),
+  // Derruba a conta nos outros aparelhos; esta aba continua (recebe um token novo)
+  sairDeTodos: () => requisicao('/conta/sair-de-todos', { method: 'POST' }),
   salvarPreferencias: (mudancas) => requisicao('/conta/preferencias', { method: 'PUT', body: { mudancas } }),
   // Dono: senha provisória para quem esqueceu ({ senha })
   senhaProvisoria: (id) => requisicao(`/contas/${id}/senha`, { method: 'POST' }),

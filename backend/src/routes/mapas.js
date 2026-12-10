@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { ehImagemSegura, ERRO_IMAGEM } from '../imagens.js';
 import { db } from '../db.js';
 import { ehMestre, soMestre } from '../permissoes.js';
 import { publicar } from '../tempoReal.js';
@@ -43,6 +44,7 @@ router.post('/campanhas/:campanhaId/mapas', soMestre, async (req, res) => {
   if (!(await campanhaExiste(campanhaId))) return res.status(404).json({ erro: 'Campanha não encontrada' });
   const { nome, dados = '{}', imagem = '' } = req.body ?? {};
   if (!nome) return res.status(400).json({ erro: 'O campo "nome" é obrigatório' });
+  if (imagem && !ehImagemSegura(imagem)) return res.status(400).json({ erro: ERRO_IMAGEM });
 
   // Mapa novo vai para o fim da lista
   const { ultima } = await db.get('SELECT COALESCE(MAX(ordem), 0) AS ultima FROM mapas WHERE campanha_id = ?', campanhaId);
@@ -86,6 +88,7 @@ router.put('/mapas/:id', soMestre, async (req, res) => {
   const {
     nome = atual.nome, imagem = atual.imagem, nevoa = atual.nevoa,
   } = req.body ?? {};
+  if ('imagem' in (req.body ?? {}) && imagem && !ehImagemSegura(imagem)) return res.status(400).json({ erro: ERRO_IMAGEM });
   let { dados = atual.dados } = req.body ?? {};
   // temPov é do servidor (muda só pela rota da POV): uma tela com a lista antiga não apaga o aviso
   try {
@@ -115,7 +118,7 @@ router.put('/mapas/:id/pov', soMestre, async (req, res) => {
   const mapa = await buscar(req.params.id);
   if (!mapa) return res.status(404).json({ erro: 'Mapa não encontrado' });
   const pov = req.body?.pov;
-  if (typeof pov !== 'string' || (pov && !pov.startsWith('data:image/'))) return res.status(400).json({ erro: 'Mande "pov": uma imagem (data URL) ou "" para tirar' });
+  if (typeof pov !== 'string' || (pov && !ehImagemSegura(pov))) return res.status(400).json({ erro: `${ERRO_IMAGEM} (ou "" para tirar a POV)` });
   let dados;
   try { dados = JSON.parse(mapa.dados || '{}'); } catch { dados = {}; }
   dados.temPov = Boolean(pov);

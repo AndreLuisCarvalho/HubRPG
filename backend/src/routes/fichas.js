@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { ehImagemSegura } from '../imagens.js';
 import { db } from '../db.js';
 import { ehMestre, fichaBasica, fichaDaLuta, fichasEmCombate, soDadosDeCombate } from '../permissoes.js';
 import { sincronizarKit } from './dadosDaConta.js';
@@ -46,7 +47,7 @@ async function fotoDoPedido(imagem) {
   if (imagem === undefined || imagem === null) return null;
   const texto = String(imagem);
   if (texto === '') return { imagem: '', versao: null };
-  if (texto.startsWith('data:image/')) return { imagem: texto, versao: versaoDaImagem(texto) };
+  if (ehImagemSegura(texto)) return { imagem: texto, versao: versaoDaImagem(texto) };
   const m = texto.match(/\/api\/fotos\/(\d+)\?v=(\w+)&a=([\w-]+)/);
   if (m && assinaturaDaFoto(m[1], m[2]) === m[3]) {
     const origem = await db.get('SELECT imagem, imagem_versao FROM fichas WHERE id = ?', Number(m[1]));

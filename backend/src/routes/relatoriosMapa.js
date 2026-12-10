@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { ehImagemSegura } from '../imagens.js';
 import { db } from '../db.js';
 import { ehMestre, soMestre } from '../permissoes.js';
 import { publicar } from '../tempoReal.js';
@@ -12,7 +13,7 @@ import { publicar } from '../tempoReal.js';
 const router = Router({ caseSensitive: true });
 
 const lerJson = (t) => { try { return JSON.parse(t || '{}'); } catch { return {}; } };
-const ehImagem = (v) => typeof v === 'string' && v.startsWith('data:image/') && v.length < 2_000_000;
+const ehImagem = (v) => ehImagemSegura(v) && v.length < 2_000_000;
 
 // O que o jogador vê do relatório: tira de cada lista o que estava oculto
 function paraJogador(dados) {

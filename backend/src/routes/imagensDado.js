@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { ehImagemSegura, ERRO_IMAGEM } from '../imagens.js';
 import { db } from '../db.js';
 import { ehMestre } from '../permissoes.js';
 
@@ -45,7 +46,7 @@ router.post('/fichas/:id/imagens-dado', async (req, res) => {
   if (!ficha) return;
   if (!podeMexer(req, ficha)) return res.status(403).json({ erro: 'Só o dono da ficha ou o mestre envia imagens' });
   const imagem = String(req.body?.imagem ?? '');
-  if (!imagem.startsWith('data:image/')) return res.status(400).json({ erro: 'Envie uma imagem' });
+  if (!ehImagemSegura(imagem)) return res.status(400).json({ erro: ERRO_IMAGEM });
   if (imagem.length > TAMANHO_MAXIMO) return res.status(400).json({ erro: 'Imagem grande demais' });
   const { total } = await db.get('SELECT COUNT(*) AS total FROM imagens_dado WHERE ficha_id = ?', ficha.id);
   if (total >= LIMITE) return res.status(400).json({ erro: `Cada ficha guarda até ${LIMITE} imagens (uma por kit). Apague uma antes.` });
