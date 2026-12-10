@@ -135,6 +135,15 @@ export function resumoTempo(tempo) {
   return `${min} min · ${AO_ACABAR[tempo.aoAcabar ?? 'avisa']?.nome.toLowerCase()}`;
 }
 
+/* ---------- Ligações ---------- */
+export const TIPOS_RECOMPENSA = {
+  arquivo: { nome: 'Arquivo', verbo: 'Arquivo liberado' },
+  item: { nome: 'Item', verbo: 'Item' },
+  mapa: { nome: 'Mapa', verbo: 'Mapa revelado' },
+  pino: { nome: 'Pino', verbo: 'Pino no mapa' },
+  pista: { nome: 'Pista', verbo: 'Pista no mural' },
+};
+
 /* ---------- Dicas e tempo ---------- */
 export const MAX_DICAS = 3;
 export const novaDica = (dt) => ({ id: Math.random().toString(36).slice(2, 10), texto: '', imagem: '', dt });

@@ -1354,3 +1354,61 @@
 
 .corpoDica textarea { width: 100%; resize: vertical; line-height: 1.5; }
 .dtDica input { padding: 6px 4px; }
+
+/* ---------- Ligações ---------- */
+.listaRecompensas {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 8px;
+
+    > small, > .paraItem { grid-column: 2 / -1; }
+
+    @include telefone {
+      grid-template-columns: minmax(0, 1fr) auto;
+      > select:first-child { grid-column: 1 / -1; }
+      > small, > .paraItem { grid-column: 1 / -1; }
+    }
+  }
+}
+
+.seletorLigacao {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--texto);
+  color-scheme: dark;
+  font: inherit;
+  font-size: 0.88rem;
+
+  &:focus { outline: none; border-color: var(--cor); }
+}
+
+.seloCena {
+  grid-column: 2;
+  font-size: 0.7rem;
+  color: var(--cor);
+}
+
+.ganhos {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+
+  li { display: flex; flex-wrap: wrap; gap: 6px; }
+  span { color: var(--texto-suave); }
+  a { color: var(--cor); text-decoration: underline; text-underline-offset: 3px; }
+}

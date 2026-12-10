@@ -3,6 +3,7 @@ import { api } from '../../services/api';
 import { useAoMudar } from '../../services/tempoReal';
 import { obterSistema } from '../../sistemas';
 import { avisar } from '../../components/Confirmar/Confirmar';
+import { comOItem } from '../../sistemas/ordemParanormal/itensCampanha';
 
 // A tela de Puzzles avisa por aqui depois de uma tentativa (o tempo real não avisa a própria aba)
 export const EVENTO_TENTOU = 'hubrpg:puzzle-tentou';
@@ -44,6 +45,18 @@ export default function PenalidadesDePuzzle({ campanha }) {
           texto: `${p.texto ? `${p.texto}\n\n` : ''}Seu agente perdeu ${total} ${NOMES[p.recurso] ?? p.recurso}.`,
         });
       }
+
+      // Itens ganhos ao resolver: a cópia na ficha é montada aqui (regras do sistema), o servidor marca o dono
+      const recebidos = [];
+      for (const en of await api.entregasDePuzzle(campanha.id)) {
+        const ficha = await api.buscarFicha(en.fichaId);
+        const { mudancas, dono } = comOItem(ficha.dados, en.item, ficha);
+        const { aplicar: vale } = await api.aplicarEntrega(en.puzzleId, en.entregaId, ficha.id, dono);
+        if (!vale) continue;
+        await api.atualizarFicha(ficha.id, { dados: mudancas });
+        recebidos.push(`${ficha.nome} recebeu: ${en.item.nome}`);
+      }
+      if (recebidos.length) await avisar({ titulo: 'Recompensa do puzzle', texto: `${recebidos.join('\n')}\n\nEstá no inventário.` });
     } catch {
       // Sem conexão: fica pendente no servidor e tenta de novo no próximo aviso
     } finally {

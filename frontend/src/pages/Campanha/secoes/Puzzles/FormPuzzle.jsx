@@ -9,6 +9,7 @@ import Cadeado from './Cadeado';
 import Relogio from './Relogio';
 import FormCifra, { cifraDoFormulario, cifraParaSalvar } from './FormCifra';
 import FormDicas from './FormDicas';
+import FormLigacoes from './FormLigacoes';
 import styles from './Puzzles.module.scss';
 
 const MAX_SIMBOLOS = 12;
@@ -48,7 +49,7 @@ function Escolha({ rotulo, valor, opcoes, onMudar }) {
 }
 
 /** Montar ou editar um puzzle (o mestre). Nasce como rascunho: liberar é na mesa. */
-export default function FormPuzzle({ inicial, onSalvar, onCancelar }) {
+export default function FormPuzzle({ campanhaId, inicial, onSalvar, onCancelar }) {
   const [nome, setNome] = useState(inicial.nome);
   const [dados, setDados] = useState(inicial.dados);
   const [variacoes, setVariacoes] = useState((inicial.dados.variacoes ?? []).join('\n'));
@@ -141,6 +142,7 @@ export default function FormPuzzle({ inicial, onSalvar, onCancelar }) {
           ...(dados.tipo === 'relogio' && { relogio }),
           ...(cifra && { cifra }),
           dicas: (dados.dicas ?? []).filter((d) => d.texto?.trim() || d.imagem).map((d) => ({ ...d, texto: d.texto.trim() })),
+          recompensas: (dados.recompensas ?? []).filter((r) => r.id),
         },
       });
     } catch (falha) {
@@ -358,6 +360,8 @@ export default function FormPuzzle({ inicial, onSalvar, onCancelar }) {
           </>
         )}
       </fieldset>
+
+      <FormLigacoes campanhaId={campanhaId} dados={dados} onMudar={mudar} Escolha={Escolha} />
 
       <label className={styles.campo}>
         <span>Ao resolver (texto que aparece com o carimbo)</span>

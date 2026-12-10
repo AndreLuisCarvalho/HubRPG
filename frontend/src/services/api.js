@@ -245,6 +245,10 @@ export const api = {
   tempoAcabou: (id) => requisicao(`/puzzles/${id}/tempo/acabou`, { method: 'POST' }),
   // Lado negativo: o que esta conta deve descontar nos agentes dela, e "vou aplicar" (vale uma vez)
   penalidadesDePuzzle: (campanhaId) => requisicao(`/campanhas/${campanhaId}/puzzles/penalidades`),
+  // Item ganho em puzzle para o meu agente: a tela põe na ficha e avisa (vale uma vez só)
+  entregasDePuzzle: (campanhaId) => requisicao(`/campanhas/${campanhaId}/puzzles/entregas`),
+  aplicarEntrega: (puzzleId, entregaId, fichaId, dono) =>
+    requisicao(`/puzzles/${puzzleId}/entregas/${entregaId}/aplicar`, { method: 'POST', body: { fichaId, dono } }),
   aplicarPenalidade: (puzzleId, penalidadeId, fichaId) =>
     requisicao(`/puzzles/${puzzleId}/penalidades/${penalidadeId}/aplicar`, { method: 'POST', body: { fichaId } }),
 

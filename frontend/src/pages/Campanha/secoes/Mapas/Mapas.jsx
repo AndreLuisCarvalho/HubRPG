@@ -59,7 +59,7 @@ export default function Mapas({ campanha }) {
   const [pesados, setPesados] = useState({});
   const pesadosRef = useRef(pesados);
   pesadosRef.current = pesados;
-  const [catalogo, setCatalogo] = useState({ sessoes: [], arquivos: [], itens: [], fichas: [] });
+  const [catalogo, setCatalogo] = useState({ sessoes: [], arquivos: [], itens: [], fichas: [], puzzles: [] });
   const [erro, setErro] = useState('');
   const [visao, trocarVisao, podeTrocarVisao] = useVisao(campanha.id);
   const [ferramenta, setFerramenta] = useState('mover');
@@ -92,11 +92,12 @@ export default function Mapas({ campanha }) {
       ou(api.listarItens(campanha.id)),
       ou(api.listarFichas(campanha.id)),
       api.focoDoMapa(campanha.id).catch(() => ({ mapaId: null })),
+      ou(api.listarPuzzles(campanha.id)),
     ])
-      .then(([m, sessoes, arquivos, itens, fichas, foco]) => {
+      .then(([m, sessoes, arquivos, itens, fichas, foco, puzzles]) => {
         if (!efeito.ativo) return;
         setMapas(m.map(comPadroes));
-        setCatalogo({ sessoes, arquivos, itens, fichas });
+        setCatalogo({ sessoes, arquivos, itens, fichas, puzzles });
         // Sem um mapa pedido no endereço: abre onde o mestre está (se a conta puder ver)
         const pedido = new URLSearchParams(window.location.search).get('mapa');
         // (o mestre começa no hall das sessões, sem pular para um mapa)
@@ -448,6 +449,11 @@ export default function Mapas({ campanha }) {
       const f = catalogo.fichas.find((x) => x.id === id);
       return f && (mestre || f.tipo === 'jogador') && { rotulo: `Abrir ficha: ${f.nome}`, abrir: () => navigate(`${base}/fichas/${id}`) };
     }
+    if (tipo === 'puzzle') {
+      // Jogador: a lista já vem só com os liberados
+      const p = (catalogo.puzzles ?? []).find((x) => x.id === id);
+      return p && { rotulo: `Abrir puzzle: ${p.nome}`, abrir: () => navigate(`${base}/puzzles?abrir=${id}`) };
+    }
     if (tipo === 'sessao') {
       const s = catalogo.sessoes.find((x) => x.id === id);
       return s && { rotulo: `Ver Sessão ${s.numero}${s.titulo ? `: ${s.titulo}` : ''}`, abrir: () => navigate(`${base}/sessoes`) };
@@ -462,6 +468,7 @@ export default function Mapas({ campanha }) {
     item: catalogo.itens.map((i) => ({ valor: String(i.id), rotulo: i.nome })),
     ficha: catalogo.fichas.map((f) => ({ valor: String(f.id), rotulo: f.nome, detalhe: TIPO_FICHA[f.tipo] })),
     sessao: catalogo.sessoes.map((s) => ({ valor: String(s.id), rotulo: `Sessão ${s.numero}`, detalhe: s.titulo })),
+    puzzle: (catalogo.puzzles ?? []).map((p) => ({ valor: String(p.id), rotulo: p.nome, detalhe: p.dados.liberado ? '' : 'rascunho' })),
   };
 
   /* ---------- O que vai para a tela ---------- */

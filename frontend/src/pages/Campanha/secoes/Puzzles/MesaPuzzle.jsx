@@ -3,7 +3,8 @@ import { api } from '../../../../services/api';
 import { confirmar } from '../../../../components/Confirmar/Confirmar';
 import { EVENTO_TENTOU } from '../../PenalidadesDePuzzle';
 import { ouvirCampanha } from '../../../../services/tempoReal';
-import { MODOS, nomeDoTipo, posicaoInicial, posicaoParaTexto, respostaLegivel, resumoNegativo, resumoTempo } from './puzzle';
+import { MODOS, nomeDoTipo, posicaoInicial, posicaoParaTexto, respostaLegivel, resumoNegativo, resumoTempo, TIPOS_RECOMPENSA } from './puzzle';
+import { Link } from 'react-router-dom';
 import Cadeado from './Cadeado';
 import Relogio from './Relogio';
 import { TabelaCifra, TextoCifrado } from './MesaCifra';
@@ -113,7 +114,11 @@ export default function MesaPuzzle({ puzzle, campanha, mestre, onMudou, onEditar
         // Lado negativo no meu agente: a ficha desconta já (sem esperar o tempo real)
         if (r.penalidade) window.dispatchEvent(new Event(EVENTO_TENTOU));
       }
-      if (r.certo && !r.teste) setResposta('');
+      if (r.certo && !r.teste) {
+        setResposta('');
+        // Item ganho para o meu agente: a ficha recebe já (sem esperar o tempo real)
+        window.dispatchEvent(new Event(EVENTO_TENTOU));
+      }
     } catch (falha) {
       setErro(falha.message);
     } finally {
@@ -178,6 +183,14 @@ export default function MesaPuzzle({ puzzle, campanha, mestre, onMudou, onEditar
             <div>
               <dt>Lado negativo</dt>
               <dd>{resumoNegativo(dados.negativo, dados.tempo)}</dd>
+            </div>
+            <div>
+              <dt>Ao resolver, libera</dt>
+              <dd>
+                {(dados.recompensas ?? []).length
+                  ? dados.recompensas.map((r) => (r.tipo === 'item' && r.para === 'quem' ? 'item (para quem resolveu)' : TIPOS_RECOMPENSA[r.tipo]?.nome.toLowerCase())).join(', ')
+                  : 'Nada além do carimbo'}
+              </dd>
             </div>
             {Number(dados.tempo?.minutos) > 0 && (
               <div>
@@ -248,6 +261,16 @@ export default function MesaPuzzle({ puzzle, campanha, mestre, onMudou, onEditar
           <div>
             <b>Resolvido{estado.resolvidoPor ? ` por ${estado.resolvidoPor.nome}` : ''}</b>
             {dados.textoFinal && <p>{dados.textoFinal}</p>}
+            {estado.recompensas?.length > 0 && (
+              <ul className={styles.ganhos}>
+                {estado.recompensas.map((r) => (
+                  <li key={`${r.tipo}-${r.id}`}>
+                    <span>{r.tipo === 'item' && r.para === 'quem' ? `Item para ${estado.resolvidoPor?.nome ?? 'quem resolveu'}` : TIPOS_RECOMPENSA[r.tipo]?.verbo}:</span>
+                    <Link to={`/campanha/${campanha.endereco}/${r.link}`}>{r.nome}</Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </section>
       ) : travado && !mestre ? (
