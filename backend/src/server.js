@@ -18,6 +18,7 @@ import { combateDoJogador, combatesParaJogador } from './permissoes.js';
 import dadosDaContaRouter from './routes/dadosDaConta.js';
 import minhaContaRouter from './routes/minhaConta.js';
 import puzzlesRouter from './routes/puzzles.js';
+import { enviarImagem } from './imagens.js';
 
 const app = express();
 // Rotas diferenciam maiúsculas ("/api/Fichas/12" não cai em "/fichas/:id"); precisa vir antes de
@@ -25,8 +26,21 @@ const app = express();
 app.set('case sensitive routing', true);
 app.disable('x-powered-by');
 
+// Cabeçalhos de segurança da API: ela só devolve JSON e imagens, nada para o navegador executar ou emoldurar
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+    'X-Frame-Options': 'DENY',
+    ...(process.env.VERCEL && { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' }),
+  });
+  next();
+});
+
 // Na Vercel, ORIGEM_SITE é o endereço do site (ex.: https://hubrpg.vercel.app). No PC, libera tudo.
-app.use(cors({ origin: process.env.ORIGEM_SITE ?? true }));
+// X-Token-Novo: o token renovado (ou o novo, depois de trocar a senha) que o site guarda no lugar do antigo
+app.use(cors({ origin: process.env.ORIGEM_SITE ?? true, exposedHeaders: ['X-Token-Novo'] }));
 // A ficha leva a foto (~30 KB), um arquivo pode levar um PDF pequeno (até 2 MB, ~2,7 MB em texto)
 // e o fundo da campanha um GIF (até 3 MB, ~4,2 MB em texto). A Vercel aceita até 4,5 MB por requisição.
 app.use(express.json({ limit: '4.4mb' }));
@@ -49,10 +63,8 @@ app.get('/api/fotos/:id', async (req, res) => {
     return res.status(404).end();
   }
   const linha = await db.get('SELECT imagem, imagem_versao FROM fichas WHERE id = ?', id);
-  const partes = linha?.imagem_versao === versao && /^data:(image\/[\w.+-]+);base64,(.*)$/s.exec(linha.imagem ?? '');
-  if (!partes) return res.status(404).end();
-  res.set('Cache-Control', 'public, max-age=31536000, immutable');
-  res.type(partes[1]).send(Buffer.from(partes[2], 'base64'));
+  if (linha?.imagem_versao !== versao) return res.status(404).end();
+  enviarImagem(res, linha.imagem);
 });
 
 // O mesmo para o banner e o fundo do menu de uma campanha (/api/capas/3/fundo?v=…&a=…)
@@ -66,10 +78,8 @@ app.get('/api/capas/:id/:qual', async (req, res) => {
     return res.status(404).end();
   }
   const linha = await db.get(`SELECT ${coluna} AS imagem, ${coluna}_versao AS versao FROM campanhas WHERE id = ?`, id);
-  const partes = linha?.versao === versao && /^data:(image\/[\w.+-]+);base64,(.*)$/s.exec(linha.imagem ?? '');
-  if (!partes) return res.status(404).end();
-  res.set('Cache-Control', 'public, max-age=31536000, immutable');
-  res.type(partes[1]).send(Buffer.from(partes[2], 'base64'));
+  if (linha?.versao !== versao) return res.status(404).end();
+  enviarImagem(res, linha.imagem);
 });
 
 // Login: quem é (token no cabeçalho), as rotas de entrar, e daqui para baixo só com conta

@@ -197,6 +197,8 @@ async function iniciar() {
   // Ordem dos mapas na campanha (o mestre arrasta) e a imagem em primeira pessoa (POV) do local
   await adicionarColuna('mapas', 'ordem', 'INTEGER DEFAULT 0');
   await adicionarColuna('mapas', 'pov', "TEXT DEFAULT ''");
+  // Versão da sessão da conta: subir derruba os tokens antigos (senha trocada, "sair de todos")
+  await adicionarColuna('usuarios', 'sessao_versao', 'INTEGER DEFAULT 0');
   // Código para entrar na campanha como jogador ("K7Q-2MX")
   await adicionarColuna('campanhas', 'codigo', 'TEXT');
   await db.run('CREATE UNIQUE INDEX IF NOT EXISTS campanhas_codigo ON campanhas (codigo)');

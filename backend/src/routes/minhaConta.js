@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db.js';
 import {
-  CAMPOS_DA_CONTA, hashDaSenha, paraOSite, problemaNaSenha, senhaConfere,
+  CAMPOS_DA_CONTA, hashDaSenha, novaSessao, paraOSite, problemaNaSenha, senhaConfere,
 } from '../auth.js';
 
 /*
@@ -61,7 +61,15 @@ router.put('/conta/senha', async (req, res) => {
   const problema = problemaNaSenha(nova);
   if (problema) return res.status(400).json({ erro: problema });
   await db.run('UPDATE usuarios SET senha = ? WHERE id = ?', hashDaSenha(nova), req.usuario.id);
+  // Senha nova derruba os outros aparelhos (e quem tiver um token roubado); esta aba recebe um token novo
+  res.set('X-Token-Novo', await novaSessao(req.usuario.id));
   res.json({ usuario: await minhaConta(req.usuario.id) });
+});
+
+// Sair de todos os aparelhos: os tokens antigos deixam de valer; esta aba continua, com um token novo
+router.post('/conta/sair-de-todos', async (req, res) => {
+  res.set('X-Token-Novo', await novaSessao(req.usuario.id));
+  res.status(204).end();
 });
 
 // Mescla as mudanças ({ chave: valor }; null apaga a chave)

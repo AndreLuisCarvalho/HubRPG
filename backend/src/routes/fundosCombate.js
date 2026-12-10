@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { ehImagemSegura, ERRO_IMAGEM } from '../imagens.js';
 import { db } from '../db.js';
 
 /*
@@ -17,7 +18,7 @@ router.put('/combates/:id/fundo', async (req, res) => {
   if (req.papel !== 'mestre') return res.status(403).json({ erro: 'Só o mestre escolhe o fundo' });
   const id = Number(req.params.id);
   const imagem = String(req.body?.imagem ?? '');
-  if (imagem && !imagem.startsWith('data:image/')) return res.status(400).json({ erro: 'Envie uma imagem' });
+  if (imagem && !ehImagemSegura(imagem)) return res.status(400).json({ erro: ERRO_IMAGEM });
   if (!imagem) {
     await db.run('DELETE FROM fundos_combate WHERE combate_id = ?', id);
   } else {

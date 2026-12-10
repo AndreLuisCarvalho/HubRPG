@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../services/api';
 import { reduzirImagem } from '../services/imagem';
 import { useConta } from './conta';
+import { confirmar } from '../components/Confirmar/Confirmar';
 import styles from './MinhaConta.module.scss';
 
 /**
@@ -57,6 +58,25 @@ export default function MinhaConta() {
       usuario.comSenha ? 'Senha trocada.' : 'Senha criada: agora você também entra com e-mail e senha.',
     );
     if (ok) setSenhas({ atual: '', nova: '', repetir: '' });
+  }
+
+  async function sairDeTodos() {
+    const sim = await confirmar({
+      titulo: 'Sair de todos os outros aparelhos?',
+      texto: 'Celulares e computadores onde a sua conta está aberta voltam para a tela de login. Este aparelho continua conectado.',
+      confirmar: 'Sair dos outros',
+    });
+    if (!sim) return;
+    setOcupado('aparelhos');
+    setAviso({ parte: '', texto: '', erro: false });
+    try {
+      await api.sairDeTodos();
+      setAviso({ parte: 'aparelhos', texto: 'Pronto: os outros aparelhos foram desconectados.', erro: false });
+    } catch (e) {
+      setAviso({ parte: 'aparelhos', texto: e.message, erro: true });
+    } finally {
+      setOcupado('');
+    }
   }
 
   const avisoDe = (parte) => aviso.parte === parte && aviso.texto && (
@@ -129,6 +149,18 @@ export default function MinhaConta() {
           {avisoDe('senha')}
         </form>
       )}
+
+      {/* Aparelhos: derrubar a conta em todos os outros (celular perdido, computador emprestado…) */}
+      <section className={styles.bloco}>
+        <span className={styles.rotulo}>Aparelhos</span>
+        <small className={styles.ajuda}>
+          O login vale 7 dias e se renova sozinho enquanto você usa o site. Trocar a senha já desconecta os outros aparelhos.
+        </small>
+        <button type="button" className={styles.botao} disabled={Boolean(ocupado)} onClick={sairDeTodos}>
+          {ocupado === 'aparelhos' ? 'Saindo…' : 'Sair de todos os outros aparelhos'}
+        </button>
+        {avisoDe('aparelhos')}
+      </section>
 
       <section className={styles.bloco}>
         <span className={styles.rotulo}>Preferências</span>

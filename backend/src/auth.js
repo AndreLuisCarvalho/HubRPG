@@ -16,7 +16,9 @@ import { db } from './db.js';
  */
 
 const NA_NUVEM = Boolean(process.env.VERCEL);
-const DURACAO = 30 * 24 * 60 * 60 * 1000;   // 30 dias
+const DIA = 24 * 60 * 60 * 1000;
+const DURACAO = 7 * DIA;   // o token vale 7 dias…
+const RENOVAR = 6 * DIA;   // …e quem usa o site ganha um novo por dia (vai no cabeçalho X-Token-Novo)
 // Quantas contas Google o site aceita no total (contas de teste do PC não contam)
 const LIMITE_CONTAS = Number(process.env.LIMITE_CONTAS) || 10;
 
@@ -38,9 +40,18 @@ export const assinaturaDaFoto = (id, versao) => assinar(`foto:${id}:${versao}`).
 // O mesmo para o banner e o fundo do menu de uma campanha: /api/capas/3/fundo?v=…&a=…
 export const assinaturaDaCapa = (id, qual, versao) => assinar(`capa:${qual}:${id}:${versao}`).slice(0, 22);
 
-export function criarToken(usuarioId) {
-  const corpo = base64url(JSON.stringify({ u: usuarioId, exp: Date.now() + DURACAO }));
+// v: a versão da sessão da conta. Trocar a senha ou "Sair de todos os aparelhos" sobe a versão,
+// e os tokens antigos (de outros aparelhos, ou roubados) deixam de valer.
+export function criarToken(usuarioId, versao = 0) {
+  const corpo = base64url(JSON.stringify({ u: usuarioId, v: Number(versao) || 0, exp: Date.now() + DURACAO }));
   return `${corpo}.${assinar(corpo)}`;
+}
+
+/** Derruba as outras sessões da conta e devolve um token novo para quem pediu */
+export async function novaSessao(usuarioId) {
+  await db.run('UPDATE usuarios SET sessao_versao = COALESCE(sessao_versao, 0) + 1 WHERE id = ?', usuarioId);
+  const { sessao_versao: versao } = await db.get('SELECT sessao_versao FROM usuarios WHERE id = ?', usuarioId);
+  return criarToken(usuarioId, versao);
 }
 
 function lerToken(token) {
@@ -70,7 +81,7 @@ export function ehDono(usuario) {
 }
 
 export const CAMPOS_DA_CONTA = `id, email, nome, foto, teste, bloqueado, google_sub, nome_proprio, foto_propria,
-  CASE WHEN senha <> '' THEN 1 ELSE 0 END AS tem_senha, preferencias`;
+  CASE WHEN senha <> '' THEN 1 ELSE 0 END AS tem_senha, preferencias, sessao_versao`;
 const lerJson = (t) => {
   try { const v = JSON.parse(t || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
 };
@@ -79,7 +90,8 @@ const lerJson = (t) => {
  * comGoogle / comSenha (como a conta entra) e as preferências.
  */
 export const paraOSite = ({
-  bloqueado: _b, google_sub: sub, tem_senha: temSenha, nome_proprio: nomeProprio, foto_propria: fotoPropria, preferencias, ...u
+  bloqueado: _b, google_sub: sub, tem_senha: temSenha, nome_proprio: nomeProprio, foto_propria: fotoPropria, preferencias,
+  sessao_versao: _versao, ...u
 }) => ({
   ...u,
   dono: ehDono({ ...u, google_sub: sub }),
@@ -95,7 +107,13 @@ export async function identificar(req, res, next) {
   const token = req.get('authorization')?.replace(/^Bearer\s+/i, '');
   const dados = token ? lerToken(token) : null;
   const conta = dados && await db.get(`SELECT ${CAMPOS_DA_CONTA} FROM usuarios WHERE id = ?`, dados.u);
-  if (conta && !conta.bloqueado) req.usuario = paraOSite(conta);
+  // Token de uma sessão derrubada (senha trocada, "sair de todos"): não vale mais
+  const versao = Number(conta?.sessao_versao ?? 0);
+  if (conta && !conta.bloqueado && versao === Number(dados.v ?? 0)) {
+    req.usuario = paraOSite(conta);
+    // Perto de vencer: o site recebe um token novo e quem joga toda semana não precisa entrar de novo
+    if (dados.exp - Date.now() < RENOVAR) res.set('X-Token-Novo', criarToken(conta.id, versao));
+  }
   next();
 }
 
@@ -190,7 +208,8 @@ async function respostaDeLogin(id) {
   await marcarAcesso(id);
   const usuario = paraOSite(await db.get(`SELECT ${CAMPOS_DA_CONTA} FROM usuarios WHERE id = ?`, id));
   if (usuario.dono) usuario.pedidosDeSenha = await pedidosDeSenha();
-  return { token: criarToken(id), usuario };
+  const { sessao_versao: versao } = await db.get('SELECT sessao_versao FROM usuarios WHERE id = ?', id);
+  return { token: criarToken(id, versao), usuario };
 }
 
 /* ---------- Senha ---------- */

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { ehImagemSegura } from '../imagens.js';
 import { codigoLivre, db, gerarEndereco, versaoDaImagem } from '../db.js';
 import { assinaturaDaCapa, exigirMestre, normalizarCodigo, papelNa } from '../auth.js';
 
@@ -64,7 +65,7 @@ function imagemDoPedido(valor) {
   if (valor === undefined || valor === null) return null;
   const texto = String(valor);
   if (texto === '') return { imagem: '', versao: null };
-  if (texto.startsWith('data:image/')) return { imagem: texto, versao: versaoDaImagem(texto) };
+  if (ehImagemSegura(texto)) return { imagem: texto, versao: versaoDaImagem(texto) };
   return null;
 }
 
