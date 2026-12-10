@@ -554,7 +554,10 @@ router.get('/campanhas/:campanhaId/puzzles/entregas', async (req, res) => {
     for (const en of lerEstado(p).entregas ?? []) {
       if (!en.pendente || !minhas.has(en.fichaId)) continue;
       const item = await db.get('SELECT id, nome, dados FROM itens WHERE id = ? AND campanha_id = ?', en.itemId, req.campanhaId);
-      if (item) lista.push({ puzzleId: p.id, puzzle: p.nome, entregaId: en.id, fichaId: en.fichaId, item: { ...item, dados: lerJson(item.dados) } });
+      if (!item) continue;
+      // A nota do mestre sobre o item não vai para o jogador
+      const { notaMestre: _nota, ...dadosDoItem } = lerJson(item.dados);
+      lista.push({ puzzleId: p.id, puzzle: p.nome, entregaId: en.id, fichaId: en.fichaId, item: { ...item, dados: dadosDoItem } });
     }
   }
   res.json(lista);

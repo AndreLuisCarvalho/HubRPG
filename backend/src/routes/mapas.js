@@ -3,12 +3,14 @@ import { ehImagemSegura, ERRO_IMAGEM } from '../imagens.js';
 import { db } from '../db.js';
 import { ehMestre, soMestre } from '../permissoes.js';
 import { publicar } from '../tempoReal.js';
+import { precisaQueimar, queimarNevoa } from '../nevoaQueimada.js';
 
 /*
  * Mapas da campanha (aba Mapas). "dados" é o JSON leve (pinos, tokens, rotas, opções); "imagem" é a
  * imagem do mapa e "nevoa" a máscara da névoa, ambas em data URL. A lista não traz as duas:
  * elas só vêm ao abrir o mapa.
- * Jogador: só os mapas revelados, sem pinos, cômodos e post-its ocultos; não edita nada.
+ * Jogador: só os mapas revelados, sem pinos, cômodos e post-its ocultos; não edita nada. Com névoa,
+ * recebe a imagem com o coberto já escurecido (imagem_jogadores, nevoaQueimada.js).
  */
 const router = Router({ caseSensitive: true });
 
@@ -74,11 +76,27 @@ router.put('/campanhas/:campanhaId/mapas-ordem', soMestre, async (req, res) => {
   res.json({ ids: ids.map(Number) });
 });
 
+/*
+ * A imagem que os jogadores recebem: com névoa, a cópia com o coberto escurecido (gerada ao salvar,
+ * ou aqui na primeira vez, para mapas de antes); sem névoa ou tudo revelado, o mapa como é.
+ */
+async function imagemDosJogadores(mapa) {
+  let d;
+  try { d = JSON.parse(mapa.dados || '{}'); } catch { d = {}; }
+  if (!precisaQueimar(d, mapa.imagem, mapa.nevoa)) return mapa.imagem;
+  const { imagem_jogadores: pronta } = await db.get('SELECT imagem_jogadores FROM mapas WHERE id = ?', mapa.id);
+  if (pronta) return pronta;
+  const nova = await queimarNevoa(mapa.imagem, mapa.nevoa);
+  await db.run('UPDATE mapas SET imagem_jogadores = ? WHERE id = ?', nova, mapa.id);
+  return nova;
+}
+
 router.get('/mapas/:id', async (req, res) => {
   const encontrado = await buscar(req.params.id);
   const mapa = encontrado && (ehMestre(req) ? encontrado : paraJogador(encontrado));
   if (!mapa) return res.status(404).json({ erro: 'Mapa não encontrado' });
-  res.json(mapa);
+  if (ehMestre(req)) return res.json(mapa);
+  res.json({ ...mapa, imagem: await imagemDosJogadores(encontrado) });
 });
 
 // Só o que vier no corpo muda: mexer num pino manda só "dados", sem reenviar a imagem
@@ -98,6 +116,19 @@ router.put('/mapas/:id', soMestre, async (req, res) => {
   } catch { /* dados inválidos: grava como veio, como antes */ }
 
   await db.run('UPDATE mapas SET nome = ?, dados = ?, imagem = ?, nevoa = ? WHERE id = ?', nome, dados, imagem, nevoa, atual.id);
+
+  // Mudou a imagem, a névoa ou ligou/desligou a névoa: refaz já a cópia dos jogadores
+  let novos = {};
+  try { novos = JSON.parse(dados || '{}'); } catch { /* */ }
+  let antes = {};
+  try { antes = JSON.parse(atual.dados || '{}'); } catch { /* */ }
+  const nevoaLigada = Boolean(novos.usarNevoa) !== Boolean(antes.usarNevoa);
+  if (imagem !== atual.imagem || nevoa !== atual.nevoa || nevoaLigada) {
+    const copia = precisaQueimar(novos, imagem, nevoa) ? await queimarNevoa(imagem, nevoa) : '';
+    await db.run('UPDATE mapas SET imagem_jogadores = ? WHERE id = ?', copia, atual.id);
+    // A tela dos jogadores precisa baixar a imagem de novo (o aviso deixa de ser "leve")
+    if (nevoaLigada) res.locals.mapaPesado = true;
+  }
   // Devolve sem imagem e névoa (quem mandou já tem; evita trafegar MBs a cada pino)
   const { imagem: _imagem, nevoa: _nevoa, ...resto } = await buscar(atual.id);
   res.json(resto);
