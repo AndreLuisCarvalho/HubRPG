@@ -7,6 +7,7 @@ import {
 } from './puzzle';
 import Cadeado from './Cadeado';
 import Relogio from './Relogio';
+import FormCifra, { cifraDoFormulario, cifraParaSalvar } from './FormCifra';
 import styles from './Puzzles.module.scss';
 
 const MAX_SIMBOLOS = 12;
@@ -50,6 +51,7 @@ export default function FormPuzzle({ inicial, onSalvar, onCancelar }) {
   const [nome, setNome] = useState(inicial.nome);
   const [dados, setDados] = useState(inicial.dados);
   const [variacoes, setVariacoes] = useState((inicial.dados.variacoes ?? []).join('\n'));
+  const [cf, setCf] = useState(() => cifraDoFormulario(inicial.dados));
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const mudar = (campo, valor) => setDados((d) => ({ ...d, [campo]: valor }));
@@ -104,7 +106,13 @@ export default function FormPuzzle({ inicial, onSalvar, onCancelar }) {
     e.preventDefault();
     if (!nome.trim()) return setErro('Dê um nome ao puzzle');
     let resposta = dados.resposta ?? '';
-    if (dados.tipo === 'cadeado') {
+    let cifra = null;
+    if (dados.tipo === 'cifra') {
+      const pronta = cifraParaSalvar(cf);
+      if (pronta.erro) return setErro(pronta.erro);
+      cifra = pronta.cifra;
+      resposta = cf.mensagem.trim();
+    } else if (dados.tipo === 'cadeado') {
       if (cadeado.conjunto === 'simbolos' && simbolos.filter((s) => s.texto?.trim() || s.imagem).length < 2) {
         return setErro('Crie pelo menos 2 símbolos (com nome ou imagem)');
       }
@@ -128,6 +136,7 @@ export default function FormPuzzle({ inicial, onSalvar, onCancelar }) {
           variacoes: dados.tipo === 'senha' ? variacoes.split(/\n|;/).map((v) => v.trim()).filter(Boolean) : [],
           ...(dados.tipo === 'cadeado' && { cadeado: { ...cadeado, simbolos: simbolos.filter((s) => s.texto?.trim() || s.imagem) } }),
           ...(dados.tipo === 'relogio' && { relogio }),
+          ...(cifra && { cifra }),
         },
       });
     } catch (falha) {
@@ -187,6 +196,8 @@ export default function FormPuzzle({ inicial, onSalvar, onCancelar }) {
           <small className={styles.ajuda}>Maiúsculas, acentos e espaços a mais não contam: “São Lucas” = “sao lucas”.</small>
         </>
       )}
+
+      {dados.tipo === 'cifra' && <FormCifra cf={cf} onMudar={setCf} Escolha={Escolha} onErro={setErro} />}
 
       {dados.tipo === 'cadeado' && (
         <fieldset className={styles.grupo}>

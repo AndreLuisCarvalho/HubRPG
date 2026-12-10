@@ -6,6 +6,7 @@ import { ouvirCampanha } from '../../../../services/tempoReal';
 import { MODOS, nomeDoTipo, posicaoInicial, posicaoParaTexto, respostaLegivel, resumoNegativo } from './puzzle';
 import Cadeado from './Cadeado';
 import Relogio from './Relogio';
+import { TabelaCifra, TextoCifrado } from './MesaCifra';
 import { IconeAberto, IconeCadeado, IconeCerto, IconeErrado, IconeGrupo, IconeOlho, IconePessoa, IconeRaio } from './Icones';
 import styles from './Puzzles.module.scss';
 
@@ -29,6 +30,21 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
   const [posicao, setPosicao] = useState(() => posicaoInicial(dados));
   const [mexendo, setMexendo] = useState(null);   // "Ana está girando…" (outra tela)
   const envio = useRef({ ultimo: 0, relogio: null, pendente: null });
+  // Cifra: a unidade escolhida e as letras anotadas (aparecem na hora; o servidor confirma)
+  const [selecionada, setSelecionada] = useState(null);
+  const [anotadas, setAnotadas] = useState({});
+  const tabela = { ...(estado.tabela ?? {}), ...anotadas };
+  useEffect(() => { setAnotadas({}); }, [estado.tabela]);
+
+  async function anotar(unidade, letra) {
+    setAnotadas((a) => ({ ...a, [unidade]: letra || undefined }));
+    try {
+      onMudou(await api.anotarCifra(puzzle.id, unidade, letra));
+    } catch (falha) {
+      setErro(falha.message);
+      setAnotadas((a) => { const { [unidade]: _, ...resto } = a; return resto; });
+    }
+  }
 
   // Trocou de puzzle: limpa a resposta e o retorno
   useEffect(() => { setResposta(''); setRetorno(null); setErro(''); setPosicao(posicaoInicial(dados)); }, [puzzle.id]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -187,6 +203,35 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
         {estado.resolvido && <span className={styles.carimbo} aria-hidden="true">Resolvido</span>}
       </section>
 
+      {dados.tipo === 'cifra' && dados.cifra && (
+        <section className={styles.mesaCifra}>
+          <span className={styles.rotuloSecao}>
+            {estado.resolvido ? 'Texto cifrado' : mestre && individual ? 'Cada jogador anota a sua tabela (esta é só sua, para testar)' : mestre ? 'Tabela do grupo (verde = certo, vermelho = errado)' : `Toque num pedaço e digite a letra${individual ? '' : ': o grupo anota junto'}`}
+          </span>
+          <TextoCifrado
+            cifra={dados.cifra}
+            tabela={tabela}
+            selecionada={selecionada}
+            onSelecionar={setSelecionada}
+            onAnotar={anotar}
+            desativado={estado.resolvido || (travado && !mestre)}
+            verdade={mestre}
+          />
+          <details className={styles.detalhesTabela} open>
+            <summary>Tabela</summary>
+            <TabelaCifra
+              cifra={dados.cifra}
+              tabela={tabela}
+              selecionada={selecionada}
+              onSelecionar={setSelecionada}
+              onAnotar={anotar}
+              desativado={estado.resolvido || (travado && !mestre)}
+              verdade={mestre}
+            />
+          </details>
+        </section>
+      )}
+
       {estado.resolvido ? (
         <section className={styles.resolvido}>
           <span className={styles.iconeResolvido}><IconeAberto tamanho={22} /></span>
@@ -220,7 +265,7 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
             </div>
           ) : (
           <label className={styles.campo}>
-            <span>{mestre ? 'Testar uma resposta (não conta nada)' : 'Sua resposta'}</span>
+            <span>{mestre ? 'Testar uma resposta (não conta nada)' : dados.tipo === 'cifra' ? 'A mensagem decifrada' : 'Sua resposta'}</span>
             <div className={`${styles.linhaResposta} ${tremer ? styles.errou : ''}`}>
               <input
                 ref={campo}

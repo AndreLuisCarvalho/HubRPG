@@ -27,6 +27,8 @@ const avisar = (req, id, acao = 'mudou') => publicar(req.campanhaId, { tabela: '
 
 // "Hospital  São Lucas" = "hospital sao lucas"
 const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+// Cifra: só letras e números contam ("A chave, no porão!" = "a chave no porao")
+const normalizarCifra = (t) => normalizar(t).replace(/[^a-z0-9]/g, '');
 
 const estadoVazio = () => ({ resolvido: false, erros: 0, errosPor: {}, log: [], penalidades: [] });
 const lerEstado = (p) => ({ ...estadoVazio(), ...lerJson(p.estado) });
@@ -46,6 +48,11 @@ function paraJogador(p, usuarioId) {
   if (!d.liberado) return null;
   const e = lerEstado(p);
   const { resposta: _r, variacoes: _v, notaMestre: _n, textoFinal, ...visivel } = d;
+  // Cifra: o segredo (deslocamento, que símbolo é cada letra) nunca vai para o jogador
+  if (visivel.cifra) {
+    const { segredo: _s, ...cifra } = visivel.cifra;
+    visivel.cifra = cifra;
+  }
   const individual = d.modo === 'individual';
   return {
     id: p.id,
@@ -53,6 +60,8 @@ function paraJogador(p, usuarioId) {
     nome: p.nome,
     dados: { ...visivel, ...(e.resolvido && { textoFinal: textoFinal ?? '' }) },
     estado: {
+      // Cifra: a tabela de anotação (do grupo, ou a minha no modo individual)
+      ...(d.tipo === 'cifra' && { tabela: individual ? (e.tabelas?.[usuarioId] ?? {}) : (e.tabela ?? {}) }),
       resolvido: e.resolvido,
       resolvidoPor: e.resolvidoPor ?? null,
       resolvidoEm: e.resolvidoEm ?? null,
@@ -129,8 +138,9 @@ router.post('/puzzles/:id/tentar', async (req, res) => {
 
   const resposta = String(req.body?.resposta ?? '').slice(0, 200);
   if (!normalizar(resposta)) return res.status(400).json({ erro: 'Escreva uma resposta' });
-  const aceitas = [d.resposta, ...(Array.isArray(d.variacoes) ? d.variacoes : [])].map(normalizar).filter(Boolean);
-  const certo = aceitas.includes(normalizar(resposta));
+  const comparar = d.tipo === 'cifra' ? normalizarCifra : normalizar;
+  const aceitas = [d.resposta, ...(Array.isArray(d.variacoes) ? d.variacoes : [])].map(comparar).filter(Boolean);
+  const certo = aceitas.includes(comparar(resposta));
 
   // Mestre testando: só confere
   if (mestre && req.body?.teste) return res.json({ certo, teste: true });
@@ -202,6 +212,38 @@ router.put('/campanhas/:campanhaId/puzzles/:id/girar', async (req, res) => {
     quem: { usuarioId: req.usuario.id, nome: req.usuario.nome || 'Alguém' },
   });
   res.status(204).end();
+});
+
+/*
+ * Cifra: anotar na tabela { unidade, letra } (letra '' apaga). Fica salva: no modo do grupo, uma tabela
+ * só para todos (ao vivo); no individual, uma por conta. As letras reveladas pelo mestre não mudam.
+ */
+router.put('/puzzles/:id/tabela', async (req, res) => {
+  const p = await buscar(req.params.id);
+  if (!p || p.campanha_id !== req.campanhaId) return res.status(404).json({ erro: 'Puzzle não encontrado' });
+  const d = lerJson(p.dados);
+  if ((!ehMestre(req) && !d.liberado) || d.tipo !== 'cifra') return res.status(404).json({ erro: 'Puzzle não encontrado' });
+  const e = lerEstado(p);
+  if (e.resolvido) return res.status(409).json({ erro: 'Essa cifra já foi resolvida' });
+
+  const unidade = String(req.body?.unidade ?? '');
+  const letra = String(req.body?.letra ?? '').toUpperCase();
+  if (!unidade.trim() || unidade.length > 12 || !(d.cifra?.cifrado ?? []).includes(unidade)) return res.status(400).json({ erro: 'Esse pedaço não está na cifra' });
+  if (d.cifra?.reveladas?.[unidade]) return res.status(400).json({ erro: 'Essa letra o mestre já revelou' });
+  if (letra && !/^[A-Z0-9]$/.test(letra)) return res.status(400).json({ erro: 'Use uma letra ou número' });
+
+  const mexer = (tabela) => {
+    const nova = { ...(tabela ?? {}) };
+    if (letra) nova[unidade] = letra;
+    else delete nova[unidade];
+    return nova;
+  };
+  if (d.modo === 'individual') e.tabelas = { ...e.tabelas, [req.usuario.id]: mexer(e.tabelas?.[req.usuario.id]) };
+  else e.tabela = mexer(e.tabela);
+
+  await db.run('UPDATE puzzles SET estado = ? WHERE id = ?', JSON.stringify(e), p.id);
+  if (d.modo !== 'individual') await avisar(req, p.id);   // individual: só a minha tela muda
+  res.json(ver(req, await buscar(p.id)));
 });
 
 // Mestre destrava: zera os erros (de uma conta, no individual; sem conta = de todos)

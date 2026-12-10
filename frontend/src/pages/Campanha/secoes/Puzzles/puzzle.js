@@ -20,7 +20,7 @@ export const TIPOS = [
   { id: 'senha', nome: 'Senha', pronto: true },
   { id: 'cadeado', nome: 'Cadeado', pronto: true },
   { id: 'relogio', nome: 'Relógio', pronto: true },
-  { id: 'cifra', nome: 'Cifra' },
+  { id: 'cifra', nome: 'Cifra', pronto: true },
 ];
 
 /* ---------- Cadeado e relógio: a posição (rodinhas/ponteiros) vira o texto da resposta ---------- */

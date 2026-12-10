@@ -885,3 +885,220 @@
   border: 1px dashed color-mix(in srgb, var(--cor) 50%, var(--borda));
   border-radius: 3px;
 }
+
+/* ---------- Cifra ---------- */
+.mesaCifra {
+  display: grid;
+  gap: 10px;
+}
+
+.rotuloSecao { @include rotulo-campo; }
+
+// O texto cifrado: palavras que quebram linha inteiras; cada pedaço com a letra anotada embaixo
+.textoCifrado {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+  padding: 16px;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.25);
+
+  &:focus-visible { outline: 2px solid var(--cor); outline-offset: 2px; }
+}
+
+.palavraCifra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.celulaCifra {
+  display: grid;
+  grid-template-rows: 30px 26px;
+  justify-items: center;
+  align-items: center;
+  min-width: 30px;
+  padding: 2px 3px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { border-color: var(--borda); }
+  &:disabled { cursor: default; }
+
+  .deMorse & { min-width: 38px; }
+
+  &.selecionada {
+    border-color: var(--cor);
+    background: color-mix(in srgb, var(--cor) 16%, transparent);
+  }
+}
+
+.cimaCifra {
+  display: grid;
+  place-items: center;
+  @include fonte-titulo;
+  font-size: 1.3rem;
+  color: var(--texto);
+}
+
+.morse { font-size: 1rem; letter-spacing: 0.08em; }
+
+.baixoCifra {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 22px;
+  border-top: 1px solid var(--texto-suave);
+  @include fonte-titulo;
+  font-size: 1.1rem;
+  color: var(--cor);
+}
+
+.revelada .baixoCifra,
+.revelada input { color: var(--texto-suave) !important; font-style: italic; }
+
+.letraCerta { color: #6fbf73 !important; }
+.baixoCifra.letraCerta, .celulaCifra.letraCerta .baixoCifra { color: #6fbf73; }
+.celulaCifra.letraErrada .baixoCifra, input.letraErrada { color: var(--carimbo, #e76e6e) !important; }
+.celulaCifra.letraCerta .baixoCifra { color: #6fbf73; }
+
+.pontuacao {
+  align-self: flex-end;
+  padding-bottom: 4px;
+  @include fonte-titulo;
+  font-size: 1.2rem;
+  color: var(--texto-suave);
+}
+
+.sigiloImagem { object-fit: contain; }
+
+.detalhesTabela {
+  summary {
+    @include rotulo-campo;
+    cursor: pointer;
+    margin-bottom: 8px;
+  }
+}
+
+.tabelaCifra {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+
+    &.selecionada { border-color: var(--cor); }
+  }
+
+  input {
+    width: 30px;
+    padding: 4px 0;
+    border: 1px solid var(--borda);
+    border-radius: 2px;
+    background: rgba(0, 0, 0, 0.3);
+    color: var(--cor);
+    @include fonte-titulo;
+    font-size: 1.05rem;
+    text-align: center;
+    text-transform: uppercase;
+
+    &:focus { outline: none; border-color: var(--cor); }
+    &:disabled { opacity: 0.8; }
+  }
+}
+
+.unidadeTabela {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 30px;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  @include fonte-titulo;
+  font-size: 1.05rem;
+  cursor: pointer;
+  overflow: hidden;
+
+  .morse { font-size: 0.8rem; }
+}
+
+/* ---------- Formulário: cifra ---------- */
+.alfabetoSimbolos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    width: 46px;
+    padding: 4px 2px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+  }
+
+  b { font-size: 0.72rem; color: var(--texto-suave); }
+  label { display: grid; place-items: center; height: 28px; cursor: pointer; color: var(--texto); }
+  img { object-fit: contain; }
+
+  button {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--borda);
+    border-radius: 50%;
+    background: var(--superficie);
+    color: var(--texto-suave);
+    font-size: 0.7rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+}
+
+.chipsLetras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+
+  button {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--borda);
+    border-radius: 2px;
+    background: none;
+    color: var(--texto-suave);
+    @include fonte-titulo;
+    font-size: 0.95rem;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      border-color: var(--cor);
+      background: color-mix(in srgb, var(--cor) 22%, transparent);
+      color: var(--texto);
+    }
+  }
+}
