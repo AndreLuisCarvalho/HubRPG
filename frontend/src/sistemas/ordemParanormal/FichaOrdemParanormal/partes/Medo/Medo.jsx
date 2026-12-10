@@ -5,6 +5,7 @@ import {
   ATRIBUTO_DO_FERIMENTO, EFEITOS_MEDO, efeitosDeMedo, ferimentosDe, rolarEfeitoDeMedo,
 } from '../../../medo';
 import styles from './Medo.module.scss';
+import { confirmar } from '../../../../../components/Confirmar/Confirmar';
 
 const nomeDoAtributo = (id) => ATRIBUTOS.find((a) => a.id === id)?.nome ?? id;
 
@@ -53,7 +54,12 @@ export default function Medo({ dados, san, regrasMedo, onAlterarDados }) {
             {efeitos.length > 0 && (
               <button
                 type="button"
-                onClick={() => window.confirm('Se entregar para o medo? Rola um segundo efeito com +5, mas na rodada seguinte recupera 1d4 SAN por nível e se livra de paralisia e inconsciência. Uma vez por sessão.') && sentirMedo(5)}
+                onClick={async () => (await confirmar({
+                  titulo: 'Se entregar para o medo?',
+                  texto: 'Rola um segundo efeito com +5. Na rodada seguinte, recupera 1d4 SAN por nível e se livra de paralisia e inconsciência. Uma vez por sessão.',
+                  confirmar: 'Me entregar',
+                  perigo: true,
+                })) && sentirMedo(5)}
                 title="Uma vez por sessão: segundo efeito com +5; na rodada seguinte recupera 1d4 SAN por nível"
               >
                 Se entregar para o medo (+5)

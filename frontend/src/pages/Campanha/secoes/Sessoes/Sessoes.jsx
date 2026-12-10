@@ -9,6 +9,7 @@ import { formatarData, organizarSessoes, quantoFalta } from './agenda';
 import MapasDaSessao from './MapasDaSessao';
 import ResumoSessao from './ResumoSessao';
 import styles from './Sessoes.module.scss';
+import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
 const VAZIA = { titulo: '', dia: '', hora: '', resumo: '', notas_mestre: '' };
 
@@ -98,7 +99,7 @@ export default function Sessoes({ campanha }) {
 
   async function excluir(sessao) {
     const nome = `Sessão ${sessao.numero}${sessao.titulo ? ` (${sessao.titulo})` : ''}`;
-    if (!window.confirm(`Apagar a ${nome}? Isso não pode ser desfeito.`)) return;
+    if (!(await confirmar({ titulo: 'Apagar a sessão?', texto: `${nome} será apagada. Isso não pode ser desfeito.`, confirmar: 'Apagar', perigo: true }))) return;
     try {
       await api.excluirSessao(sessao.id);
       setSessoes((lista) => lista.filter((s) => s.id !== sessao.id));

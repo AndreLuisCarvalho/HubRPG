@@ -11,6 +11,7 @@ import { npcParaAgente } from '../../regras';
 import FiltroTraco from '../partes/FiltroTraco/FiltroTraco';
 import Painel from '../partes/Painel/Painel';
 import styles from './FichaNpc.module.scss';
+import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
 const OPCOES_PERICIAS = [...PERICIAS]
   .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
@@ -37,8 +38,8 @@ export default function FichaNpc({ ficha, onAlterarDados, onAlterarFicha }) {
     if (valor !== (dados[campo] ?? '')) onAlterarDados({ [campo]: valor });
   };
 
-  function transformar() {
-    if (window.confirm(`Transformar ${ficha.nome} em agente? A ficha passa a ter classe, NEX, atributos e rituais. Papel, personalidade e motivação são mantidos.`)) {
+  async function transformar() {
+    if (await confirmar({ titulo: 'Transformar em agente?', texto: `A ficha de ${ficha.nome} passa a ter classe, NEX, atributos e rituais. Papel, personalidade e motivação são mantidos.`, confirmar: 'Transformar' })) {
       onAlterarDados(npcParaAgente(dados));
     }
   }

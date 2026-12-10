@@ -38,6 +38,7 @@ import {
 } from './regrasCombate';
 import styles from './Combate.module.scss';
 import estilo from './Arena.module.scss';
+import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
 const LIMITE_LOG = 150;
 
@@ -362,14 +363,14 @@ export default function Arena({
 
   /* ---------- Turnos ---------- */
   // base: o combate a começar; virtuais: as iniciativas que o mestre mandou rolar no lugar dos jogadores
-  function iniciar(base = dados, virtuais = null) {
+  async function iniciar(base = dados, virtuais = null) {
     // Algum jogador que rola no físico ainda não digitou: o mestre escolhe (esperar, rolar por ele ou digitar)
     if (!virtuais && faltamFisicos.length) {
       setEsperandoFisicos(true);
       return;
     }
     const semIniciativa = base.participantes.filter((p) => p.iniciativa == null);
-    if (semIniciativa.length && !window.confirm(`${semIniciativa.length} participante(s) sem iniciativa vão para o fim da ordem. Começar mesmo assim?`)) return;
+    if (semIniciativa.length && !(await confirmar({ titulo: 'Começar o combate?', texto: `${semIniciativa.length} participante(s) sem iniciativa vão para o fim da ordem.`, confirmar: 'Começar mesmo assim' }))) return;
     const novo = comecar(base);
     const primeiro = vistos.find((p) => p.id === novo.vez);
     salvar(comLog(novo, virtuais, ['O combate começou.', 'O combate começou.', 'sistema'], textoDeTurno(primeiro)));
@@ -547,8 +548,8 @@ export default function Arena({
     return linhas.length ? linhas : [];
   }
 
-  function tirar(p) {
-    if (!window.confirm(`Tirar ${p.ver.nome} do combate?`)) return;
+  async function tirar(p) {
+    if (!(await confirmar({ titulo: 'Tirar do combate?', texto: `${p.ver.nome} sai da luta.`, confirmar: 'Tirar', perigo: true }))) return;
     salvar(remover(dados, p.id, fichas));
   }
 

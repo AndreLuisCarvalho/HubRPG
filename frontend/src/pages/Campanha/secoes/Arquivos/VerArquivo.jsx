@@ -3,6 +3,7 @@ import { api } from '../../../../services/api';
 import { tocarAqui } from '../../SomParaTodos';
 import { estadoDo, trechosDoTexto, TIPOS } from './regras';
 import styles from './Arquivos.module.scss';
+import { avisar } from '../../../../components/Confirmar/Confirmar';
 
 // data URL → endereço blob: (o PDF abre melhor assim do que direto do data URL).
 // O tipo é sempre PDF, nunca o que vem escrito no arquivo: um "PDF" que fosse na verdade uma página
@@ -21,7 +22,7 @@ async function tocarParaTodos(arquivo, conteudo, loop = false) {
     await api.tocarParaTodos(arquivo.campanha_id, conteudo ? arquivo.id : null, loop);
     tocarAqui(conteudo ? { arquivoId: arquivo.id, titulo: arquivo.titulo, conteudo, loop } : null);
   } catch (e) {
-    window.alert(`Não foi possível: ${e.message}`);
+    avisar({ titulo: 'Não foi possível tocar', texto: e.message });
   }
 }
 

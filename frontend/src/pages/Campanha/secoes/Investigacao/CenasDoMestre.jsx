@@ -6,6 +6,7 @@ import {
 import { AMBIENTE_HORRIPILANTE, rolarVisao, VISOES } from '../../../../sistemas/ordemParanormal/medo';
 import { api } from '../../../../services/api';
 import styles from './CenasDoMestre.module.scss';
+import { avisar, confirmar } from '../../../../components/Confirmar/Confirmar';
 
 const MODOS = [
   { id: 'investigacao', rotulo: 'Investigação' },
@@ -116,14 +117,14 @@ export default function CenasDoMestre({ campanha, onAtualizar, agentes }) {
     try {
       onAtualizar?.(await api.atualizarCampanha(campanha.id, { regras_medo: !campanha.regras_medo }));
     } catch (e) {
-      window.alert(e.message);
+      avisar({ titulo: 'Não foi possível salvar', texto: e.message });
     } finally {
       setSalvandoMedo(false);
     }
   }
 
-  function novaCena() {
-    if (!window.confirm('Começar outra cena? Os contadores e eventos desta voltam ao zero.')) return;
+  async function novaCena() {
+    if (!(await confirmar({ titulo: 'Começar outra cena?', texto: 'Os contadores e eventos desta voltam ao zero.', confirmar: 'Nova cena' }))) return;
     mudar({ usados: [], corrida: {}, visibilidade: {}, urgencia: null, resultado: null });
   }
 

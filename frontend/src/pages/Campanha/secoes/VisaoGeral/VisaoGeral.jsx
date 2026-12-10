@@ -11,6 +11,7 @@ import { formatarData, organizarSessoes, quantoFalta } from '../Sessoes/agenda';
 import ResumoSessao from '../Sessoes/ResumoSessao';
 import MapaAtual from './MapaAtual';
 import styles from './VisaoGeral.module.scss';
+import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
 const STATUS = [
   { valor: 'ativa', nome: 'Ativa' },
@@ -364,7 +365,7 @@ function Mesa({ campanha }) {
   }
 
   async function tirar(m) {
-    if (!window.confirm(`Tirar ${m.nome} da campanha? Ele pode voltar com o código.`)) return;
+    if (!(await confirmar({ titulo: 'Tirar da campanha?', texto: `${m.nome} sai da campanha. Pode voltar com o código.`, confirmar: 'Tirar', perigo: true }))) return;
     try {
       await api.tirarMembro(campanha.id, m.id);
       setMembros((lista) => lista.filter((x) => x.id !== m.id));

@@ -10,6 +10,7 @@ import Arena from './Arena';
 import { COMBATE_NOVO, novoId, ordenarPorIniciativa, verParticipante } from './regrasCombate';
 import { CaixaDeDados, ChaveDosDados, ehFisico, pedidoDeTeste } from './DadosFisicos';
 import styles from './Combate.module.scss';
+import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
 /**
  * Aba Combate: a lista de combates da campanha e, ao abrir um, a arena.
@@ -133,7 +134,7 @@ export default function Combate({ campanha }) {
   }
 
   async function excluir(combate) {
-    if (!window.confirm(`Apagar o combate “${combate.nome}”? O dano já gravado nas fichas continua.`)) return;
+    if (!(await confirmar({ titulo: 'Apagar o combate?', texto: `“${combate.nome}” será apagado. O dano já gravado nas fichas continua.`, confirmar: 'Apagar', perigo: true }))) return;
     try {
       await api.excluirCombate(combate.id);
       setCombates((lista) => lista.filter((c) => c.id !== combate.id));
