@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../../../services/api';
 import { confirmar } from '../../../../components/Confirmar/Confirmar';
 import { EVENTO_TENTOU } from '../../PenalidadesDePuzzle';
-import { MODOS, nomeDoTipo, resumoNegativo } from './puzzle';
+import { ouvirCampanha } from '../../../../services/tempoReal';
+import { MODOS, nomeDoTipo, posicaoInicial, posicaoParaTexto, respostaLegivel, resumoNegativo } from './puzzle';
+import Cadeado from './Cadeado';
+import Relogio from './Relogio';
 import { IconeAberto, IconeCadeado, IconeCerto, IconeErrado, IconeGrupo, IconeOlho, IconePessoa, IconeRaio } from './Icones';
 import styles from './Puzzles.module.scss';
 
@@ -21,9 +24,47 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
   const [verNota, setVerNota] = useState(false);
   const [tremer, setTremer] = useState(false);   // errou: o campo treme
   const campo = useRef(null);
+  // Cadeado/relógio: a posição das rodinhas/ponteiros (é ela que vira a resposta)
+  const giratorio = dados.tipo === 'cadeado' || dados.tipo === 'relogio';
+  const [posicao, setPosicao] = useState(() => posicaoInicial(dados));
+  const [mexendo, setMexendo] = useState(null);   // "Ana está girando…" (outra tela)
+  const envio = useRef({ ultimo: 0, relogio: null, pendente: null });
 
   // Trocou de puzzle: limpa a resposta e o retorno
-  useEffect(() => { setResposta(''); setRetorno(null); setErro(''); }, [puzzle.id]);
+  useEffect(() => { setResposta(''); setRetorno(null); setErro(''); setPosicao(posicaoInicial(dados)); }, [puzzle.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // O grupo gira junto: a posição de quem está mexendo chega pelo tempo real
+  useEffect(() => {
+    if (!giratorio) return undefined;
+    let apagar = null;
+    const parar = ouvirCampanha(puzzle.campanha_id, (e) => {
+      if (e.tabela !== 'puzzle-girando' || e.id !== puzzle.id) return;
+      setPosicao(e.posicao);
+      setMexendo(e.quem?.nome ?? 'Alguém');
+      clearTimeout(apagar);
+      apagar = setTimeout(() => setMexendo(null), 2500);
+    });
+    return () => { parar(); clearTimeout(apagar); };
+  }, [giratorio, puzzle.campanha_id, puzzle.id]);
+
+  // Girei: mostra na hora e avisa os outros (no máximo ~7 vezes por segundo; a última sempre vai)
+  const compartilha = giratorio && !mestre && dados.modo !== 'individual' && !estado.resolvido;
+  function girar(nova) {
+    setPosicao(nova);
+    if (retorno) setRetorno(null);
+    if (!compartilha) return;
+    const e = envio.current;
+    e.pendente = nova;
+    const mandar = () => {
+      e.relogio = null;
+      e.ultimo = Date.now();
+      api.girarPuzzle(puzzle.campanha_id, puzzle.id, e.pendente).catch(() => {});
+    };
+    const espera = 150 - (Date.now() - e.ultimo);
+    if (espera <= 0 && !e.relogio) mandar();
+    else if (!e.relogio) e.relogio = setTimeout(mandar, Math.max(0, espera));
+  }
+  useEffect(() => () => clearTimeout(envio.current.relogio), []);
 
   const limite = Number(dados.limite) || 0;
   const individual = dados.modo === 'individual';
@@ -39,11 +80,12 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
 
   async function tentar(e) {
     e.preventDefault();
-    if (!resposta.trim() || enviando) return;
+    const texto = giratorio ? posicaoParaTexto(dados, posicao) : resposta;
+    if (!texto.trim() || enviando) return;
     setEnviando(true);
     setErro('');
     try {
-      const r = await api.tentarPuzzle(puzzle.id, resposta, mestre);
+      const r = await api.tentarPuzzle(puzzle.id, texto, mestre);
       setRetorno(r);
       if (r.puzzle) onMudou(r.puzzle);
       if (!r.certo) {
@@ -113,7 +155,7 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
           <dl className={styles.fatos}>
             <div>
               <dt>Resposta</dt>
-              <dd>{dados.resposta || '—'}{dados.variacoes?.length > 0 && <small> · também vale: {dados.variacoes.join(', ')}</small>}</dd>
+              <dd>{respostaLegivel(dados, dados.resposta) || '—'}{dados.variacoes?.length > 0 && <small> · também vale: {dados.variacoes.join(', ')}</small>}</dd>
             </div>
             <div>
               <dt>Lado negativo</dt>
@@ -163,6 +205,20 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
         </section>
       ) : (
         <form className={styles.responder} onSubmit={tentar}>
+          {giratorio ? (
+            <div className={styles.campo}>
+              <span>{mestre ? 'Testar uma posição (não conta nada)' : individual ? 'Gire e tente' : 'Gire e tente: o grupo vê você girar'}</span>
+              <div className={`${styles.girar} ${tremer ? styles.errou : ''}`}>
+                {dados.tipo === 'cadeado'
+                  ? <Cadeado cadeado={dados.cadeado ?? {}} valor={posicao} onMudar={girar} desativado={enviando} />
+                  : <Relogio valor={posicao} passo={dados.relogio?.passo === 1 ? 1 : 5} onMudar={girar} desativado={enviando} />}
+                <span className={styles.mexendo} aria-live="polite">{mexendo ? `${mexendo} está girando…` : ''}</span>
+                <button type="submit" className={styles.primario} disabled={enviando}>
+                  {enviando ? '…' : mestre ? 'Testar' : 'Tentar'}
+                </button>
+              </div>
+            </div>
+          ) : (
           <label className={styles.campo}>
             <span>{mestre ? 'Testar uma resposta (não conta nada)' : 'Sua resposta'}</span>
             <div className={`${styles.linhaResposta} ${tremer ? styles.errou : ''}`}>
@@ -179,6 +235,7 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
               </button>
             </div>
           </label>
+          )}
           {retorno?.teste && (
             <p className={retorno.certo ? styles.okTeste : styles.erroTeste}>
               {retorno.certo ? <IconeCerto tamanho={14} /> : <IconeErrado tamanho={14} />}
@@ -213,7 +270,7 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
               <li key={l.id} className={l.certo ? styles.certa : ''}>
                 <span className={styles.marca}>{l.certo ? <IconeCerto tamanho={14} /> : <IconeErrado tamanho={14} />}</span>
                 <span className={styles.quem}>{l.nome}</span>
-                <span className={styles.texto}>“{l.texto}”</span>
+                <span className={styles.texto}>“{respostaLegivel(dados, l.texto)}”</span>
                 <time>{hora(l.em)}</time>
                 {l.penalidade && (
                   <small className={styles.efeito}>

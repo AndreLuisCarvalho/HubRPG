@@ -625,3 +625,263 @@
 
   img { max-width: 100%; max-height: 180px; border-radius: 2px; object-fit: contain; }
 }
+
+/* ---------- Cadeado ---------- */
+// --n = quantas rodinhas (vem do componente); o corpo tem a largura delas, até caber na mesa
+.cadeado {
+  --largura-roda: 50px;
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  color: var(--borda);
+
+  &.deSimbolos { --largura-roda: 76px; }
+}
+
+.arco {
+  width: 46%;
+  min-width: 110px;
+  max-width: 180px;
+  margin-bottom: -2px;
+  color: color-mix(in srgb, var(--texto-suave) 70%, var(--borda));
+}
+
+.corpoCadeado {
+  display: flex;
+  gap: 8px;
+  width: min(100%, calc(var(--n, 4) * (var(--largura-roda) + 8px) + 28px));
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--cor) 45%, var(--borda));
+  border-radius: 8px;
+  background: linear-gradient(color-mix(in srgb, var(--cor) 10%, var(--superficie)), var(--superficie));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 6px 18px rgba(0, 0, 0, 0.35);
+
+  @include telefone { gap: 5px; padding: 12px 10px; }
+}
+
+// As rodinhas encolhem juntas quando a mesa é estreita (tablet, celular)
+.roda {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+
+.setaRoda {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 40px;
+  height: 26px;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+  background: none;
+  color: var(--texto-suave);
+  cursor: pointer;
+
+  &:hover:not(:disabled) { color: var(--texto); border-color: var(--cor); }
+  &:disabled { opacity: 0.35; cursor: default; }
+
+}
+
+.janelaRoda {
+  display: grid;
+  grid-template-rows: 26px 44px 26px;
+  align-items: center;
+  justify-items: center;
+  width: 100%;
+  border: 1px solid var(--borda);
+  border-radius: 4px;
+  background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.15) 30%, rgba(0, 0, 0, 0.15) 70%, rgba(0, 0, 0, 0.55));
+  overflow: hidden;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  @include fonte-titulo;
+
+  &:focus-visible { outline: 2px solid var(--cor); outline-offset: 2px; }
+}
+
+.vizinho {
+  font-size: 0.95rem;
+  color: var(--texto-suave);
+  opacity: 0.45;
+}
+
+.atual {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-block: 1px solid color-mix(in srgb, var(--cor) 60%, transparent);
+  background: color-mix(in srgb, var(--cor) 12%, transparent);
+  color: var(--texto);
+  font-size: 1.6rem;
+  animation: girar 0.16s ease-out;
+}
+
+@keyframes girar {
+  from { transform: translateY(30%); opacity: 0.4; }
+  to { transform: none; opacity: 1; }
+}
+
+.simbolo {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 1;
+
+  img { width: 26px; height: 26px; object-fit: contain; }
+  span { max-width: 100%; overflow: hidden; font-size: 0.62rem; letter-spacing: 0.04em; text-overflow: ellipsis; white-space: nowrap; }
+  img + span { font-size: 0.52rem; }
+  .vizinho & img { width: 16px; height: 16px; }
+  .vizinho & img + span { display: none; }
+}
+
+/* ---------- Relógio ---------- */
+.relogio {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
+.mostrador {
+  width: min(240px, 70vw);
+  height: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+
+  &.parado { cursor: default; opacity: 0.7; }
+}
+
+.aro { fill: color-mix(in srgb, var(--texto) 5%, var(--superficie)); stroke: color-mix(in srgb, var(--cor) 55%, var(--borda)); stroke-width: 3; }
+.aroInterno { fill: none; stroke: var(--borda); stroke-width: 1; }
+.risco { stroke: var(--texto-suave); stroke-width: 1; opacity: 0.5; }
+.riscoHora { stroke: var(--texto); stroke-width: 2.2; }
+
+.numeroRelogio {
+  fill: var(--texto);
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.ponteiroHora { stroke: var(--texto); stroke-width: 5; stroke-linecap: round; }
+.ponteiroMinuto { stroke: var(--cor); stroke-width: 3; stroke-linecap: round; }
+.pegaHora { fill: var(--texto); }
+.pegaMinuto { fill: var(--cor); }
+.eixo { fill: var(--fundo); stroke: var(--texto); stroke-width: 2; }
+
+.controlesRelogio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  @include fonte-titulo;
+  font-size: 1.4rem;
+
+  [role='group'] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  span { min-width: 2ch; text-align: center; }
+
+  button {
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: none;
+    color: var(--texto-suave);
+    font: inherit;
+    font-size: 1rem;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { color: var(--texto); border-color: var(--cor); }
+    &:disabled { opacity: 0.35; cursor: default; }
+  }
+}
+
+/* ---------- Mesa: girar e tentar ---------- */
+.girar {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 18px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.18);
+
+  &.errou { animation: tremer 0.4s; }
+}
+
+.mexendo {
+  min-height: 1.2em;
+  font-size: 0.78rem;
+  color: var(--cor);
+}
+
+/* ---------- Formulário: símbolos ---------- */
+.listaSimbolos {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 22px 40px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px;
+  }
+
+  input {
+    min-width: 0;
+    padding: 7px 10px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.3);
+    color: var(--texto);
+    font: inherit;
+    font-size: 0.88rem;
+
+    &:focus { outline: none; border-color: var(--cor); }
+  }
+}
+
+.numeroSimbolo { font-size: 0.74rem; color: var(--texto-suave); text-align: right; }
+
+.miniSimbolo {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px dashed var(--borda);
+  border-radius: 3px;
+  color: var(--texto-suave);
+  cursor: pointer;
+
+  img { width: 32px; height: 32px; object-fit: contain; }
+}
+
+.botaoPequeno {
+  padding: 6px 10px !important;
+  font-size: 0.72rem !important;
+}
+
+.respostaVisual {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 14px 10px;
+  border: 1px dashed color-mix(in srgb, var(--cor) 50%, var(--borda));
+  border-radius: 3px;
+}

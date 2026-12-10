@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import Modal from '../../../../components/Modal/Modal';
 import { confirmar } from '../../../../components/Confirmar/Confirmar';
 import { api } from '../../../../services/api';
@@ -17,6 +18,7 @@ import styles from './Puzzles.module.scss';
  */
 export default function Puzzles({ campanha }) {
   const mestre = campanha.papel === 'mestre';
+  const location = useLocation();
   const [puzzles, setPuzzles] = useState(null);
   const [aberto, setAberto] = useState(null);   // id do puzzle na mesa
   const [form, setForm] = useState(null);       // puzzle sendo montado/editado
@@ -25,16 +27,18 @@ export default function Puzzles({ campanha }) {
   useEffect(() => {
     const efeito = { ativo: true };
     api.listarPuzzles(campanha.id)
-      .then((lista) => {
-        if (!efeito.ativo) return;
-        setPuzzles(lista);
-        // ?abrir=7 (o aviso de puzzle novo): abre esse
-        const pedido = pedidoDeAbrir();
-        if (lista.some((p) => p.id === pedido)) setAberto(pedido);
-      })
+      .then((lista) => efeito.ativo && setPuzzles(lista))
       .catch((e) => efeito.ativo && setErro(e.message));
     return () => { efeito.ativo = false; };
   }, [campanha.id]);
+
+  // ?abrir=7 (o aviso de puzzle novo): abre esse — também quando já se está na aba
+  const carregou = Boolean(puzzles);
+  useEffect(() => {
+    if (!carregou || !location.search.includes('abrir')) return;
+    const pedido = pedidoDeAbrir();
+    if (pedido) setAberto(pedido);
+  }, [carregou, location.key, location.search]);
 
   // Ao vivo: cada tentativa, trava ou puzzle liberado chega na hora
   useAoMudar(campanha.id, ['puzzles'], async (eventos) => {
