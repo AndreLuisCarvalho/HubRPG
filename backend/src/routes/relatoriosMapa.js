@@ -9,7 +9,7 @@ import { publicar } from '../tempoReal.js';
  * - A lista vem sem as miniaturas (leve); cada miniatura vem à parte.
  * - Jogador: a miniatura dos jogadores (com a névoa, sem o oculto) e só o que não era oculto.
  */
-const router = Router();
+const router = Router({ caseSensitive: true });
 
 const lerJson = (t) => { try { return JSON.parse(t || '{}'); } catch { return {}; } };
 const ehImagem = (v) => typeof v === 'string' && v.startsWith('data:image/') && v.length < 2_000_000;

@@ -6,7 +6,7 @@ import { db } from '../db.js';
  * { tipo: 'imagem', versao, enquadre } em "dados", e cada tela busca a imagem quando a versão muda.
  * Os cenários desenhados no site não passam por aqui.
  */
-const router = Router();
+const router = Router({ caseSensitive: true });
 
 router.get('/combates/:id/fundo', async (req, res) => {
   const linha = await db.get('SELECT imagem FROM fundos_combate WHERE combate_id = ?', Number(req.params.id));

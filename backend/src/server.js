@@ -20,7 +20,11 @@ import minhaContaRouter from './routes/minhaConta.js';
 import puzzlesRouter from './routes/puzzles.js';
 
 const app = express();
- 
+// Rotas diferenciam maiúsculas ("/api/Fichas/12" não cai em "/fichas/:id"); precisa vir antes de
+// qualquer app.use. Cada Router() também é criado com caseSensitive: true.
+app.set('case sensitive routing', true);
+app.disable('x-powered-by');
+
 // Na Vercel, ORIGEM_SITE é o endereço do site (ex.: https://hubrpg.vercel.app). No PC, libera tudo.
 app.use(cors({ origin: process.env.ORIGEM_SITE ?? true }));
 // A ficha leva a foto (~30 KB), um arquivo pode levar um PDF pequeno (até 2 MB, ~2,7 MB em texto)
@@ -73,6 +77,15 @@ app.get('/api/capas/:id/:qual', async (req, res) => {
 app.use('/api', identificar);
 app.use('/api', rotasDeLogin);
 app.use('/api', exigirLogin, exigirCampanha);
+// Rede de segurança: toda rota /campanhas/<n>/… precisa ter passado pela conferência de participação
+// daquela campanha, mesmo que algum caminho novo escape do exigirCampanha
+app.use('/api', (req, res, next) => {
+  const [a, b] = req.path.toLowerCase().split('/').filter(Boolean);
+  if (a === 'campanhas' && /^\d+$/.test(b ?? '') && req.campanhaId !== Number(b)) {
+    return res.status(403).json({ erro: 'Você não participa desta campanha' });
+  }
+  next();
+});
 // Tempo real: avisa a campanha a cada mudança, e dá ao site o token para ouvir
 app.use('/api', avisarMudancas);
 app.use('/api', rotasTempoReal);

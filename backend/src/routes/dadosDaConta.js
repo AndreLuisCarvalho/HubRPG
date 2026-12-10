@@ -9,7 +9,7 @@ import { db } from '../db.js';
  * Imagens próprias da conta: até 3, em imagens_dado com usuario_id (ficha_id = 0). A peça guarda
  * { imagem: id, ficha: 'conta' }; quem joga junto (divide uma campanha com a conta) pode ver a imagem.
  */
-const router = Router();
+const router = Router({ caseSensitive: true });
 const LIMITE_IMAGENS = 3;
 const TAMANHO_IMAGEM = 700_000;   // caracteres do data URL (o site já manda reduzida, ~50 KB)
 const PECAS = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'];

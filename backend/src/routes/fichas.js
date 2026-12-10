@@ -5,7 +5,7 @@ import { sincronizarKit } from './dadosDaConta.js';
 import { versaoDaImagem } from '../db.js';
 import { assinaturaDaFoto } from '../auth.js';
 
-const router = Router();
+const router = Router({ caseSensitive: true });
 const TIPOS = ['jogador', 'npc', 'monstro'];
 
 /*

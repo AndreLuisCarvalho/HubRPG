@@ -13,7 +13,7 @@ import {
  * - Preferências: um objeto { chave: valor } que o site lê e grava (visão, seções recolhidas…),
  *   para valer em qualquer aparelho.
  */
-const router = Router();
+const router = Router({ caseSensitive: true });
 const FOTO_MAXIMA = 200_000;     // caracteres do data URL (o site manda reduzida, ~20 KB)
 const PREFERENCIAS_MAXIMO = 20_000;
 

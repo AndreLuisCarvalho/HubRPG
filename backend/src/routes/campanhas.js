@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { codigoLivre, db, gerarEndereco, versaoDaImagem } from '../db.js';
 import { assinaturaDaCapa, exigirMestre, normalizarCodigo, papelNa } from '../auth.js';
 
-const router = Router();
+const router = Router({ caseSensitive: true });
 
 /*
  * Campanhas da conta logada. O acesso a /campanhas/:id/… já passou pelo exigirCampanha (server.js):

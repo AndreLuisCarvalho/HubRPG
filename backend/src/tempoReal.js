@@ -55,7 +55,7 @@ function lerDados(texto) {
 
 // "/campanhas/3/itens" → criar item; "/itens/9" → mudar/apagar; "/campanhas/3" → a campanha
 function oQueMudou(req) {
-  const [a, b, c, d] = req.path.split('/').filter(Boolean);
+  const [a, b, c, d] = req.path.toLowerCase().split('/').filter(Boolean);
   if (a === 'campanhas' && /^\d+$/.test(b ?? '')) {
     if (!c) return { tabela: 'campanhas', id: Number(b) };
     if (c === 'membros') return { tabela: 'membros', id: Number(d) || null };
@@ -118,7 +118,7 @@ export async function avisarMudancas(req, res, next) {
 }
 
 /* ---------- Token para o site ouvir o canal ---------- */
-export const rotasTempoReal = Router();
+export const rotasTempoReal = Router({ caseSensitive: true });
 
 /*
  * Onde o mestre está no mapa: ao trocar de mapa ou entrar/sair de um cômodo, a tela dos jogadores

@@ -6,7 +6,7 @@ import { ehMestre } from '../permissoes.js';
  * Roteiro da campanha (o quadro geral que o mestre monta: premissa, verdade oculta, ameaça, relógio
  * do vilão, facções, arco das missões e desfechos). Um por campanha, em "dados" (JSON). Só o mestre.
  */
-const router = Router();
+const router = Router({ caseSensitive: true });
 
 router.get('/campanhas/:id/roteiro', async (req, res) => {
   if (!ehMestre(req)) return res.status(403).json({ erro: 'Só o mestre vê o roteiro' });

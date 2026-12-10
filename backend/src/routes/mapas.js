@@ -9,7 +9,7 @@ import { publicar } from '../tempoReal.js';
  * elas só vêm ao abrir o mapa.
  * Jogador: só os mapas revelados, sem pinos, cômodos e post-its ocultos; não edita nada.
  */
-const router = Router();
+const router = Router({ caseSensitive: true });
 
 // Sem a POV: ela vem só pela rota própria (as duas imagens juntas passariam do limite de uma resposta)
 const buscar = (id) => db.get('SELECT id, campanha_id, nome, dados, imagem, nevoa, ordem, criado_em FROM mapas WHERE id = ?', Number(id));
