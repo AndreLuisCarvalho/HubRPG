@@ -3,10 +3,12 @@ import { api } from '../../../../services/api';
 import { confirmar } from '../../../../components/Confirmar/Confirmar';
 import { EVENTO_TENTOU } from '../../PenalidadesDePuzzle';
 import { ouvirCampanha } from '../../../../services/tempoReal';
-import { MODOS, nomeDoTipo, posicaoInicial, posicaoParaTexto, respostaLegivel, resumoNegativo } from './puzzle';
+import { MODOS, nomeDoTipo, posicaoInicial, posicaoParaTexto, respostaLegivel, resumoNegativo, resumoTempo } from './puzzle';
 import Cadeado from './Cadeado';
 import Relogio from './Relogio';
 import { TabelaCifra, TextoCifrado } from './MesaCifra';
+import Cronometro from './Cronometro';
+import MesaDicas from './MesaDicas';
 import { IconeAberto, IconeCadeado, IconeCerto, IconeErrado, IconeGrupo, IconeOlho, IconePessoa, IconeRaio } from './Icones';
 import styles from './Puzzles.module.scss';
 
@@ -16,7 +18,7 @@ const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '
  * A mesa de um puzzle: o enunciado, o campo de resposta e as tentativas, ao vivo para o grupo.
  * Mestre: vê a resposta, testa sem contar (nada fica salvo), libera, destrava, recomeça.
  */
-export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar, onVoltar }) {
+export default function MesaPuzzle({ puzzle, campanha, mestre, onMudou, onEditar, onApagar, onVoltar }) {
   const { dados, estado } = puzzle;
   const [resposta, setResposta] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -85,7 +87,7 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
   const limite = Number(dados.limite) || 0;
   const individual = dados.modo === 'individual';
   const erros = estado.erros ?? 0;
-  const travado = mestre ? (!individual && limite > 0 && erros >= limite) : estado.travado;
+  const travado = mestre ? (estado.travadoPorTempo || (!individual && limite > 0 && erros >= limite)) : estado.travado;
   const restantes = limite ? Math.max(0, limite - erros) : null;
   // Mestre no individual: quem está travado (para destravar um por um)
   const travadosIndividuais = mestre && individual && limite
@@ -175,8 +177,14 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
             </div>
             <div>
               <dt>Lado negativo</dt>
-              <dd>{resumoNegativo(dados.negativo)}</dd>
+              <dd>{resumoNegativo(dados.negativo, dados.tempo)}</dd>
             </div>
+            {Number(dados.tempo?.minutos) > 0 && (
+              <div>
+                <dt>Tempo</dt>
+                <dd>{resumoTempo(dados.tempo)}</dd>
+              </div>
+            )}
           </dl>
           {travadosIndividuais.length > 0 && (
             <div className={styles.travados}>
@@ -196,6 +204,8 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
           )}
         </section>
       )}
+
+      <Cronometro puzzle={puzzle} mestre={mestre} onMudou={onMudou} onErro={setErro} />
 
       <section className={styles.folha}>
         {dados.imagem && <img src={dados.imagem} alt="" className={styles.imagemEnunciado} />}
@@ -245,7 +255,7 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
           <IconeCadeado tamanho={22} />
           <div>
             <b>Travado</b>
-            <p>{individual ? 'Suas tentativas acabaram.' : 'As tentativas do grupo acabaram.'} Só o mestre pode destravar.</p>
+            <p>{estado.travadoPorTempo ? 'O tempo acabou.' : individual ? 'Suas tentativas acabaram.' : 'As tentativas do grupo acabaram.'} Só o mestre pode destravar.</p>
           </div>
         </section>
       ) : (
@@ -302,6 +312,8 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
 
       {erro && <p className="erro">{erro}</p>}
 
+      <MesaDicas puzzle={puzzle} mestre={mestre} campanha={campanha} onMudou={onMudou} onErro={setErro} />
+
       <section className={styles.tentativas}>
         <h3>
           Tentativas
@@ -315,7 +327,7 @@ export default function MesaPuzzle({ puzzle, mestre, onMudou, onEditar, onApagar
               <li key={l.id} className={l.certo ? styles.certa : ''}>
                 <span className={styles.marca}>{l.certo ? <IconeCerto tamanho={14} /> : <IconeErrado tamanho={14} />}</span>
                 <span className={styles.quem}>{l.nome}</span>
-                <span className={styles.texto}>“{respostaLegivel(dados, l.texto)}”</span>
+                <span className={styles.texto}>{l.tempo ? 'Tempo esgotado' : `“${respostaLegivel(dados, l.texto)}”`}</span>
                 <time>{hora(l.em)}</time>
                 {l.penalidade && (
                   <small className={styles.efeito}>

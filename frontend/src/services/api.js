@@ -236,6 +236,13 @@ export const api = {
   anotarCifra: (id, unidade, letra) => requisicao(`/puzzles/${id}/tabela`, { method: 'PUT', body: { unidade, letra } }),
   destravarPuzzle: (id, usuarioId = null) => requisicao(`/puzzles/${id}/destravar`, { method: 'POST', body: { usuarioId } }),
   reiniciarPuzzle: (id) => requisicao(`/puzzles/${id}/reiniciar`, { method: 'POST' }),
+  // Dicas: o mestre libera/esconde e abre o teste; o resultado do teste (rolado no site ou digitado pelo mestre)
+  liberarDica: (id, dicaId, liberada = true) => requisicao(`/puzzles/${id}/dicas/${dicaId}`, { method: 'POST', body: { liberada } }),
+  abrirTesteDeDicas: (id, aberto) => requisicao(`/puzzles/${id}/teste`, { method: 'POST', body: { aberto } }),
+  testarDicas: (id, corpo) => requisicao(`/puzzles/${id}/testar`, { method: 'POST', body: corpo }),
+  // Relógio regressivo: iniciar | pausar | zerar | mais; "acabou" = esta tela viu chegar a zero
+  tempoDoPuzzle: (id, acao, minutos) => requisicao(`/puzzles/${id}/tempo`, { method: 'POST', body: { acao, minutos } }),
+  tempoAcabou: (id) => requisicao(`/puzzles/${id}/tempo/acabou`, { method: 'POST' }),
   // Lado negativo: o que esta conta deve descontar nos agentes dela, e "vou aplicar" (vale uma vez)
   penalidadesDePuzzle: (campanhaId) => requisicao(`/campanhas/${campanhaId}/puzzles/penalidades`),
   aplicarPenalidade: (puzzleId, penalidadeId, fichaId) =>

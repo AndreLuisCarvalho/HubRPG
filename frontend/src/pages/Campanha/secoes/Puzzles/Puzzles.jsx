@@ -133,6 +133,7 @@ export default function Puzzles({ campanha }) {
               <MesaPuzzle
                 key={atual.id}
                 puzzle={atual}
+                campanha={campanha}
                 mestre={mestre}
                 onMudou={trocar}
                 onEditar={() => setForm(atual)}
