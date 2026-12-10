@@ -230,6 +230,8 @@ export const api = {
   excluirPuzzle: (id) => requisicao(`/puzzles/${id}`, { method: 'DELETE' }),
   // { certo, puzzle, penalidade } · teste = o mestre experimentando (não conta nada)
   tentarPuzzle: (id, resposta, teste = false) => requisicao(`/puzzles/${id}/tentar`, { method: 'POST', body: { resposta, teste } }),
+  // Girar ao vivo (cadeado/relógio do grupo): só repassa a posição para as outras telas
+  girarPuzzle: (campanhaId, id, posicao) => requisicao(`/campanhas/${campanhaId}/puzzles/${id}/girar`, { method: 'PUT', body: { posicao } }),
   destravarPuzzle: (id, usuarioId = null) => requisicao(`/puzzles/${id}/destravar`, { method: 'POST', body: { usuarioId } }),
   reiniciarPuzzle: (id) => requisicao(`/puzzles/${id}/reiniciar`, { method: 'POST' }),
   // Lado negativo: o que esta conta deve descontar nos agentes dela, e "vou aplicar" (vale uma vez)

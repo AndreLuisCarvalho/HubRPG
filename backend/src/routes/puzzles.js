@@ -177,6 +177,33 @@ router.post('/puzzles/:id/tentar', async (req, res) => {
   res.json({ certo, puzzle: ver(req, await buscar(p.id)), penalidade: entrada.penalidade ?? null });
 });
 
+/*
+ * Girar ao vivo (cadeado e relógio, no modo do grupo): o jogador gira e a tela dos outros gira junto.
+ * Nada fica salvo nem conta como tentativa; o servidor só repassa a posição pelo Ably.
+ * posicao: [2, 3, 5, 5] (rodinhas) ou { h, m } (ponteiros).
+ */
+function posicaoValida(p) {
+  if (Array.isArray(p)) return p.length >= 1 && p.length <= 6 && p.every((n) => Number.isInteger(n) && n >= 0 && n < 60);
+  return p && Number.isInteger(p.h) && p.h >= 1 && p.h <= 12 && Number.isInteger(p.m) && p.m >= 0 && p.m < 60;
+}
+
+router.put('/campanhas/:campanhaId/puzzles/:id/girar', async (req, res) => {
+  const p = await buscar(req.params.id);
+  if (!p || p.campanha_id !== req.campanhaId) return res.status(404).json({ erro: 'Puzzle não encontrado' });
+  const d = lerJson(p.dados);
+  if (!ehMestre(req) && !d.liberado) return res.status(404).json({ erro: 'Puzzle não encontrado' });
+  const posicao = req.body?.posicao;
+  if (!posicaoValida(posicao)) return res.status(400).json({ erro: 'Posição inválida' });
+  if (d.modo === 'individual' || lerEstado(p).resolvido) return res.status(204).end();   // cada um gira o seu
+  const { h, m } = posicao;
+  await publicar(req.campanhaId, {
+    tabela: 'puzzle-girando', id: p.id, origem: req.get('x-origem') ?? null,
+    posicao: Array.isArray(posicao) ? posicao : { h, m },
+    quem: { usuarioId: req.usuario.id, nome: req.usuario.nome || 'Alguém' },
+  });
+  res.status(204).end();
+});
+
 // Mestre destrava: zera os erros (de uma conta, no individual; sem conta = de todos)
 router.post('/puzzles/:id/destravar', soMestre, async (req, res) => {
   const p = await buscar(req.params.id);
