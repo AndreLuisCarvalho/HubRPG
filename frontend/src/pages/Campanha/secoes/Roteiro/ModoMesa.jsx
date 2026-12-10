@@ -28,6 +28,21 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
   const [mapasDaSessao, setMapasDaSessao] = useState(null);   // { sessao, mapas }
   const temporizador = useRef(null);
   const pendente = useRef(null);
+  // Puzzles ligados às cenas desta missão (atalho: abrir e liberar)
+  const [puzzles, setPuzzles] = useState([]);
+  useEffect(() => {
+    api.listarPuzzles(campanhaId)
+      .then((lista) => setPuzzles(lista.filter((p) => p.dados.ligacao?.missaoId === missao.id)))
+      .catch(() => {});
+  }, [campanhaId, missao.id]);
+  async function liberarPuzzle(p) {
+    try {
+      const salvo = await api.atualizarPuzzle(p.id, { dados: { ...p.dados, liberado: !p.dados.liberado } });
+      setPuzzles((lista) => lista.map((x) => (x.id === salvo.id ? salvo : x)));
+    } catch (falha) {
+      onErro(falha.message);
+    }
+  }
 
   function gravar() {
     const p = pendente.current;
@@ -53,7 +68,8 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
   const pistasDaCena = d.pistas.filter((p) => p.cenaId === cena?.id);
   const montados = d.confrontos.filter((c) => c.combateId);
   const combatesDaCena = montados.filter((c) => c.cenaId === cena?.id);
-  const pistasSoltas = d.pistas.filter((p) => !d.cenas.some((c) => c.id === p.cenaId));
+  const puzzlesDaCena = puzzles.filter((p) => cena && String(p.dados.ligacao?.cenaId) === String(cena.id));
+  const pistasSoltas =d.pistas.filter((p) => !d.cenas.some((c) => c.id === p.cenaId));
   const totalAchadas = d.pistas.filter((p) => encontradas.has(p.id)).length;
 
   const alternarPista = (id) => mudarMesa((m) => ({
@@ -246,6 +262,24 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
                       <Link key={c.id} to={`../combate?abrir=${c.combateId}`} className={styles.combate}>✸ {c.nome || `Combate ${n + 1}`}</Link>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {puzzlesDaCena.length > 0 && (
+                <div className={styles.bloco}>
+                  <h3>Puzzles desta cena</h3>
+                  <ul className={styles.puzzlesCena}>
+                    {puzzlesDaCena.map((p) => (
+                      <li key={p.id}>
+                        <b>{p.nome}</b>
+                        <small>{p.estado.resolvido ? 'Resolvido' : p.dados.liberado ? 'Com o grupo' : 'Rascunho'}</small>
+                        {!p.estado.resolvido && (
+                          <button type="button" onClick={() => liberarPuzzle(p)}>{p.dados.liberado ? 'Esconder' : 'Liberar'}</button>
+                        )}
+                        <Link to={`../puzzles?abrir=${p.id}`}>Abrir</Link>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
 

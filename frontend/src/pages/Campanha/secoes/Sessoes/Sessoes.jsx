@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Modal from '../../../../components/Modal/Modal';
 import { api } from '../../../../services/api';
 import { useAoMudar } from '../../../../services/tempoReal';
@@ -47,6 +48,12 @@ export default function Sessoes({ campanha }) {
       .catch(() => {});
     return () => { efeito.ativo = false; };
   }, [campanha.id]);
+
+  // Puzzles resolvidos (ou que esgotaram o tempo) em cada sessão: o registro fica no próprio puzzle
+  const [puzzles, setPuzzles] = useState([]);
+  const carregarPuzzles = () => api.listarPuzzles(campanha.id).then((l) => setPuzzles(l.filter((p) => p.estado.registro))).catch(() => {});
+  useEffect(() => { carregarPuzzles(); }, [campanha.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useAoMudar(campanha.id, ['puzzles'], carregarPuzzles, { esperar: false });
 
   useEffect(() => {
     carregarRelatorios();
@@ -159,6 +166,7 @@ export default function Sessoes({ campanha }) {
                 sessao={s}
                 marcada={futuras.includes(s)}
                 combates={combates.filter((c) => c.sessao_id === s.id)}
+                puzzles={puzzles.filter((p) => p.estado.registro.sessaoId === s.id)}
                 onLerCombate={setLendo}
                 podeEditar={campanha.papel === 'mestre'}
                 onEditar={() => setEditando(s.id)}
@@ -196,7 +204,7 @@ export default function Sessoes({ campanha }) {
   );
 }
 
-function CartaoSessao({ sessao, marcada, combates, onLerCombate, podeEditar, onEditar, onExcluir, mapasBloco }) {
+function CartaoSessao({ sessao, marcada, combates, puzzles = [], onLerCombate, podeEditar, onEditar, onExcluir, mapasBloco }) {
   const [verNotas, setVerNotas] = useState(false);
 
   return (
@@ -230,6 +238,24 @@ function CartaoSessao({ sessao, marcada, combates, onLerCombate, podeEditar, onE
                 </li>
               );
             })}
+          </ul>
+        </div>
+      )}
+
+      {/* Puzzles da sessão: o que foi resolvido (ou esgotou o tempo) nela */}
+      {puzzles.length > 0 && (
+        <div className={styles.combates}>
+          <span className={styles.numero}>Puzzles</span>
+          <ul>
+            {puzzles.map((p) => (
+              <li key={p.id}>
+                <Link to={`../puzzles?abrir=${p.id}`}>
+                  <b>{p.nome}</b>
+                  <small>{p.estado.registro.texto.replace(`${p.nome}: `, '')}</small>
+                  <span>Abrir →</span>
+                </Link>
+              </li>
+            ))}
           </ul>
         </div>
       )}

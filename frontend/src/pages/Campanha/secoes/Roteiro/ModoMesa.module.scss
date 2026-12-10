@@ -306,3 +306,41 @@ $ouro: #d9a54a;
     button { position: absolute; top: 4px; right: 2px; border: 0; background: none; color: var(--texto-suave); cursor: pointer; }
   }
 }
+
+// Puzzles ligados à cena aberta: abrir e liberar
+.puzzlesCena {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--borda);
+    border-left: 3px solid var(--cor);
+    border-radius: 3px;
+  }
+
+  b { flex: 1 1 auto; font-weight: 600; }
+  small { font-size: 0.74rem; color: var(--texto-suave); }
+
+  button,
+  a {
+    padding: 4px 10px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: none;
+    color: var(--texto);
+    @include fonte-ficha;
+    font-size: 0.72rem;
+    text-decoration: none;
+    cursor: pointer;
+
+    &:hover { border-color: var(--cor); }
+  }
+}

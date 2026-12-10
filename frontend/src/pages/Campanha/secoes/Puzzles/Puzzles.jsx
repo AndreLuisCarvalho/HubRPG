@@ -23,6 +23,13 @@ export default function Puzzles({ campanha }) {
   const [aberto, setAberto] = useState(null);   // id do puzzle na mesa
   const [form, setForm] = useState(null);       // puzzle sendo montado/editado
   const [erro, setErro] = useState('');
+  // Mestre: as cenas do Roteiro, para o selo "Missão · Cena" na lista
+  const [cenas, setCenas] = useState({});
+  useEffect(() => {
+    if (!mestre) return;
+    api.listarMissoes(campanha.id).then((missoes) => setCenas(Object.fromEntries(missoes.flatMap((m) => (m.dados.cenas ?? [])
+      .map((c, n) => [`${m.id}:${c.id}`, `${m.nome} · ${c.nome || `Cena ${n + 1}`}`]))))).catch(() => {});
+  }, [mestre, campanha.id]);
 
   useEffect(() => {
     const efeito = { ativo: true };
@@ -121,6 +128,9 @@ export default function Puzzles({ campanha }) {
                     <small>
                       {nomeDoTipo(p.dados.tipo)} · {MODOS[p.dados.modo]?.nome ?? 'Do grupo'}
                     </small>
+                    {p.dados.ligacao && cenas[`${p.dados.ligacao.missaoId}:${p.dados.ligacao.cenaId}`] && (
+                      <small className={styles.seloCena}>{cenas[`${p.dados.ligacao.missaoId}:${p.dados.ligacao.cenaId}`]}</small>
+                    )}
                     <span className={`${styles.situacao} ${styles[s.id]}`}>{s.nome}</span>
                   </button>
                 </li>
@@ -154,7 +164,7 @@ export default function Puzzles({ campanha }) {
         classeCaixa={styles.caixa}
         titulo={form?.id ? 'Editar puzzle' : 'Novo puzzle'}
       >
-        {form && <FormPuzzle key={form.id ?? 'novo'} inicial={form} onSalvar={salvar} onCancelar={() => setForm(null)} />}
+        {form && <FormPuzzle key={form.id ?? 'novo'} campanhaId={campanha.id} inicial={form} onSalvar={salvar} onCancelar={() => setForm(null)} />}
       </Modal>
     </section>
   );

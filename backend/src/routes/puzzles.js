@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { db } from '../db.js';
 import { ehMestre, soMestre } from '../permissoes.js';
 import { publicar } from '../tempoReal.js';
+import { darRecompensas, registrarNaSessao, textoDoRegistro } from '../puzzleRecompensas.js';
 
 /*
  * Puzzles da campanha (aba Puzzles).
@@ -79,7 +80,8 @@ function paraJogador(p, usuarioId) {
   const d = lerJson(p.dados);
   if (!d.liberado) return null;
   const e = lerEstado(p);
-  const { resposta: _r, variacoes: _v, notaMestre: _n, textoFinal, ...visivel } = d;
+  // A recompensa e a cena ligada são do mestre (o jogador só vê o que ganhou, depois de resolver)
+  const { resposta: _r, variacoes: _v, notaMestre: _n, recompensas: _rc, ligacao: _l, textoFinal, ...visivel } = d;
   // Cifra: o segredo (deslocamento, que símbolo é cada letra) nunca vai para o jogador
   if (visivel.cifra) {
     const { segredo: _s, ...cifra } = visivel.cifra;
@@ -105,6 +107,8 @@ function paraJogador(p, usuarioId) {
       },
       cronometro: cronometroParaTela(d, e),
       travadoPorTempo: Boolean(e.travadoPorTempo),
+      recompensas: e.resolvido ? (e.recompensas ?? []).map(({ oculto: _o, ...r }) => r) : [],
+      registro: e.registro ?? null,
       // Cifra: a tabela de anotação (do grupo, ou a minha no modo individual)
       ...(d.tipo === 'cifra' && { tabela: individual ? (e.tabelas?.[usuarioId] ?? {}) : (e.tabela ?? {}) }),
       resolvido: e.resolvido,
@@ -174,7 +178,7 @@ const agentesDoGrupo = async (campanhaId) => (await db.all(
  *   'avisa' = só mostra "Tempo esgotado" · 'trava' = ninguém tenta mais · 'negativo' = trava e o grupo sofre
  * o lado negativo do puzzle. Muda "e" e devolve true só na vez em que acabou.
  */
-async function esgotarSeAcabou(campanhaId, d, e) {
+async function esgotarSeAcabou(campanhaId, d, e, nomeDoPuzzle) {
   const c = e.cronometro;
   if (e.resolvido || !minutosDe(d) || !c?.rodando || c.esgotado || Date.now() < c.ate) return false;
   e.cronometro = { rodando: false, restante: 0, esgotado: true };
@@ -197,6 +201,8 @@ async function esgotarSeAcabou(campanhaId, d, e) {
     entrada.penalidade = { texto: penalidade.texto, recurso, quantidade, alvo: 'grupo' };
   }
   e.log = [...e.log, entrada].slice(-LIMITE_LOG);
+  const como = e.travadoPorTempo ? 'o tempo acabou e travou' : 'o tempo acabou';
+  e.registro = await registrarNaSessao(campanhaId, `${nomeDoPuzzle}: ${textoDoRegistro(d, e, como)}`) ?? e.registro ?? null;
   return true;
 }
 
@@ -225,7 +231,7 @@ router.post('/puzzles/:id/tentar', async (req, res) => {
   const usuarioId = req.usuario.id;
   if (e.resolvido) return res.status(409).json({ erro: 'Esse puzzle já foi resolvido' });
   // O tempo pode ter acabado sem nenhuma tela avisar (todo mundo com a aba fechada)
-  if (await esgotarSeAcabou(req.campanhaId, d, e)) {
+  if (await esgotarSeAcabou(req.campanhaId, d, e, p.nome)) {
     await db.run('UPDATE puzzles SET estado = ? WHERE id = ?', JSON.stringify(e), p.id);
     await avisar(req, p.id);
   }
@@ -266,6 +272,13 @@ router.post('/puzzles/:id/tentar', async (req, res) => {
   }
 
   e.log = [...e.log, entrada].slice(-LIMITE_LOG);
+  if (certo) {
+    // Resolveu: libera as recompensas na hora e anota na sessão
+    const { dadas, entregas } = await darRecompensas(req.campanhaId, d, usuarioId);
+    e.recompensas = dadas;
+    e.entregas = [...(e.entregas ?? []), ...entregas].slice(-30);
+    e.registro = await registrarNaSessao(req.campanhaId, `${p.nome}: ${textoDoRegistro(d, e, `resolvido por ${nome}`)}`) ?? e.registro ?? null;
+  }
   await db.run('UPDATE puzzles SET estado = ? WHERE id = ?', JSON.stringify(e), p.id);
   await avisar(req, p.id);
   res.json({ certo, puzzle: ver(req, await buscar(p.id)), penalidade: entrada.penalidade ?? null });
@@ -347,7 +360,15 @@ router.post('/puzzles/:id/destravar', soMestre, async (req, res) => {
 router.post('/puzzles/:id/reiniciar', soMestre, async (req, res) => {
   const p = await buscar(req.params.id);
   if (!p || p.campanha_id !== req.campanhaId) return res.status(404).json({ erro: 'Puzzle não encontrado' });
-  await db.run('UPDATE puzzles SET estado = ? WHERE id = ?', JSON.stringify(estadoVazio()), p.id);
+  // O que ainda não chegou nas fichas (lado negativo, item ganho) e o registro da sessão continuam
+  const e = lerEstado(p);
+  const novo = {
+    ...estadoVazio(),
+    penalidades: (e.penalidades ?? []).filter((x) => x.pendentes?.length),
+    entregas: (e.entregas ?? []).filter((x) => x.pendente),
+    registro: e.registro ?? null,
+  };
+  await db.run('UPDATE puzzles SET estado = ? WHERE id = ?', JSON.stringify(novo), p.id);
   await avisar(req, p.id);
   res.json(paraMestre(await buscar(p.id)));
 });
@@ -493,7 +514,7 @@ router.post('/puzzles/:id/tempo/acabou', async (req, res) => {
   const d = lerJson(p.dados);
   if (!ehMestre(req) && !d.liberado) return res.status(404).json(PUZZLE_SUMIU);
   const e = lerEstado(p);
-  if (await esgotarSeAcabou(req.campanhaId, d, e)) {
+  if (await esgotarSeAcabou(req.campanhaId, d, e, p.nome)) {
     // Só grava se ninguém fez antes (várias telas chegam a zero juntas)
     const { changes } = await db.run('UPDATE puzzles SET estado = ? WHERE id = ? AND estado = ?', JSON.stringify(e), p.id, p.estado);
     if (changes) await avisar(req, p.id);
@@ -519,6 +540,54 @@ router.get('/campanhas/:campanhaId/puzzles/penalidades', async (req, res) => {
     }
   }
   res.json(lista);
+});
+
+/*
+ * Itens ganhos em puzzle que ESTA tela deve pôr na ficha (agentes da conta):
+ * [{ puzzleId, puzzle, entregaId, fichaId, item: { id, nome, dados } }]
+ */
+router.get('/campanhas/:campanhaId/puzzles/entregas', async (req, res) => {
+  const minhas = new Set(await agentesDe(req.campanhaId, req.usuario.id));
+  if (!minhas.size) return res.json([]);
+  const lista = [];
+  for (const p of await db.all('SELECT id, nome, estado FROM puzzles WHERE campanha_id = ?', req.campanhaId)) {
+    for (const en of lerEstado(p).entregas ?? []) {
+      if (!en.pendente || !minhas.has(en.fichaId)) continue;
+      const item = await db.get('SELECT id, nome, dados FROM itens WHERE id = ? AND campanha_id = ?', en.itemId, req.campanhaId);
+      if (item) lista.push({ puzzleId: p.id, puzzle: p.nome, entregaId: en.id, fichaId: en.fichaId, item: { ...item, dados: lerJson(item.dados) } });
+    }
+  }
+  res.json(lista);
+});
+
+/*
+ * "Vou pôr na ficha": { fichaId, dono: { fichaId, nome, uid, ataqueId } } (o dono que a tela montou).
+ * Marca a entrega como feita (uma vez só) e o item fica com o agente no catálogo.
+ * { aplicar: false } = outra tela já fez, ou o item foi parar com outro agente.
+ */
+router.post('/puzzles/:id/entregas/:entregaId/aplicar', async (req, res) => {
+  const p = await buscar(req.params.id);
+  if (!p || p.campanha_id !== req.campanhaId) return res.status(404).json(PUZZLE_SUMIU);
+  const fichaId = Number(req.body?.fichaId);
+  const ficha = await db.get('SELECT nome, dono_id FROM fichas WHERE id = ? AND campanha_id = ?', fichaId, req.campanhaId);
+  if (!ficha || ficha.dono_id !== req.usuario.id) return res.status(403).json({ erro: 'Esse agente não é seu' });
+  const dono = req.body?.dono ?? {};
+  if (Number(dono.fichaId) !== fichaId || !String(dono.uid ?? '').trim()) return res.status(400).json({ erro: 'Entrega inválida' });
+
+  const e = lerEstado(p);
+  const en = (e.entregas ?? []).find((x) => x.id === req.params.entregaId);
+  if (!en || !en.pendente || en.fichaId !== fichaId) return res.json({ aplicar: false });
+  en.pendente = false;
+  const { changes } = await db.run('UPDATE puzzles SET estado = ? WHERE id = ? AND estado = ?', JSON.stringify(e), p.id, p.estado);
+  if (!changes) return res.json({ aplicar: false });
+
+  const item = await db.get('SELECT dados FROM itens WHERE id = ? AND campanha_id = ?', en.itemId, req.campanhaId);
+  const idd = item && lerJson(item.dados);
+  if (!item || idd.dono) return res.json({ aplicar: false });
+  const novoDono = { fichaId, nome: ficha.nome, uid: String(dono.uid).slice(0, 40), ataqueId: dono.ataqueId ? String(dono.ataqueId).slice(0, 60) : null };
+  await db.run('UPDATE itens SET dados = ? WHERE id = ?', JSON.stringify({ ...idd, dono: novoDono }), en.itemId);
+  await publicar(req.campanhaId, { tabela: 'itens', id: en.itemId, acao: 'mudou', origem: null });
+  res.json({ aplicar: true });
 });
 
 // "Vou aplicar": tira a ficha das pendentes. Só vale uma vez ({ aplicar: false } = outra tela já aplicou)

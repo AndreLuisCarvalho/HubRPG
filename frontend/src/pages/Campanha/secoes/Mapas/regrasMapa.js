@@ -31,6 +31,7 @@ export const TIPOS_LINK = {
   item: 'Item',
   ficha: 'Ficha (NPC, agente, monstro)',
   sessao: 'Sessão',
+  puzzle: 'Puzzle',
 };
 
 export const MAPA_NOVO = {

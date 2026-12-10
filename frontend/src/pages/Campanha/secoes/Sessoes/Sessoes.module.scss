@@ -246,7 +246,8 @@
     list-style: none;
   }
 
-  button {
+  button,
+  a {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -260,6 +261,7 @@
     color: var(--texto);
     font: inherit;
     text-align: left;
+    text-decoration: none;
     cursor: pointer;
 
     b { font-weight: 600; }
