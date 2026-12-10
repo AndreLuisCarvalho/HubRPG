@@ -78,8 +78,9 @@ export default function MenuCampanha({ campanha }) {
     <nav className={`${styles.menu} ${aberto ? styles.aberto : ''} ${recolhido ? styles.recolhido : ''}`} data-recolhido={recolhido || undefined}>
       <div className={styles.topo}>
         <div className={styles.linhaTopo}>
-          <Link to="/" className={styles.voltar} title="Voltar ao menu (Esc)">
-            ←<span className={styles.textoVoltar}> Menu <kbd>Esc</kbd></span>
+          {/* Início da campanha (Visão geral); o Esc faz o mesmo */}
+          <Link to={base} className={styles.voltar} title="Início da campanha: Visão geral (Esc)" onClick={() => setAberto(false)}>
+            ←<span className={styles.textoVoltar}> Início <kbd>Esc</kbd></span>
           </Link>
           <button
             type="button"
@@ -93,10 +94,17 @@ export default function MenuCampanha({ campanha }) {
           </button>
         </div>
 
-        <header className={styles.cabecalho}>
+        {/* Tocar no nome da campanha: volta para a escolha de campanhas */}
+        <Link to="/" className={styles.cabecalho} title="Trocar de campanha">
           <span className={styles.sistema}>{campanha.sistema || 'Sistema livre'}</span>
           <span className={styles.nome}>{campanha.nome}</span>
-        </header>
+          <span className={styles.trocar}>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 8h13l-3-3M20 16H7l3 3" />
+            </svg>
+            Trocar de campanha
+          </span>
+        </Link>
 
         <button
           type="button"

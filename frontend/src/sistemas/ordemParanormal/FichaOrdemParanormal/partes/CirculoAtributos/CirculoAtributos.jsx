@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRolagem } from '../../../../../components/Dados/rolagem';
 import { ATRIBUTOS, ATRIBUTO_MAX, ATRIBUTO_MIN, ESTAGIOS, NEX } from '../../../modelo';
 import { formulaDoAtributo, pedidoAtributo } from '../../../rolagens';
@@ -26,6 +26,7 @@ const VOLTA_NEX = 2 * Math.PI * RAIO_NEX;
 // estagio (sobrevivente): o núcleo mostra o estágio (1–5) no lugar do NEX
 export default function CirculoAtributos({ atributos = {}, feridos = {}, onAlterar, nex = 5, onAlterarNex, estagio, onAlterarEstagio }) {
   const [editando, setEditando] = useState(false);
+  const [escolhendo, setEscolhendo] = useState(false);   // grade de NEX/estágio aberta
   const { rolar } = useRolagem();
 
   function alterar(id, delta) {
@@ -42,9 +43,9 @@ export default function CirculoAtributos({ atributos = {}, feridos = {}, onAlter
           <polygon points={ESTRELA} className={styles.estrela} />
         </svg>
 
-        {/* Núcleo = NEX (ou estágio). O select invisível por cima abre a lista ao clicar */}
+        {/* Núcleo = NEX (ou estágio). Tocar abre a grade de escolha (no meio do círculo) */}
         {estagio ? (
-          <label className={styles.nucleo} title="Mudar estágio">
+          <button type="button" className={styles.nucleo} title="Mudar estágio" onClick={() => setEscolhendo(true)} aria-haspopup="dialog" aria-expanded={escolhendo}>
             <svg viewBox="0 0 100 100" aria-hidden="true">
               <circle className={styles.trilho} cx="50" cy="50" r={RAIO_NEX} />
               <circle
@@ -58,12 +59,9 @@ export default function CirculoAtributos({ atributos = {}, feridos = {}, onAlter
               <b>{estagio}</b>
               <small>Estágio</small>
             </span>
-            <select value={estagio} onChange={(e) => onAlterarEstagio(Number(e.target.value))} aria-label="Estágio">
-              {ESTAGIOS.map((n) => <option key={n} value={n}>Estágio {n}</option>)}
-            </select>
-          </label>
+          </button>
         ) : (
-        <label className={styles.nucleo} title="Mudar NEX">
+        <button type="button" className={styles.nucleo} title="Mudar NEX" onClick={() => setEscolhendo(true)} aria-haspopup="dialog" aria-expanded={escolhendo}>
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <circle className={styles.trilho} cx="50" cy="50" r={RAIO_NEX} />
             <circle
@@ -77,10 +75,17 @@ export default function CirculoAtributos({ atributos = {}, feridos = {}, onAlter
             <b>{nex}%</b>
             <small>NEX</small>
           </span>
-          <select value={nex} onChange={(e) => onAlterarNex(Number(e.target.value))} aria-label="NEX">
-            {NEX.map((n) => <option key={n} value={n}>{n}%</option>)}
-          </select>
-        </label>
+        </button>
+        )}
+
+        {escolhendo && (
+          <EscolherNivel
+            titulo={estagio ? 'Estágio' : 'NEX'}
+            opcoes={estagio ? ESTAGIOS.map((n) => ({ valor: n, rotulo: String(n) })) : NEX.map((n) => ({ valor: n, rotulo: `${n}%` }))}
+            atual={estagio ?? nex}
+            onEscolher={(v) => { setEscolhendo(false); if (estagio) onAlterarEstagio(v); else onAlterarNex(v); }}
+            onFechar={() => setEscolhendo(false)}
+          />
         )}
 
         {ORDEM.map((id, i) => {
@@ -124,6 +129,37 @@ export default function CirculoAtributos({ atributos = {}, feridos = {}, onAlter
         >
           {editando ? '✓' : '✎'}
         </button>
+      </div>
+    </div>
+  );
+}
+/** Grade de escolha do NEX (ou estágio), aberta no meio do círculo; fecha ao tocar fora ou com Esc */
+function EscolherNivel({ titulo, opcoes, atual, onEscolher, onFechar }) {
+  const caixa = useRef(null);
+  useEffect(() => {
+    const fora = (e) => { if (!caixa.current?.contains(e.target)) onFechar(); };
+    const tecla = (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();   // o Esc fecha só a grade (não volta ao menu da campanha)
+      onFechar();
+    };
+    document.addEventListener('pointerdown', fora);
+    document.addEventListener('keydown', tecla);
+    caixa.current?.querySelector('[aria-checked="true"]')?.focus();
+    return () => {
+      document.removeEventListener('pointerdown', fora);
+      document.removeEventListener('keydown', tecla);
+    };
+  }, [onFechar]);
+  return (
+    <div ref={caixa} className={styles.escolher} role="dialog" aria-label={`Escolher ${titulo}`}>
+      <span className={styles.tituloEscolher}>{titulo}</span>
+      <div className={styles.gradeNivel} role="radiogroup" aria-label={titulo} data-poucos={opcoes.length <= 6 || undefined}>
+        {opcoes.map((o) => (
+          <button key={o.valor} type="button" role="radio" aria-checked={o.valor === atual} onClick={() => onEscolher(o.valor)}>
+            {o.rotulo}
+          </button>
+        ))}
       </div>
     </div>
   );

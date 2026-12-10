@@ -107,11 +107,11 @@ export default function Agente({ ficha, onAlterarDados, onAlterarFicha, classNam
     { id: 'defesa', rotulo: 'Defesa', valor: calcularDefesa(dados), destaque: true, dica: 'Defesa = 10 + AGI + proteção + escudo + outros' },
     {
       id: 'esquiva', rotulo: 'Esquiva', valor: esquiva,
-      dica: esquiva === null ? 'Precisa de Reflexos treinado' : 'Reação: Defesa + bônus de Reflexos contra um ataque',
+      dica: 'Reação: Defesa + bônus de Reflexos contra um ataque (regra da mesa: todos podem, mesmo sem treino)',
     },
     {
       id: 'bloqueio', rotulo: 'Bloqueio', valor: bloqueio === null ? null : <><small>RD</small>{bloqueio}</>,
-      dica: bloqueio === null ? 'Precisa de Fortitude treinado' : 'Reação contra corpo a corpo: reduz o dano no bônus de Fortitude',
+      dica: 'Reação contra corpo a corpo: reduz o dano no bônus de Fortitude (regra da mesa: todos podem, mesmo sem treino)',
     },
     { id: 'esforco', rotulo: 'PE/turno', valor: limitePePorTurno(dados), dica: 'Limite de PE gastos por turno' },
     { id: 'deslocamento', rotulo: 'Desloc.', valor: `${desl.metros}m`, dica: `${desl.quadrados} quadrados` },
