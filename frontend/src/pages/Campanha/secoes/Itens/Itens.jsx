@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Modal from '../../../../components/Modal/Modal';
 import Seletor from '../../../../components/Seletor/Seletor';
 import { useRolagem } from '../../../../components/Dados/rolagem';
@@ -12,6 +12,8 @@ import { pedidoDano } from '../../../../sistemas/ordemParanormal/rolagens';
 import CartaItem from './CartaItem';
 import DoLivro from './DoLivro';
 import FormItem from './FormItem';
+import { detalhesDoLeque, FormLeque, LequeAberto, MonteDeCartas } from './Leques';
+import useArrastarCartas from './useArrastarCartas';
 import { pedidoDeAbrir } from '../../visao';
 import styles from './Itens.module.scss';
 import { confirmar } from '../../../../components/Confirmar/Confirmar';
@@ -24,11 +26,17 @@ const normalizar = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase
  */
 export default function Itens({ campanha }) {
   const [itens, setItens] = useState(null);
+  const itensRef = useRef(itens);
+  itensRef.current = itens;
+  const [leques, setLeques] = useState([]);
+  const [lequeAberto, setLequeAberto] = useState(null);   // id do leque aberto em arco
+  const [missoes, setMissoes] = useState([]);   // para nomear as cenas (só o mestre)
   const [sessoes, setSessoes] = useState([]);
   const [agentes, setAgentes] = useState([]);
   const [erro, setErro] = useState('');
   const [tipo, setTipo] = useState('todos');
   const [busca, setBusca] = useState('');
+  const [sessaoFiltro, setSessaoFiltro] = useState('');
   // { modo: 'ver' | 'editar' | 'novo' | 'livro', item }
   const [janela, setJanela] = useState(null);
   const temLivro = campanha.sistema_id === 'ordem-paranormal';
@@ -41,12 +49,22 @@ export default function Itens({ campanha }) {
       api.listarItens(campanha.id),
       api.listarSessoes(campanha.id).catch(() => []),
       api.listarFichas(campanha.id, 'jogador').catch(() => []),
+      api.listarLeques(campanha.id).catch(() => []),
+      mestre ? api.listarMissoes(campanha.id).catch(() => []) : Promise.resolve([]),
     ])
-      .then(([i, s, f]) => {
+      .then(([i, s, f, l, m]) => {
         if (!efeito.ativo) return;
         setItens(i);
         setSessoes(s);
         setAgentes(f);
+        setLeques(l);
+        setMissoes(m);
+        // ?leque=3 (vindo de uma cena do Roteiro): abre esse leque
+        const lequePedido = Number(new URLSearchParams(window.location.search).get('leque'));
+        if (lequePedido && l.some((x) => x.id === lequePedido)) {
+          setLequeAberto(lequePedido);
+          window.history.replaceState(window.history.state, '', window.location.pathname);
+        }
         // ?abrir=7 (vindo de um pino do mapa): abre a carta desse item
         const pedido = pedidoDeAbrir();
         const alvo = i.find((x) => x.id === pedido);
@@ -57,9 +75,12 @@ export default function Itens({ campanha }) {
   }, [campanha.id]);
 
   // Tempo real: item novo, liberado ou entregue a um agente (espera fechar a carta aberta)
-  useAoMudar(campanha.id, ['itens', 'fichas'], (eventos) => {
+  useAoMudar(campanha.id, ['itens', 'fichas', 'leques'], (eventos) => {
     const tudo = eventos.some((e) => e.tabela === '*');
-    if (tudo || eventos.some((e) => e.tabela === 'itens')) api.listarItens(campanha.id).then(setItens).catch(() => {});
+    if (tudo || eventos.some((e) => e.tabela === 'itens' || e.tabela === 'leques')) {
+      api.listarItens(campanha.id).then(setItens).catch(() => {});
+      api.listarLeques(campanha.id).then(setLeques).catch(() => {});
+    }
     if (tudo || eventos.some((e) => e.tabela === 'fichas')) api.listarFichas(campanha.id, 'jogador').then(setAgentes).catch(() => {});
   });
 
@@ -100,15 +121,122 @@ export default function Itens({ campanha }) {
       await api.excluirItem(item.id);
       setItens((lista) => lista.filter((i) => i.id !== item.id));
       fechar();
+      if (lequeDe(item)) await desfazerSeSobrar(lequeDe(item), item.id);
     } catch (e) {
       setErro(e.message);
     }
   }
 
+  /* ---------- Leques (montes de cartas) ---------- */
+  const lequeDe = (item) => {
+    const id = item?.dados.lequeId;
+    return id && leques.some((l) => l.id === id) ? id : null;
+  };
+  const moverPara = (item, lequeId) => salvar({ ...item, dados: { ...item.dados, lequeId } });
+
+  // Um leque com uma carta só (ou nenhuma) deixa de existir: a carta que sobrou volta para a mesa
+  async function desfazerSeSobrar(lequeId, semItemId) {
+    const restantes = (itensRef.current ?? []).filter((i) => i.dados.lequeId === lequeId && i.id !== semItemId);
+    if (restantes.length > 1) return;
+    for (const i of restantes) await moverPara(i, null);
+    await api.excluirLeque(lequeId).catch(() => {});
+    setLeques((lista) => lista.filter((l) => l.id !== lequeId));
+    setLequeAberto((aberto) => (aberto === lequeId ? null : aberto));
+  }
+
+  async function desfazerLeque(lequeId) {
+    const leque = leques.find((l) => l.id === lequeId);
+    if (!(await confirmar({ titulo: 'Desfazer o leque?', texto: `As cartas de “${leque?.nome || 'leque sem nome'}” voltam soltas para a mesa.`, confirmar: 'Desfazer' }))) return;
+    try {
+      for (const i of (itensRef.current ?? []).filter((x) => x.dados.lequeId === lequeId)) await moverPara(i, null);
+      await api.excluirLeque(lequeId);
+      setLeques((lista) => lista.filter((l) => l.id !== lequeId));
+      setLequeAberto(null);
+    } catch (e) {
+      setErro(e.message);
+    }
+  }
+
+  async function salvarLeque(leque) {
+    const salvo = await api.atualizarLeque(leque.id, leque);
+    setLeques((lista) => lista.map((l) => (l.id === salvo.id ? salvo : l)));
+    fechar();
+  }
+
+  // Soltou uma carta arrastada: sobre outra (novo leque), sobre um monte (entra nele) ou fora do leque aberto (sai)
+  async function soltarCarta(id, alvo, origem) {
+    const item = (itensRef.current ?? []).find((i) => i.id === id);
+    if (!item) return;
+    const antigo = lequeDe(item);
+    try {
+      setErro('');
+      if (origem === 'leque') {
+        if (alvo?.startsWith('item:')) return;   // soltou sobre outra carta do leque: fica nele
+        await moverPara(item, null);
+        if (antigo) await desfazerSeSobrar(antigo, item.id);
+        return;
+      }
+      if (!alvo) return;
+      const [tipoAlvo, idAlvo] = alvo.split(':');
+      if (tipoAlvo === 'leque') {
+        const lequeId = Number(idAlvo);
+        if (lequeId === antigo) return;
+        await moverPara(item, lequeId);
+        if (antigo) await desfazerSeSobrar(antigo, item.id);
+        return;
+      }
+      if (tipoAlvo !== 'item') return;
+      const outro = (itensRef.current ?? []).find((i) => i.id === Number(idAlvo));
+      if (!outro) return;
+      const novo = await api.criarLeque(campanha.id, {
+        nome: '', dados: { cena: null, sessaoId: outro.dados.sessaoId ?? item.dados.sessaoId ?? null },
+      });
+      setLeques((lista) => [...lista, novo]);
+      await moverPara(outro, novo.id);
+      await moverPara(item, novo.id);
+      if (antigo) await desfazerSeSobrar(antigo, item.id);
+      setJanela({ modo: 'leque', leque: novo, novo: true });
+    } catch (e) {
+      setErro(`Não foi possível mexer no leque: ${e.message}`);
+    }
+  }
+  const arrasto = useArrastarCartas({ ativo: mestre, onSoltar: soltarCarta });
+
+  const cenas = missoes.flatMap((m) => (m.dados.cenas ?? []).map((c, n) => ({
+    valor: `${m.id}:${c.id}`, rotulo: c.nome || `Cena ${n + 1}`, detalhe: m.nome,
+  })));
+  const detalhesDe = (leque) => detalhesDoLeque(leque, { sessoes, cenas });
+
   const termo = normalizar(busca.trim());
+  const sessaoDe = (i) => i.dados.sessaoId ?? leques.find((l) => l.id === lequeDe(i))?.dados.sessaoId ?? null;
+  const lequeCombina = (id) => {
+    const l = leques.find((x) => x.id === id);
+    return Boolean(termo && l && normalizar(l.nome ?? '').includes(termo));
+  };
   const visiveis = (itens ?? []).filter((i) =>
-    (tipo === 'todos' || i.dados.tipo === tipo) && (!termo || normalizar(i.nome).includes(termo)));
+    (tipo === 'todos' || i.dados.tipo === tipo)
+    && (!sessaoFiltro || String(sessaoDe(i)) === sessaoFiltro)
+    && (!termo || normalizar(i.nome).includes(termo) || lequeCombina(lequeDe(i))));
   const tiposUsados = Object.entries(TIPOS_DE_ITEM).filter(([id]) => itens?.some((i) => i.dados.tipo === id));
+  const sessoesUsadas = sessoes.filter((s) => (itens ?? []).some((i) => sessaoDe(i) === s.id));
+
+  // A mesa: cartas soltas e montes, na ordem em que aparecem (o monte entra no lugar da 1ª carta dele)
+  const mesa = [];
+  const montes = new Map();
+  for (const item of visiveis) {
+    const lequeId = lequeDe(item);
+    if (!lequeId) { mesa.push({ item }); continue; }
+    if (!montes.has(lequeId)) {
+      const monte = { leque: leques.find((l) => l.id === lequeId), itens: [] };
+      montes.set(lequeId, monte);
+      mesa.push(monte);
+    }
+    montes.get(lequeId).itens.push(item);
+  }
+  // No leque aberto vão todas as cartas dele que a conta vê (não só as do filtro)
+  const aberto = leques.find((l) => l.id === lequeAberto);
+  const cartasDoAberto = aberto ? (itens ?? []).filter((i) => lequeDe(i) === aberto.id) : [];
+  const voando = arrasto.atual?.origem === 'mesa' ? arrasto.atual : null;
 
   return (
     <section className={styles.pagina}>
@@ -148,6 +276,15 @@ export default function Itens({ campanha }) {
             placeholder="Buscar item…"
             aria-label="Buscar item"
           />
+          {sessoesUsadas.length > 0 && (
+            <Seletor
+              className={styles.filtroSessao}
+              valor={sessaoFiltro}
+              rotulo="Filtrar por sessão"
+              opcoes={[{ valor: '', rotulo: 'Todas as sessões' }, ...sessoesUsadas.map((s) => ({ valor: String(s.id), rotulo: `Sessão ${s.numero}`, detalhe: s.titulo }))]}
+              onMudar={setSessaoFiltro}
+            />
+          )}
         </div>
       )}
 
@@ -155,13 +292,49 @@ export default function Itens({ campanha }) {
         <p className={styles.vazio}>Nenhum item ainda. Crie o primeiro ou traga um do livro.</p>
       )}
 
+      {mestre && itens?.length > 1 && !leques.length && (
+        <p className={styles.dica}>Arraste uma carta sobre outra para juntar as duas num leque.</p>
+      )}
+
       <ul className={styles.cartas}>
-        {visiveis.map((item) => (
-          <li key={item.id}>
-            <CartaItem item={item} onAbrir={() => setJanela({ modo: 'ver', item })} />
+        {mesa.map((entrada) => (entrada.leque ? (
+          <li key={`leque-${entrada.leque.id}`}>
+            <MonteDeCartas
+              leque={entrada.leque}
+              itens={entrada.itens}
+              detalhes={detalhesDe(entrada.leque)}
+              sobre={voando?.sobre === `leque:${entrada.leque.id}`}
+              onAbrir={() => setLequeAberto(entrada.leque.id)}
+            />
           </li>
-        ))}
+        ) : (
+          <li
+            key={entrada.item.id}
+            className={styles.cartaSolta}
+            data-alvo={`item:${entrada.item.id}`}
+            data-voando={voando?.id === entrada.item.id || undefined}
+            data-sobre={voando && voando.sobre === `item:${entrada.item.id}` ? true : undefined}
+            style={voando?.id === entrada.item.id ? { transform: `translate(${voando.dx}px, ${voando.dy}px) rotate(-3deg)` } : undefined}
+            {...arrasto.pegar(entrada.item.id, 'mesa')}
+          >
+            <CartaItem item={entrada.item} onAbrir={() => setJanela({ modo: 'ver', item: entrada.item })} />
+          </li>
+        )))}
       </ul>
+
+      {aberto && cartasDoAberto.length > 0 && (
+        <LequeAberto
+          leque={aberto}
+          itens={cartasDoAberto}
+          detalhes={detalhesDe(aberto)}
+          mestre={mestre}
+          arrasto={arrasto}
+          onAbrirCarta={(item) => setJanela({ modo: 'ver', item })}
+          onFechar={() => setLequeAberto(null)}
+          onEditar={() => setJanela({ modo: 'leque', leque: aberto })}
+          onDesfazer={() => desfazerLeque(aberto.id)}
+        />
+      )}
 
       {/* Uma janela só: trocar de "livro" para "novo" (ou "ver" para "editar") não fecha e reabre */}
       <Modal
@@ -170,8 +343,18 @@ export default function Itens({ campanha }) {
         largura={{ ver: '760px', livro: '620px' }[janela?.modo] ?? '820px'}
         classeCaixa={styles.caixa}
         sobretitulo={janela?.modo === 'ver' ? 'Item da campanha' : undefined}
-        titulo={{ novo: 'Novo item', editar: 'Editar item', livro: 'Trazer do livro' }[janela?.modo]}
+        titulo={{ novo: 'Novo item', editar: 'Editar item', livro: 'Trazer do livro', leque: janela?.novo ? 'Novo leque' : 'Editar leque' }[janela?.modo]}
       >
+        {janela?.modo === 'leque' && (
+          <FormLeque
+            key={janela.leque.id}
+            inicial={janela.leque}
+            cenas={cenas}
+            sessoes={sessoes}
+            onCancelar={fechar}
+            onSalvar={salvarLeque}
+          />
+        )}
         {janela?.modo === 'ver' && (
           <DetalheItem
             item={janela.item}
@@ -232,6 +415,10 @@ function DetalheItem({ item, sessoes, agentes, mestre, onLiberar, onEntregar, on
 
       <div className={styles.painel}>
         <h2 className={styles.nomeDetalhe}>{item.nome}</h2>
+
+        {/* A carta mostra só o começo; aqui vai o texto inteiro */}
+        {dados.descricao && <p className={styles.descricaoDetalhe}>{dados.descricao}</p>}
+        {dados.paranormal?.custo && <p className={styles.custoDetalhe}>Custo: {dados.paranormal.custo}</p>}
 
         <dl className={styles.fatos}>
           <div>

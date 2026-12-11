@@ -44,6 +44,28 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
     }
   }
 
+  // Leques de itens ligados às cenas desta missão (atalho: liberar as cartas e abrir o leque)
+  const [leques, setLeques] = useState([]);
+  const [itensDosLeques, setItensDosLeques] = useState([]);
+  useEffect(() => {
+    Promise.all([api.listarLeques(campanhaId), api.listarItens(campanhaId)])
+      .then(([l, i]) => {
+        const daMissao = l.filter((x) => x.dados.cena?.missaoId === missao.id);
+        setLeques(daMissao);
+        setItensDosLeques(i.filter((item) => daMissao.some((x) => x.id === item.dados.lequeId)));
+      })
+      .catch(() => {});
+  }, [campanhaId, missao.id]);
+  async function liberarLeque(leque, liberar) {
+    try {
+      const doLeque = itensDosLeques.filter((i) => i.dados.lequeId === leque.id && Boolean(i.dados.liberado) !== liberar);
+      const salvos = await Promise.all(doLeque.map((i) => api.atualizarItem(i.id, { ...i, dados: { ...i.dados, liberado: liberar } })));
+      setItensDosLeques((lista) => lista.map((i) => salvos.find((s) => s.id === i.id) ?? i));
+    } catch (falha) {
+      onErro(falha.message);
+    }
+  }
+
   function gravar() {
     const p = pendente.current;
     if (!p) return;
@@ -69,6 +91,7 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
   const montados = d.confrontos.filter((c) => c.combateId);
   const combatesDaCena = montados.filter((c) => c.cenaId === cena?.id);
   const puzzlesDaCena = puzzles.filter((p) => cena && String(p.dados.ligacao?.cenaId) === String(cena.id));
+  const lequesDaCena = leques.filter((l) => cena && String(l.dados.cena?.cenaId) === String(cena.id));
   const pistasSoltas =d.pistas.filter((p) => !d.cenas.some((c) => c.id === p.cenaId));
   const totalAchadas = d.pistas.filter((p) => encontradas.has(p.id)).length;
 
@@ -279,6 +302,29 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
                         <Link to={`../puzzles?abrir=${p.id}`}>Abrir</Link>
                       </li>
                     ))}
+                  </ul>
+                </div>
+              )}
+
+              {lequesDaCena.length > 0 && (
+                <div className={styles.bloco}>
+                  <h3>Itens desta cena</h3>
+                  <ul className={styles.puzzlesCena}>
+                    {lequesDaCena.map((l) => {
+                      const cartas = itensDosLeques.filter((i) => i.dados.lequeId === l.id);
+                      const liberadas = cartas.filter((i) => i.dados.liberado).length;
+                      const todas = cartas.length > 0 && liberadas === cartas.length;
+                      return (
+                        <li key={l.id}>
+                          <b>{l.nome || 'Leque sem nome'}</b>
+                          <small>{cartas.length} {cartas.length === 1 ? 'carta' : 'cartas'} · {liberadas ? `${liberadas} com o grupo` : 'nenhuma liberada'}</small>
+                          {cartas.length > 0 && (
+                            <button type="button" onClick={() => liberarLeque(l, !todas)}>{todas ? 'Esconder' : 'Liberar'}</button>
+                          )}
+                          <Link to={`../itens?leque=${l.id}`}>Abrir</Link>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               )}

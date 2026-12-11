@@ -293,6 +293,16 @@ async function iniciar() {
     criado_em   TEXT DEFAULT CURRENT_TIMESTAMP
   )`);
 
+  // Leques de itens: cartas agrupadas num monte (aba Itens). "dados" = { cena: { missaoId, cenaId }, sessaoId };
+  // cada item do leque guarda dados.lequeId
+  await db.run(`CREATE TABLE IF NOT EXISTS leques (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    campanha_id INTEGER NOT NULL,
+    nome        TEXT NOT NULL DEFAULT '',
+    dados       TEXT NOT NULL DEFAULT '{}',
+    criado_em   TEXT DEFAULT CURRENT_TIMESTAMP
+  )`);
+
   // O som que o mestre está tocando para todos (id de um arquivo de áudio; null = nenhum)
   await adicionarColuna('campanhas', 'som_tocando', 'INTEGER');
   await adicionarColuna('campanhas', 'som_loop', 'INTEGER NOT NULL DEFAULT 0');   // 1 = repete até o mestre parar
@@ -346,7 +356,7 @@ async function iniciar() {
     ['arquivos', 'campanha_id'], ['itens', 'campanha_id'], ['notas', 'campanha_id'], ['personagens', 'campanha_id'],
     ['parentes', 'campanha_id'], ['parentes', 'ficha_id'], ['missoes', 'campanha_id'],
     ['pistas_do_grupo', 'campanha_id'], ['imagens_dado', 'ficha_id'], ['imagens_dado', 'usuario_id'],
-    ['puzzles', 'campanha_id'],
+    ['puzzles', 'campanha_id'], ['leques', 'campanha_id'],
   ];
   await db.lote(indices.map(([tabela, coluna]) => [`CREATE INDEX IF NOT EXISTS ${tabela}_${coluna} ON ${tabela} (${coluna})`]));
 }

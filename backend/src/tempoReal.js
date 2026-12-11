@@ -41,7 +41,7 @@ export async function publicar(campanhaId, evento) {
 /* ---------- O que mudou ---------- */
 // Tabelas cujas mudanças viram aviso, e a "chave de liberar" de cada uma
 // missoes: só o aviso (sem conteúdo); o quadro de investigação dos jogadores recarrega com ele
-const TABELAS = ['fichas', 'sessoes', 'itens', 'combates', 'arquivos', 'mapas', 'parentes', 'membros', 'campanhas', 'missoes', 'puzzles'];
+const TABELAS = ['fichas', 'sessoes', 'itens', 'combates', 'arquivos', 'mapas', 'parentes', 'membros', 'campanhas', 'missoes', 'puzzles', 'leques'];
 const LIBERAVEIS = {
   puzzles: { tipo: 'puzzle', liberado: (d) => Boolean(d.liberado) },
   itens: { tipo: 'item', liberado: (d) => Boolean(d.liberado) },

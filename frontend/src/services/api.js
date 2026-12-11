@@ -154,6 +154,13 @@ export const api = {
   atualizarItem: async (id, item) =>
     lerItem(await requisicao(`/itens/${id}`, { method: 'PUT', body: escreverItem(item) })),
   excluirItem: (id) => requisicao(`/itens/${id}`, { method: 'DELETE' }),
+  // Leques: montes de cartas (cada item guarda dados.lequeId)
+  listarLeques: async (campanhaId) => (await requisicao(`/campanhas/${campanhaId}/leques`)).map(lerItem),
+  criarLeque: async (campanhaId, leque) =>
+    lerItem(await requisicao(`/campanhas/${campanhaId}/leques`, { method: 'POST', body: escreverItem(leque) })),
+  atualizarLeque: async (id, leque) =>
+    lerItem(await requisicao(`/leques/${id}`, { method: 'PUT', body: escreverItem(leque) })),
+  excluirLeque: (id) => requisicao(`/leques/${id}`, { method: 'DELETE' }),
 
   // Arquivos: a lista vem sem o conteúdo (pesado); buscarArquivo traz tudo
   listarArquivos: async (campanhaId) => (await requisicao(`/campanhas/${campanhaId}/arquivos`)).map(lerItem),
