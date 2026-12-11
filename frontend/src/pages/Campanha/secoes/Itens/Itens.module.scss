@@ -138,6 +138,22 @@
   @include celular { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 }
 
+// Carta solta: o mestre arrasta sobre outra (vira leque) ou sobre um monte (entra nele)
+.cartaSolta {
+  position: relative;
+
+  &[data-voando] {
+    z-index: 30;
+    cursor: grabbing;
+    filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.6));
+  }
+
+  // Uma carta arrastada por cima: as duas vão virar um leque
+  &[data-sobre] > * { transform: translateY(-6px) scale(1.03); filter: drop-shadow(0 0 10px var(--cor)); }
+}
+
+.filtroSessao { min-width: 170px; }
+
 // O formulário é mais alto que a tela: a caixa do modal rola por dentro
 .caixa {
   max-height: calc(100dvh - 32px);
@@ -164,6 +180,22 @@
 }
 
 .nomeDetalhe { @include fonte-titulo; font-size: 1.6rem; line-height: 1.1; }
+
+// O texto inteiro do item (na carta vai só o começo)
+.descricaoDetalhe {
+  margin: 0;
+  color: var(--texto);
+  font-size: 0.95rem;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.custoDetalhe {
+  margin: 0;
+  color: var(--carimbo, #e76e6e);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
 
 .fatos {
   display: grid;

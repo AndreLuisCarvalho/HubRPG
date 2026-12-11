@@ -58,7 +58,7 @@ export default function CartaItem({ item, onAbrir, grande = false }) {
         </span>
 
         <span className={styles.papel}>
-          {dados.descricao || <i>Sem descrição.</i>}
+          <span className={styles.texto}>{dados.descricao || <i>Sem descrição.</i>}</span>
           {dados.paranormal?.custo && <small className={styles.custo}>Custo: {dados.paranormal.custo}</small>}
         </span>
 

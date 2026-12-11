@@ -1,0 +1,243 @@
+@use '../../../../styles/mixins' as *;
+
+/* ---------- O monte na mesa ---------- */
+.monte {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  // As cartas de trás: só a borda escura, um pouco giradas
+  .atras {
+    position: absolute;
+    inset: 0 0 auto;
+    aspect-ratio: 63 / 88;
+    border: 1px solid #6b5f4a;
+    border-radius: 16px;
+    background:
+      repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 6px),
+      #1d1a20;
+    box-shadow: inset 0 0 0 5px #16141a, inset 0 0 0 6px #4a4238, 0 6px 16px rgba(0, 0, 0, 0.45);
+    transition: transform 0.25s ease;
+
+    &:nth-child(1) { transform: translate(10px, 8px) rotate(5deg); }
+    &:nth-child(2) { transform: translate(-8px, 5px) rotate(-4deg); }
+  }
+
+  .cartaDoTopo {
+    position: relative;
+    display: block;
+    pointer-events: none;   // o clique é do monte inteiro
+    transition: transform 0.25s ease;
+  }
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    .atras:nth-child(1) { transform: translate(18px, 6px) rotate(9deg); }
+    .atras:nth-child(2) { transform: translate(-15px, 4px) rotate(-8deg); }
+    .cartaDoTopo { transform: translateY(-4px); }
+  }
+
+  // Uma carta arrastada por cima: o monte avisa que recebe
+  &[data-sobre] .cartaDoTopo { transform: translateY(-6px) scale(1.03); filter: drop-shadow(0 0 10px var(--cor)); }
+}
+
+// Nome do leque e quantas cartas, numa etiqueta presa embaixo
+.etiqueta {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  margin: -14px 10px 0;
+  padding: 7px 10px;
+  border: 1px solid #4a4238;
+  border-radius: 3px;
+  background: linear-gradient(#2a2620, #1c1a17);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+
+  b {
+    @include fonte-ficha;
+    font-size: 0.9rem;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    color: var(--texto-suave);
+    font-size: 0.74rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* ---------- O leque aberto (por cima de tudo) ---------- */
+.fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 16px;
+  background: rgba(8, 7, 9, 0.82);
+  backdrop-filter: blur(3px);
+  animation: aparecer 0.2s ease;
+  overscroll-behavior: contain;
+}
+
+.cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+  pointer-events: none;
+
+  > * { pointer-events: auto; }
+
+  small { @include sobretitulo; }
+
+  h2 {
+    margin: 2px 0 0;
+    @include fonte-titulo;
+    font-size: 1.5rem;
+  }
+
+  p {
+    margin: 4px 0 0;
+    color: var(--texto-suave);
+    font-size: 0.86rem;
+  }
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  button {
+    padding: 7px 12px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.4);
+    color: var(--texto);
+    @include fonte-ficha;
+    font-size: 0.78rem;
+    cursor: pointer;
+
+    &:hover { border-color: var(--texto-suave); }
+  }
+}
+
+// A mão: as cartas saem do mesmo ponto e se abrem em arco
+.mao {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+
+.naMao {
+  grid-area: 1 / 1;
+  width: var(--carta);
+  transform-origin: 50% 130%;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.3, 1.1);
+  animation: abrir 0.4s cubic-bezier(0.2, 0.8, 0.3, 1.1) var(--atraso) both;
+  touch-action: pan-y;
+
+  &:hover { z-index: 40 !important; }
+  &:hover:not([data-voando]) > * { transform: translateY(-18px); }
+  > * { transition: transform 0.2s ease; }
+
+  &[data-voando] {
+    transition: none;
+    animation: none;
+    cursor: grabbing;
+    filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.6));
+  }
+
+  &[data-sair] { opacity: 0.75; filter: drop-shadow(0 0 12px var(--carimbo, #e76e6e)); }
+}
+
+.dicaLeque {
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+@keyframes aparecer { from { opacity: 0; } }
+@keyframes abrir { from { transform: translateY(40px) rotate(0deg) scale(0.9); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fundo, .naMao { animation: none; }
+  .naMao, .monte .atras, .monte .cartaDoTopo { transition: none; }
+}
+
+/* ---------- Formulário do leque ---------- */
+.form {
+  display: grid;
+  gap: 14px;
+}
+
+.campo {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+
+  > span { @include rotulo-campo; }
+  > small { color: var(--texto-suave); font-size: 0.78rem; }
+
+  > input {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.3);
+    color: var(--texto);
+    font: inherit;
+
+    &:focus { outline: none; border-color: var(--cor); }
+  }
+}
+
+.botoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+
+  button {
+    padding: 8px 16px;
+    border-radius: 3px;
+    @include fonte-ficha;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+}
+
+.primario {
+  border: 1px solid var(--cor);
+  background: color-mix(in srgb, var(--cor) 25%, #121315);
+  color: var(--texto);
+
+  &:disabled { opacity: 0.6; cursor: default; }
+}
+
+.secundario {
+  border: 1px solid var(--borda);
+  background: none;
+  color: var(--texto-suave);
+
+  &:hover { color: var(--texto); }
+}

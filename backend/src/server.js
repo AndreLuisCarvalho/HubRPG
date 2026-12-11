@@ -167,6 +167,36 @@ app.use('/api', criarRotasDeItens({
   },
 }));
 
+// Leques: montes de cartas da aba Itens (cada item guarda dados.lequeId). O jogador vê o leque só se
+// enxerga ao menos uma carta dele (liberada ou com o agente dele), sem a cena ligada (segredo do mestre)
+app.use('/api', criarRotasDeItens({
+  tabela: 'leques',
+  campos: { nome: '', dados: '{}' },
+  ordem: 'id',
+  jogador: {
+    ler: async (leques, req) => {
+      const meus = new Set((await db.all(
+        'SELECT id FROM fichas WHERE campanha_id = ? AND dono_id = ?', req.campanhaId, req.usuario.id,
+      )).map((f) => f.id));
+      const comCartaVisivel = new Set();
+      for (const i of await db.all('SELECT dados FROM itens WHERE campanha_id = ?', req.campanhaId)) {
+        try {
+          const d = JSON.parse(i.dados || '{}');
+          if (d.lequeId && (d.liberado || meus.has(Number(d.dono?.fichaId)))) comCartaVisivel.add(Number(d.lequeId));
+        } catch { /* item com dados quebrados: ignora */ }
+      }
+      return leques.filter((l) => comCartaVisivel.has(l.id)).map((l) => {
+        try {
+          const { cena: _cena, ...d } = JSON.parse(l.dados || '{}');
+          return { ...l, dados: JSON.stringify(d) };
+        } catch {
+          return { ...l, dados: '{}' };
+        }
+      });
+    },
+  },
+}));
+
 // Combates: "dados" também vem em texto JSON (participantes, rodada, vez); sessao_id liga à sessão do dia
 // Jogadores veem e agem na luta (salvam o combate), mas não criam nem apagam
 app.use('/api', criarRotasDeItens({
