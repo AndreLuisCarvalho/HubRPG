@@ -346,7 +346,7 @@ export default function Itens({ campanha }) {
             data-alvo={`item:${entrada.item.id}`}
             data-voando={voando?.id === entrada.item.id || undefined}
             data-sobre={voando && voando.sobre === `item:${entrada.item.id}` ? true : undefined}
-            style={voando?.id === entrada.item.id ? { transform: `translate(${voando.dx}px, ${voando.dy}px) rotate(-3deg)` } : undefined}
+            style={voando?.id === entrada.item.id ? { transform: `translate(${voando.dx}px, ${voando.dy}px) rotate(-3deg) scale(1.04)` } : undefined}
             {...arrasto.pegar(entrada.item.id, 'mesa')}
           >
             <CartaItem item={entrada.item} onAbrir={() => setJanela({ modo: 'ver', item: entrada.item })} />
@@ -499,14 +499,17 @@ function DetalheItem({ item, sessoes, agentes, mestre, onLiberar, onEntregar, on
           {mestre && dono && <button type="button" className={styles.secundario} onClick={onRecolher}>Recolher ao cofre</button>}
           {mestre && <button type="button" className={styles.secundario} onClick={onEditar}>Editar</button>}
           {mestre && <button type="button" className={styles.perigo} onClick={onExcluir}>Apagar</button>}
+          {/* Na mesma linha (a janela cabe na tela sem rolar); o texto abre logo abaixo */}
+          {mestre && dados.notaMestre && (
+            <button type="button" className={styles.secundario} onClick={() => setVerNota((v) => !v)} aria-expanded={verNota}>
+              {verNota ? 'Esconder nota' : 'Nota do mestre'}
+            </button>
+          )}
         </div>
 
-        {mestre && dados.notaMestre && (
+        {mestre && dados.notaMestre && verNota && (
           <div className={styles.nota}>
-            <button type="button" className={styles.secundario} onClick={() => setVerNota((v) => !v)} aria-expanded={verNota}>
-              {verNota ? 'Esconder nota do mestre' : 'Nota do mestre'}
-            </button>
-            {verNota && <p>{dados.notaMestre}</p>}
+            <p>{dados.notaMestre}</p>
           </div>
         )}
 

@@ -30,6 +30,21 @@ export default function FormItem({ inicial, sessoes = [], onSalvar, onCancelar }
   const mudarParanormal = (campo, valor) =>
     setItem((i) => ({ ...i, dados: { ...i.dados, paranormal: { ...i.dados.paranormal, [campo]: valor } } }));
 
+  // Dano, Paranormal e "Mais" ficam recolhidos (abrir um fecha o outro): a janela cabe na tela sem rolar
+  const [aberta, setAberta] = useState(null);
+  const alternar = (id) => setAberta((a) => (a === id ? null : id));
+  const sessao = sessoes.find((s) => s.id === dados.sessaoId);
+  const resumoDano = [
+    (dados.danos ?? []).filter((d) => d.formula).map((d) => `${d.formula}${d.tipo ? ` ${d.tipo}` : ''}`).join(' + '),
+    dados.critico, dados.alcance,
+  ].filter(Boolean).join(' · ') || 'Não causa dano';
+  const resumoParanormal = [
+    ELEMENTOS[paranormal.elemento]?.nome, paranormal.amaldicoado && 'amaldiçoado', paranormal.custo && `custo: ${paranormal.custo}`,
+  ].filter(Boolean).join(' · ') || 'Item comum';
+  const resumoMais = [
+    sessao ? `Sessão ${sessao.numero}` : 'Achado: não registrado', dados.notaMestre?.trim() && 'com nota do mestre',
+  ].filter(Boolean).join(' · ');
+
   const opcoesSessao = [
     { valor: '', rotulo: 'Não registrar' },
     ...sessoes.map((s) => ({ valor: String(s.id), rotulo: `Sessão ${s.numero}`, detalhe: s.titulo })),
@@ -114,13 +129,12 @@ export default function FormItem({ inicial, sessoes = [], onSalvar, onCancelar }
           <textarea
             value={dados.descricao}
             onChange={(e) => mudar('descricao', e.target.value)}
-            rows={3}
+            rows={2}
             placeholder="O que o item é e o que ele faz. Aparece na carta."
           />
         </label>
 
-        <fieldset className={styles.grupo}>
-          <legend>Dano (se causar)</legend>
+        <Secao id="dano" titulo="Dano" resumo={resumoDano} aberta={aberta} onAlternar={alternar}>
           <EditorDano danos={dados.danos ?? []} onMudar={(danos) => mudar('danos', danos)} />
           <div className={styles.linha}>
             <label className={styles.campo}>
@@ -132,10 +146,9 @@ export default function FormItem({ inicial, sessoes = [], onSalvar, onCancelar }
               <input value={dados.alcance} onChange={(e) => mudar('alcance', e.target.value)} placeholder="Corpo a corpo" maxLength={20} />
             </label>
           </div>
-        </fieldset>
+        </Secao>
 
-        <fieldset className={styles.grupo}>
-          <legend>Paranormal</legend>
+        <Secao id="paranormal" titulo="Paranormal" resumo={resumoParanormal} aberta={aberta} onAlternar={alternar}>
           <div className={styles.linha}>
             <div className={styles.campo}>
               <span>Elemento</span>
@@ -155,27 +168,28 @@ export default function FormItem({ inicial, sessoes = [], onSalvar, onCancelar }
               maxLength={80}
             />
           </label>
-        </fieldset>
+        </Secao>
 
-        <div className={styles.campo}>
-          <span>Onde foi achado</span>
-          <Seletor
-            rotulo="Sessão em que foi achado"
-            valor={dados.sessaoId ? String(dados.sessaoId) : ''}
-            opcoes={opcoesSessao}
-            onMudar={(v) => mudar('sessaoId', v ? Number(v) : null)}
-          />
-        </div>
-
-        <label className={styles.campo}>
-          <span>Nota do mestre</span>
-          <textarea
-            value={dados.notaMestre}
-            onChange={(e) => mudar('notaMestre', e.target.value)}
-            rows={2}
-            placeholder="Segredos do item. Fica escondida até você abrir."
-          />
-        </label>
+        <Secao id="mais" titulo="Mais" resumo={resumoMais} aberta={aberta} onAlternar={alternar}>
+          <div className={styles.campo}>
+            <span>Onde foi achado</span>
+            <Seletor
+              rotulo="Sessão em que foi achado"
+              valor={dados.sessaoId ? String(dados.sessaoId) : ''}
+              opcoes={opcoesSessao}
+              onMudar={(v) => mudar('sessaoId', v ? Number(v) : null)}
+            />
+          </div>
+          <label className={styles.campo}>
+            <span>Nota do mestre</span>
+            <textarea
+              value={dados.notaMestre}
+              onChange={(e) => mudar('notaMestre', e.target.value)}
+              rows={2}
+              placeholder="Segredos do item. Fica escondida até você abrir."
+            />
+          </label>
+        </Secao>
 
         {erro && <p className="erro">{erro}</p>}
 
@@ -185,5 +199,20 @@ export default function FormItem({ inicial, sessoes = [], onSalvar, onCancelar }
         </div>
       </div>
     </form>
+  );
+}
+
+/** Uma parte do formulário que abre e fecha; fechada, mostra o resumo do que já foi preenchido */
+function Secao({ id, titulo, resumo, aberta, onAlternar, children }) {
+  const estaAberta = aberta === id;
+  return (
+    <section className={styles.secao} data-aberta={estaAberta || undefined}>
+      <button type="button" className={styles.cabecaSecao} onClick={() => onAlternar(id)} aria-expanded={estaAberta}>
+        <b>{titulo}</b>
+        <small>{resumo}</small>
+        <i aria-hidden="true">{estaAberta ? '▴' : '▾'}</i>
+      </button>
+      {estaAberta && <div className={styles.corpoSecao}>{children}</div>}
+    </section>
   );
 }

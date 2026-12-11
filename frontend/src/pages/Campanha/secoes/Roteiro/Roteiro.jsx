@@ -563,6 +563,7 @@ function EtapaConfronto({ d, mudar, campanha, fichas, jogadores, nomeMissao, onE
 
 function CartaoConfronto({ c, n, campo, onTirar, livro, cenas, campanha, fichas, jogadores, nomeMissao, onErro }) {
   const [montando, setMontando] = useState(false);
+  const [avisoMontar, setAvisoMontar] = useState('');
   const monstrosDoLivro = livro ? Object.values(livro).sort((a, b) => a.nome.localeCompare(b.nome)) : [];
 
   async function montarCombate() {
@@ -578,8 +579,26 @@ function CartaoConfronto({ c, n, campo, onTirar, livro, cenas, campanha, fichas,
         if (m) participantes = [...participantes, ...copiasDoLivro(m, Math.max(1, Number(qtd) || 1), participantes)];
       }
       const nome = c.nome.trim() || `${nomeMissao} · Confronto ${n + 1}`;
+      setAvisoMontar('');
+      // Já montado e ainda em preparação: atualiza o MESMO combate (agentes e ameaças de agora).
+      // Começado, encerrado ou apagado: monta um novo e avisa (o antigo fica como está).
+      const antigo = c.combateId ? await api.buscarCombate(c.combateId).catch(() => null) : null;
+      if (antigo && antigo.dados.estado === 'preparando') {
+        // Quem já estava (mesma ficha, sem ser cópia) mantém a iniciativa que já rolou
+        const rolada = new Map((antigo.dados.participantes ?? [])
+          .filter((p) => p.fichaId && !p.copia && p.iniciativa != null)
+          .map((p) => [p.fichaId, p]));
+        const comIniciativa = participantes.map((p) => {
+          const ja = !p.copia && rolada.get(p.fichaId);
+          return ja ? { ...p, iniciativa: ja.iniciativa, ...(ja.iniRolagem && { iniRolagem: ja.iniRolagem }) } : p;
+        });
+        await api.atualizarCombate(antigo.id, { nome, dados: { ...antigo.dados, participantes: comIniciativa } });
+        setAvisoMontar('Combate atualizado com os agentes e as ameaças de agora.');
+        return;
+      }
       const combate = await api.criarCombate(campanha.id, { nome, sessao_id: null, dados: { ...COMBATE_NOVO, participantes } });
       campo('combateId', combate.id);
+      if (antigo) setAvisoMontar('O combate anterior já tinha começado: este é um novo, em preparação. O anterior continua na tela Combate.');
     } catch (e) {
       onErro(`Não foi possível montar o combate: ${e.message}`);
     } finally {
@@ -656,9 +675,9 @@ function CartaoConfronto({ c, n, campo, onTirar, livro, cenas, campanha, fichas,
       <div className={styles.montar}>
         {c.combateId ? (
           <>
-            <span>✓ Combate montado (em preparação, com os agentes e as ameaças).</span>
+            <span>{avisoMontar || '✓ Combate montado (em preparação, com os agentes e as ameaças).'}</span>
             <Link to={`../combate?abrir=${c.combateId}`} className={styles.abrirCombate}>Abrir no Combate</Link>
-            <button type="button" className={styles.miniBotao} onClick={montarCombate} disabled={montando}>Montar de novo</button>
+            <button type="button" className={styles.miniBotao} onClick={montarCombate} disabled={montando} title="Atualiza o mesmo combate (se ainda estiver em preparação) com os agentes e as ameaças de agora">{montando ? 'Montando…' : 'Montar de novo'}</button>
           </>
         ) : (
           <button type="button" className={styles.seguir} onClick={montarCombate} disabled={montando || c.fichas.length + c.livro.length === 0}>
