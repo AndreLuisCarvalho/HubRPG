@@ -18,13 +18,14 @@ export default function useArrastarCartas({ ativo, onSoltar }) {
   const soltar = useRef(onSoltar);
   soltar.current = onSoltar;
 
-  // No toque, enquanto arrasta, a página não rola
+  // No toque, com a carta pega, a página não rola. O bloqueio fica registrado desde o início (não só
+  // depois de pegar): o celular ignora um bloqueio que chega com o dedo já no meio do gesto
   useEffect(() => {
-    if (!atual) return undefined;
-    const travar = (e) => e.preventDefault();
+    if (!ativo) return undefined;
+    const travar = (e) => { if (gesto.current?.arrastando && e.cancelable) e.preventDefault(); };
     document.addEventListener('touchmove', travar, { passive: false });
     return () => document.removeEventListener('touchmove', travar);
-  }, [Boolean(atual)]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ativo]);
 
   // Saiu da tela no meio de um gesto: para de ouvir a janela
   useEffect(() => () => gesto.current?.parar?.(), []);
@@ -41,7 +42,9 @@ export default function useArrastarCartas({ ativo, onSoltar }) {
 
   function comecar(g) {
     g.arrastando = true;
-    setAtual({ id: g.id, origem: g.origem, dx: 0, dy: 0, sobre: null });
+    // No celular: um toque de vibração avisa que a carta foi pega (ela também cresce um pouco)
+    if (g.toque) navigator.vibrate?.(15);
+    setAtual({ id: g.id, origem: g.origem, dx: 0, dy: 0, sobre: null, toque: g.toque });
   }
 
   function terminar() {
@@ -69,7 +72,7 @@ export default function useArrastarCartas({ ativo, onSoltar }) {
       if (longe < DISTANCIA) return;
       comecar(g);
     }
-    setAtual({ id: g.id, origem: g.origem, dx, dy, sobre: alvoEm(e.clientX, e.clientY, g.id) });
+    setAtual({ id: g.id, origem: g.origem, dx, dy, sobre: alvoEm(e.clientX, e.clientY, g.id), toque: g.toque });
   }
 
   function largar(e) {
