@@ -26,8 +26,9 @@
     box-shadow: inset 0 0 0 5px #16141a, inset 0 0 0 6px #4a4238, 0 6px 16px rgba(0, 0, 0, 0.45);
     transition: transform 0.25s ease;
 
-    &:nth-child(1) { transform: translate(10px, 8px) rotate(5deg); }
-    &:nth-child(2) { transform: translate(-8px, 5px) rotate(-4deg); }
+    // Um pouco menores que a de cima: giradas, as pontas ficam dentro da coluna (a lista corta o que sai)
+    &:nth-child(1) { transform: translate(3px, 6px) rotate(4deg) scale(0.93); }
+    &:nth-child(2) { transform: translate(-3px, 4px) rotate(-3.5deg) scale(0.93); }
   }
 
   .cartaDoTopo {
@@ -40,8 +41,8 @@
   &:hover,
   &:focus-visible {
     outline: none;
-    .atras:nth-child(1) { transform: translate(18px, 6px) rotate(9deg); }
-    .atras:nth-child(2) { transform: translate(-15px, 4px) rotate(-8deg); }
+    .atras:nth-child(1) { transform: translate(3px, 4px) rotate(5.5deg) scale(0.93); }
+    .atras:nth-child(2) { transform: translate(-3px, 3px) rotate(-5deg) scale(0.93); }
     .cartaDoTopo { transform: translateY(-4px); }
   }
 

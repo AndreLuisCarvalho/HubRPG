@@ -26,6 +26,9 @@ export default function useArrastarCartas({ ativo, onSoltar }) {
     return () => document.removeEventListener('touchmove', travar);
   }, [Boolean(atual)]);   // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Saiu da tela no meio de um gesto: para de ouvir a janela
+  useEffect(() => () => gesto.current?.parar?.(), []);
+
   // O alvo embaixo do dedo/mouse (fora a própria carta)
   function alvoEm(x, y, id) {
     for (const el of document.elementsFromPoint(x, y)) {
@@ -38,16 +41,49 @@ export default function useArrastarCartas({ ativo, onSoltar }) {
 
   function comecar(g) {
     g.arrastando = true;
-    try { g.el.setPointerCapture(g.pointerId); } catch { /* o ponteiro já saiu */ }
     setAtual({ id: g.id, origem: g.origem, dx: 0, dy: 0, sobre: null });
   }
 
   function terminar() {
     const g = gesto.current;
     clearTimeout(g?.espera);
+    g?.parar?.();
     gesto.current = null;
     setAtual(null);
     return g;
+  }
+
+  // Os movimentos são ouvidos na janela inteira (sem "capturar" o ponteiro na carta, para o clique
+  // normal continuar abrindo a carta): um movimento rápido que sai da carta não se perde
+  function mover(e) {
+    const g = gesto.current;
+    if (!g || g.pointerId !== e.pointerId) return;
+    const dx = e.clientX - g.x0;
+    const dy = e.clientY - g.y0;
+    if (!g.arrastando) {
+      const longe = Math.hypot(dx, dy);
+      if (g.toque) {
+        if (longe > TREMIDA) terminar();   // é rolagem
+        return;
+      }
+      if (longe < DISTANCIA) return;
+      comecar(g);
+    }
+    setAtual({ id: g.id, origem: g.origem, dx, dy, sobre: alvoEm(e.clientX, e.clientY, g.id) });
+  }
+
+  function largar(e) {
+    const g = gesto.current;
+    if (!g || g.pointerId !== e.pointerId) return;
+    const arrastou = g.arrastando;
+    const alvo = arrastou ? alvoEm(e.clientX, e.clientY, g.id) : null;
+    terminar();
+    if (!arrastou) return;
+    // O clique que vem logo depois do arrasto não abre carta nenhuma
+    const engolir = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+    window.addEventListener('click', engolir, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener('click', engolir, { capture: true }), 0);
+    soltar.current?.(g.id, alvo, g.origem);
   }
 
   function pegar(id, origem) {
@@ -55,41 +91,22 @@ export default function useArrastarCartas({ ativo, onSoltar }) {
     return {
       onPointerDown: (e) => {
         if (e.button !== 0 && e.pointerType === 'mouse') return;
-        const g = { id, origem, x0: e.clientX, y0: e.clientY, pointerId: e.pointerId, el: e.currentTarget, toque: e.pointerType !== 'mouse', arrastando: false };
+        if (gesto.current) terminar();
+        const g = { id, origem, x0: e.clientX, y0: e.clientY, pointerId: e.pointerId, toque: e.pointerType !== 'mouse', arrastando: false };
+        const cancelar = (ev) => { if (ev.pointerId === g.pointerId && gesto.current === g) terminar(); };
+        window.addEventListener('pointermove', mover);
+        window.addEventListener('pointerup', largar);
+        window.addEventListener('pointercancel', cancelar);
+        g.parar = () => {
+          window.removeEventListener('pointermove', mover);
+          window.removeEventListener('pointerup', largar);
+          window.removeEventListener('pointercancel', cancelar);
+        };
         gesto.current = g;
         if (g.toque) g.espera = setTimeout(() => gesto.current === g && comecar(g), SEGURAR);
       },
-      onPointerMove: (e) => {
-        const g = gesto.current;
-        if (!g || g.pointerId !== e.pointerId) return;
-        const dx = e.clientX - g.x0;
-        const dy = e.clientY - g.y0;
-        if (!g.arrastando) {
-          const longe = Math.hypot(dx, dy);
-          if (g.toque) {
-            if (longe > TREMIDA) terminar();   // é rolagem
-            return;
-          }
-          if (longe < DISTANCIA) return;
-          comecar(g);
-        }
-        setAtual({ id: g.id, origem: g.origem, dx, dy, sobre: alvoEm(e.clientX, e.clientY, g.id) });
-      },
-      onPointerUp: (e) => {
-        const g = gesto.current;
-        if (!g || g.pointerId !== e.pointerId) return;
-        const arrastou = g.arrastando;
-        const alvo = arrastou ? alvoEm(e.clientX, e.clientY, g.id) : null;
-        terminar();
-        if (!arrastou) return;
-        // O clique que vem depois do arrasto não abre a carta
-        const engolir = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
-        g.el.addEventListener('click', engolir, { capture: true, once: true });
-        setTimeout(() => g.el.removeEventListener('click', engolir, { capture: true }), 0);
-        soltar.current?.(g.id, alvo, g.origem);
-      },
-      onPointerCancel: () => { if (gesto.current) terminar(); },
       onContextMenu: (e) => { if (gesto.current?.toque) e.preventDefault(); },   // segurar no celular não abre o menu
+      onDragStart: (e) => e.preventDefault(),   // nada de "arrastar imagem/texto" do navegador: quem arrasta é a carta
     };
   }
 

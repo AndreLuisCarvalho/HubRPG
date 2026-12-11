@@ -17,6 +17,17 @@
   font: inherit;
   text-align: left;
   transition: transform 0.25s ease;
+
+  // A carta é uma peça só: pegar pela imagem ou pelo texto arrasta a carta (não a imagem nem uma seleção)
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+
+  img, span, b, i, small, em {
+    -webkit-user-drag: none;
+  }
+
+  img { pointer-events: none; }
 }
 
 .corpo {
@@ -182,22 +193,20 @@ button.carta {
 }
 
 /* ---------- Ficha de papel com o texto ---------- */
-// Papel liso (sem pautas), com um leve tom envelhecido nas bordas
+// Texto direto na carta (sem caixa), como numa carta colecionável: claro e em itálico sobre o fundo escuro
 .papel {
   display: flex;
   flex-direction: column;
-  gap: 1.2cqw;
+  gap: 1.4cqw;
   min-height: 0;
-  padding: 2.6cqw 3.4cqw;
-  background:
-    radial-gradient(130% 120% at 50% 40%, transparent 55%, rgba(120, 90, 50, 0.16)),
-    var(--papel);
-  color: var(--tinta);
-  font-size: 4.1cqw;
-  line-height: 1.38;
+  padding: 1.6cqw 2.6cqw 1.2cqw;
+  color: #d8ccb0;
+  font-size: 4.2cqw;
+  font-style: italic;
+  line-height: 1.42;
   overflow: hidden;
 
-  i { opacity: 0.5; }
+  i { color: #8e8268; }   // "Sem descrição."
 }
 
 // O texto em até 2 linhas ("…" no fim; 1 quando tem custo); o resto aparece ao abrir a carta
@@ -209,21 +218,25 @@ button.carta {
   overflow-wrap: anywhere;
 }
 
+// Custo paranormal: um losango e o texto em vermelho, sem itálico
 .custo {
   margin-top: auto;
-  padding-top: 1cqw;
-  border-top: 1px dashed rgba(138, 22, 34, 0.35);
-  font-size: 3.4cqw;
+  font-size: 3.6cqw;
+  font-style: normal;
   font-weight: 600;
   line-height: 1.3;
-  color: #8a1622;
+  letter-spacing: 0.02em;
+  color: #d9707a;
+
+  &::before { content: '◆ '; font-size: 0.8em; }
 }
 
 .papel:has(.custo) .texto { -webkit-line-clamp: 1; }
 
 /* ---------- Rodapé de combate ---------- */
 .rodape {
-  padding: 0.6cqw 2cqw;
+  padding: 1.4cqw 2cqw 0.6cqw;
+  border-top: 1px solid #4a4238;   // separa o texto (sem caixa) do rodapé
   @include fonte-ficha;
   font-size: 4.8cqw;
   font-weight: 600;

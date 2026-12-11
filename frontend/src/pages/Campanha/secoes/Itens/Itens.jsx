@@ -121,84 +121,116 @@ export default function Itens({ campanha }) {
       await api.excluirItem(item.id);
       setItens((lista) => lista.filter((i) => i.id !== item.id));
       fechar();
-      if (lequeDe(item)) await desfazerSeSobrar(lequeDe(item), item.id);
+      if (lequeDe(item)) desfazerSeSobrar(lequeDe(item), item.id);
     } catch (e) {
       setErro(e.message);
     }
   }
 
   /* ---------- Leques (montes de cartas) ---------- */
+  // A mesa muda na hora; o servidor grava em seguida, numa fila (na ordem em que o mestre mexeu).
+  // Leque novo nasce com um id provisório (negativo) até o servidor devolver o de verdade.
   const lequeDe = (item) => {
     const id = item?.dados.lequeId;
     return id && leques.some((l) => l.id === id) ? id : null;
   };
-  const moverPara = (item, lequeId) => salvar({ ...item, dados: { ...item.dados, lequeId } });
+  const filaLeques = useRef(Promise.resolve());
+  const idsReais = useRef(new Map());   // provisório → id do servidor
+  const idReal = (id) => idsReais.current.get(id) ?? id;
+  const emFila = (tarefa) => {
+    filaLeques.current = filaLeques.current
+      .then(tarefa)
+      .catch((e) => setErro(`Não foi possível salvar o leque: ${e.message}`));
+    return filaLeques.current;
+  };
 
-  // Um leque com uma carta só (ou nenhuma) deixa de existir: a carta que sobrou volta para a mesa
-  async function desfazerSeSobrar(lequeId, semItemId) {
-    const restantes = (itensRef.current ?? []).filter((i) => i.dados.lequeId === lequeId && i.id !== semItemId);
-    if (restantes.length > 1) return;
-    for (const i of restantes) await moverPara(i, null);
-    await api.excluirLeque(lequeId).catch(() => {});
+  // Troca o leque de algumas cartas na tela (e no ref, para o resto do mesmo gesto já ver)
+  function trocarNaTela(ids, lequeId) {
+    const nova = (itensRef.current ?? []).map((i) => (ids.includes(i.id) ? { ...i, dados: { ...i.dados, lequeId } } : i));
+    itensRef.current = nova;
+    setItens(nova);
+  }
+  // Grava o leque das cartas (o que estiver na tela na hora de gravar)
+  const gravarCartas = (ids) => emFila(async () => {
+    for (const id of ids) {
+      const atual = (itensRef.current ?? []).find((i) => i.id === id);
+      if (!atual) continue;
+      const lequeId = atual.dados.lequeId ? idReal(atual.dados.lequeId) : null;
+      if (lequeId != null && lequeId < 0) continue;   // o leque ainda não existe no servidor
+      await api.atualizarItem(id, { ...atual, dados: { ...atual.dados, lequeId } });
+    }
+  });
+  const moverPara = (ids, lequeId) => { trocarNaTela(ids, lequeId); gravarCartas(ids); };
+
+  function tirarLequeDaTela(lequeId) {
     setLeques((lista) => lista.filter((l) => l.id !== lequeId));
     setLequeAberto((aberto) => (aberto === lequeId ? null : aberto));
+  }
+
+  // Um leque com uma carta só (ou nenhuma) deixa de existir: a carta que sobrou volta para a mesa
+  function desfazerSeSobrar(lequeId, semItemId) {
+    const restantes = (itensRef.current ?? []).filter((i) => i.dados.lequeId === lequeId && i.id !== semItemId).map((i) => i.id);
+    if (restantes.length > 1) return;
+    moverPara(restantes, null);
+    tirarLequeDaTela(lequeId);
+    emFila(() => api.excluirLeque(idReal(lequeId)).catch(() => {}));
   }
 
   async function desfazerLeque(lequeId) {
     const leque = leques.find((l) => l.id === lequeId);
     if (!(await confirmar({ titulo: 'Desfazer o leque?', texto: `As cartas de “${leque?.nome || 'leque sem nome'}” voltam soltas para a mesa.`, confirmar: 'Desfazer' }))) return;
-    try {
-      for (const i of (itensRef.current ?? []).filter((x) => x.dados.lequeId === lequeId)) await moverPara(i, null);
-      await api.excluirLeque(lequeId);
-      setLeques((lista) => lista.filter((l) => l.id !== lequeId));
-      setLequeAberto(null);
-    } catch (e) {
-      setErro(e.message);
-    }
+    moverPara((itensRef.current ?? []).filter((x) => x.dados.lequeId === lequeId).map((x) => x.id), null);
+    tirarLequeDaTela(lequeId);
+    emFila(() => api.excluirLeque(idReal(lequeId)));
   }
 
   async function salvarLeque(leque) {
-    const salvo = await api.atualizarLeque(leque.id, leque);
-    setLeques((lista) => lista.map((l) => (l.id === salvo.id ? salvo : l)));
+    await filaLeques.current;   // um leque recém-criado precisa do id de verdade antes
+    const id = idReal(leque.id);
+    const salvo = await api.atualizarLeque(id, { ...leque, id });
+    setLeques((lista) => lista.map((l) => (l.id === salvo.id || l.id === leque.id ? salvo : l)));
     fechar();
   }
 
   // Soltou uma carta arrastada: sobre outra (novo leque), sobre um monte (entra nele) ou fora do leque aberto (sai)
-  async function soltarCarta(id, alvo, origem) {
+  function soltarCarta(id, alvo, origem) {
     const item = (itensRef.current ?? []).find((i) => i.id === id);
     if (!item) return;
     const antigo = lequeDe(item);
-    try {
-      setErro('');
-      if (origem === 'leque') {
-        if (alvo?.startsWith('item:')) return;   // soltou sobre outra carta do leque: fica nele
-        await moverPara(item, null);
-        if (antigo) await desfazerSeSobrar(antigo, item.id);
-        return;
-      }
-      if (!alvo) return;
-      const [tipoAlvo, idAlvo] = alvo.split(':');
-      if (tipoAlvo === 'leque') {
-        const lequeId = Number(idAlvo);
-        if (lequeId === antigo) return;
-        await moverPara(item, lequeId);
-        if (antigo) await desfazerSeSobrar(antigo, item.id);
-        return;
-      }
-      if (tipoAlvo !== 'item') return;
-      const outro = (itensRef.current ?? []).find((i) => i.id === Number(idAlvo));
-      if (!outro) return;
-      const novo = await api.criarLeque(campanha.id, {
-        nome: '', dados: { cena: null, sessaoId: outro.dados.sessaoId ?? item.dados.sessaoId ?? null },
-      });
-      setLeques((lista) => [...lista, novo]);
-      await moverPara(outro, novo.id);
-      await moverPara(item, novo.id);
-      if (antigo) await desfazerSeSobrar(antigo, item.id);
-      setJanela({ modo: 'leque', leque: novo, novo: true });
-    } catch (e) {
-      setErro(`Não foi possível mexer no leque: ${e.message}`);
+    setErro('');
+    if (origem === 'leque') {
+      if (alvo?.startsWith('item:')) return;   // soltou sobre outra carta do leque: fica nele
+      moverPara([item.id], null);
+      if (antigo) desfazerSeSobrar(antigo, item.id);
+      return;
     }
+    if (!alvo) return;
+    const [tipoAlvo, idAlvo] = alvo.split(':');
+    if (tipoAlvo === 'leque') {
+      const lequeId = Number(idAlvo);
+      if (lequeId === antigo) return;
+      moverPara([item.id], lequeId);
+      if (antigo) desfazerSeSobrar(antigo, item.id);
+      return;
+    }
+    if (tipoAlvo !== 'item') return;
+    const outro = (itensRef.current ?? []).find((i) => i.id === Number(idAlvo));
+    if (!outro) return;
+    // O leque aparece já; o servidor cria em seguida e o id provisório vira o de verdade
+    const provisorio = -Date.now();
+    const leque = { id: provisorio, nome: '', dados: { cena: null, sessaoId: outro.dados.sessaoId ?? item.dados.sessaoId ?? null } };
+    setLeques((lista) => [...lista, leque]);
+    trocarNaTela([outro.id, item.id], provisorio);
+    if (antigo) desfazerSeSobrar(antigo, item.id);
+    setJanela({ modo: 'leque', leque, novo: true });
+    emFila(async () => {
+      const criado = await api.criarLeque(campanha.id, { nome: leque.nome, dados: leque.dados });
+      idsReais.current.set(provisorio, criado.id);
+      setLeques((lista) => lista.map((l) => (l.id === provisorio ? criado : l)));
+      trocarNaTela((itensRef.current ?? []).filter((i) => i.dados.lequeId === provisorio).map((i) => i.id), criado.id);
+      setLequeAberto((aberto) => (aberto === provisorio ? criado.id : aberto));
+    });
+    gravarCartas([outro.id, item.id]);
   }
   const arrasto = useArrastarCartas({ ativo: mestre, onSoltar: soltarCarta });
 

@@ -46,7 +46,7 @@ export default function CartaItem({ item, onAbrir, grande = false }) {
 
         <span className={styles.janela}>
           {dados.imagem
-            ? <img src={dados.imagem} alt="" />
+            ? <img src={dados.imagem} alt="" draggable={false} />
             : <span className={styles.simbolo} aria-hidden="true">{SIMBOLO[dados.tipo] ?? SIMBOLO.outro}</span>}
           <span className={styles.numero}>Evidência Nº {String(item.id ?? 0).padStart(4, '0')}</span>
           {dados.paranormal?.amaldicoado && <span className={styles.carimbo}>Amaldiçoado</span>}
