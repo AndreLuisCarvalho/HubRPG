@@ -237,7 +237,7 @@ export default function Combate({ campanha }) {
   };
 
   const item = (c) => (
-    <li key={c.id}>
+    <li key={c.id} className={styles.linhaCombate}>
       <button type="button" className={styles.itemCombate} onClick={() => setAbertoId(c.id)}>
         <span className={styles.selo} data-estado={c.dados.estado}>
           {{ preparando: 'Preparando', andamento: `Rodada ${c.dados.rodada}`, encerrado: 'Encerrado' }[c.dados.estado]}
@@ -245,6 +245,14 @@ export default function Combate({ campanha }) {
         <b>{c.nome}</b>
         <small>{nomeSessao(c.sessao_id)} · {c.dados.participantes?.length ?? 0} na luta</small>
       </button>
+      {/* Mestre: apagar direto da lista (pede confirmação; o dano já gravado nas fichas continua) */}
+      {visao === 'mestre' && (
+        <button type="button" className={styles.apagarCombate} onClick={() => excluir(c)} aria-label={`Apagar o combate ${c.nome}`} title="Apagar combate">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+          </svg>
+        </button>
+      )}
     </li>
   );
 
