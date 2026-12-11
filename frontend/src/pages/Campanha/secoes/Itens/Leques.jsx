@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Seletor from '../../../../components/Seletor/Seletor';
 import CartaItem from './CartaItem';
@@ -69,7 +69,13 @@ export function LequeAberto({ leque, itens, detalhes, mestre, arrasto, onAbrirCa
   const vaiSair = arrastando && !String(arrastando.sobre ?? '').startsWith('item:');
 
   return createPortal(
-    <div className={styles.fundo} data-barreira onClick={(e) => e.target === e.currentTarget && onFechar()} role="presentation">
+    <div
+      className={styles.fundo}
+      data-barreira
+      // Clicar em qualquer lugar fora das cartas e dos botões fecha o leque
+      onClick={(e) => { if (!e.target.closest('[data-alvo^="item:"], button')) onFechar(); }}
+      role="presentation"
+    >
       <header className={styles.cabeca}>
         <div>
           <small>Leque</small>
@@ -120,6 +126,12 @@ export function LequeAberto({ leque, itens, detalhes, mestre, arrasto, onAbrirCa
 /** Nome, cena e sessão do leque (logo depois de criar, e em "Editar leque") */
 export function FormLeque({ inicial, cenas, sessoes, onSalvar, onCancelar }) {
   const [nome, setNome] = useState(inicial.nome ?? '');
+  // A janela põe o foco no "Fechar" ao abrir: o nome recebe o foco logo depois (já dá para digitar)
+  const campoNome = useRef(null);
+  useEffect(() => {
+    const espera = setTimeout(() => campoNome.current?.focus(), 30);
+    return () => clearTimeout(espera);
+  }, []);
   const [cena, setCena] = useState(inicial.dados?.cena ? `${inicial.dados.cena.missaoId}:${inicial.dados.cena.cenaId}` : '');
   const [sessaoId, setSessaoId] = useState(inicial.dados?.sessaoId ? String(inicial.dados.sessaoId) : '');
   const [salvando, setSalvando] = useState(false);
@@ -149,7 +161,7 @@ export function FormLeque({ inicial, cenas, sessoes, onSalvar, onCancelar }) {
     <form className={styles.form} onSubmit={enviar}>
       <label className={styles.campo}>
         <span>Nome do leque</span>
-        <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Porão da igreja" maxLength={60} autoFocus />
+        <input ref={campoNome} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Porão da igreja" maxLength={60} />
       </label>
       <div className={styles.campo}>
         <span>Cena do Roteiro</span>
