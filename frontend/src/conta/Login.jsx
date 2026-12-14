@@ -4,23 +4,8 @@ import { useConta } from './conta';
 import NaoSouRobo from './NaoSouRobo';
 import Recaptcha from './Recaptcha';
 import FundoRPG from './FundoRPG';
+import { carregarGoogle } from './google';
 import styles from './Login.module.scss';
-
-const SCRIPT_GOOGLE = 'https://accounts.google.com/gsi/client';
-
-// O script do botão do Google, uma vez só
-let carregandoGoogle = null;
-function carregarGoogle() {
-  carregandoGoogle ??= new Promise((ok, falha) => {
-    const s = document.createElement('script');
-    s.src = SCRIPT_GOOGLE;
-    s.async = true;
-    s.onload = ok;
-    s.onerror = () => { carregandoGoogle = null; falha(new Error('Não foi possível carregar o login do Google')); };
-    document.head.appendChild(s);
-  });
-  return carregandoGoogle;
-}
 
 /**
  * Entrar ou criar conta com e-mail e senha (com o "não sou robô").

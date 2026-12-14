@@ -18,6 +18,7 @@ import { combateDoJogador, combatesParaJogador } from './permissoes.js';
 import dadosDaContaRouter from './routes/dadosDaConta.js';
 import minhaContaRouter from './routes/minhaConta.js';
 import puzzlesRouter from './routes/puzzles.js';
+import backupRouter from './routes/backup.js';
 import { enviarImagem } from './imagens.js';
 
 const app = express();
@@ -101,6 +102,7 @@ app.use('/api', avisarMudancas);
 app.use('/api', rotasTempoReal);
 
 app.use('/api', contasRouter);
+app.use('/api', backupRouter);
 app.use('/api', dadosDaContaRouter);
 app.use('/api', minhaContaRouter);
 // Antes das campanhas: /campanhas/:id/roteiro (o quadro geral do mestre)

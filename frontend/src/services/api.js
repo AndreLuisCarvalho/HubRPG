@@ -69,6 +69,11 @@ const comCapas = (c) => c && {
 };
 
 export const api = {
+  // Backup (só o dono): o banco em pedaços
+  backupIndice: () => requisicao('/contas/backup/indice'),
+  backupLinhas: (tabela, depois) => requisicao(`/contas/backup/${tabela}?depois=${depois}`),
+  backupPedaco: (tabela, rowid, coluna, inicio) => requisicao(`/contas/backup/${tabela}/${rowid}/${coluna}?inicio=${inicio}`),
+
   // Conta
   configDoLogin: () => requisicao('/auth/config'),
   entrarComGoogle: (credencial) => requisicao('/auth/google', { method: 'POST', body: { credencial } }),

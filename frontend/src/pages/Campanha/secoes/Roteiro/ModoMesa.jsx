@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { api } from '../../../../services/api';
 import { PERICIAS } from '../../../../sistemas/ordemParanormal/modelo';
 import Modal from '../../../../components/Modal/Modal';
+import BackupDrive from '../../../../backup/BackupDrive';
+import { useConta } from '../../../../conta/conta';
 import EncerrarMapas from '../Sessoes/EncerrarMapas';
 import { dadosCompletos, novoId } from './missao';
 import { agoraLocal, rascunhoDaSessao } from './resumoDaMesa';
@@ -26,6 +28,9 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
   const [salvandoSessao, setSalvandoSessao] = useState(false);
   // Depois de salvar a sessão: encerrar os mapas dela (os das cenas da missão)
   const [mapasDaSessao, setMapasDaSessao] = useState(null);   // { sessao, mapas }
+  // O dono do site ganha o lembrete de backup depois de encerrar a sessão
+  const { usuario } = useConta();
+  const [lembrarBackup, setLembrarBackup] = useState(false);
   const temporizador = useRef(null);
   const pendente = useRef(null);
   // Puzzles ligados às cenas desta missão (atalho: abrir e liberar)
@@ -138,6 +143,7 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
       });
       onSessaoCriada?.(sessao);
       setEncerrando(null);
+      setLembrarBackup(Boolean(usuario.dono));
       if (ids.length) setMapasDaSessao({ sessao, mapas });
     } catch (falha) {
       onErro(`Não foi possível salvar a sessão: ${falha.message}`);
@@ -219,6 +225,11 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
             onFeito={() => setMapasDaSessao(null)}
           />
         )}
+      </Modal>
+
+      {/* Depois dos mapas (se houver): um modal de cada vez */}
+      <Modal aberto={lembrarBackup && !mapasDaSessao} onFechar={() => setLembrarBackup(false)} sobretitulo="Sessão salva" titulo="Fazer backup?" largura="480px">
+        {lembrarBackup && !mapasDaSessao && <BackupDrive />}
       </Modal>
 
       <div className={styles.grade}>
