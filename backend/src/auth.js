@@ -152,7 +152,11 @@ export async function entrarComo({ googleSub, email, nome, foto, teste = false, 
       "SELECT id, bloqueado FROM usuarios WHERE google_sub LIKE 'email:%' AND LOWER(email) = LOWER(?)", email,
     );
     if (deSenha) {
-      await db.run("UPDATE usuarios SET google_sub = ?, senha = '' WHERE id = ?", googleSub, deSenha.id);
+      // A versão sobe junto: quem já estava logado com a senha antiga cai na hora
+      await db.run(
+        "UPDATE usuarios SET google_sub = ?, senha = '', sessao_versao = COALESCE(sessao_versao, 0) + 1 WHERE id = ?",
+        googleSub, deSenha.id,
+      );
       existente = deSenha;
     }
   }

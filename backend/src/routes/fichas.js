@@ -180,7 +180,9 @@ router.put('/fichas/:id', async (req, res) => {
     await sincronizarKit(Number(ficha.dono_id));
   }
 
-  res.json(await buscarFicha(atual.id));
+  // Quem não é o mestre nem o dono (mexeu na luta) recebe só os números da luta, como na arena
+  const salva = await buscarFicha(atual.id);
+  res.json(ehMestre(req) || atual.dono_id === req.usuario.id ? salva : fichaDaLuta(salva));
 });
 
 // Excluir ficha (só o mestre)
