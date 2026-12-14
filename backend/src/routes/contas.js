@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db.js';
 import { randomInt } from 'node:crypto';
-import { ehDono, exigirDono, hashDaSenha, LIMITE, vagasUsadas } from '../auth.js';
+import { ehDono, exigirDono, hashDaSenha, LIMITE, novaSessao, vagasUsadas } from '../auth.js';
 import { publicar } from '../tempoReal.js';
 import { apagarCampanha } from './campanhas.js';
 
@@ -93,6 +93,9 @@ router.post('/contas/:id/senha', async (req, res) => {
   const provisoria = Array.from({ length: 10 }, () => letras[randomInt(letras.length)]).join('');
   // A senha nova atende o pedido (se havia)
   await db.run('UPDATE usuarios SET senha = ?, pedido_senha = NULL WHERE id = ?', hashDaSenha(provisoria), conta.id);
+  // Senha redefinida derruba quem já estava logado nessa conta (se for a própria, esta aba continua)
+  const token = await novaSessao(conta.id);
+  if (conta.id === req.usuario.id) res.set('X-Token-Novo', token);
   res.json({ senha: provisoria });
 });
 
