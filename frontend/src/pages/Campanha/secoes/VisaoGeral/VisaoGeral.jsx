@@ -58,7 +58,7 @@ export default function VisaoGeral({ campanha, onAtualizar }) {
         <Sessoes campanha={campanha} sessoes={sessoes} />
         {/* Coluna da direita: o mapa onde o grupo está (se houver) e o grupo */}
         <div className={styles.coluna}>
-          {campanha.papel === 'mestre' && <Mesa campanha={campanha} />}
+          {campanha.papel === 'mestre' && <Mesa campanha={campanha} onAtualizar={onAtualizar} />}
           <MapaAtual campanha={campanha} agentes={agentes} />
           <Grupo agentes={agentes} />
         </div>
@@ -343,7 +343,7 @@ function Grupo({ agentes }) {
 /* ---------------------------------------------------------------- */
 /* Mesa (só o mestre): o código para os jogadores e quem já entrou  */
 /* ---------------------------------------------------------------- */
-function Mesa({ campanha }) {
+function Mesa({ campanha, onAtualizar }) {
   const [membros, setMembros] = useState(null);
   const [copiado, setCopiado] = useState(false);
   const [erro, setErro] = useState('');
@@ -365,9 +365,10 @@ function Mesa({ campanha }) {
   }
 
   async function tirar(m) {
-    if (!(await confirmar({ titulo: 'Tirar da campanha?', texto: `${m.nome} sai da campanha. Pode voltar com o código.`, confirmar: 'Tirar', perigo: true }))) return;
+    if (!(await confirmar({ titulo: 'Tirar da campanha?', texto: `${m.nome} sai da campanha. O código muda: para voltar, só com o novo.`, confirmar: 'Tirar', perigo: true }))) return;
     try {
-      await api.tirarMembro(campanha.id, m.id);
+      const { codigo } = await api.tirarMembro(campanha.id, m.id);
+      onAtualizar({ ...campanha, codigo });
       setMembros((lista) => lista.filter((x) => x.id !== m.id));
     } catch (e) {
       setErro(e.message);

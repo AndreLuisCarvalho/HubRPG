@@ -3,7 +3,8 @@ import { db } from '../db.js';
 import { randomInt } from 'node:crypto';
 import { ehDono, exigirDono, hashDaSenha, LIMITE, novaSessao, vagasUsadas } from '../auth.js';
 import { publicar } from '../tempoReal.js';
-import { apagarCampanha } from './campanhas.js';
+import { apagarCampanha, trocarCodigo } from './campanhas.js';
+import { limparTentativas } from '../limite.js';
 
 /*
  * Tela de Contas (só o dono do site): quem tem conta, em quais campanhas está, bloquear e
@@ -45,7 +46,8 @@ async function buscarConta(req, res) {
   return conta;
 }
 
-// Bloquear: sai de todas as campanhas e os agentes dela são apagados
+// Bloquear: sai de todas as campanhas. Os agentes ficam com o mestre e continuam ligados à conta:
+// desbloqueada, ela volta a vê-los quando entrar de novo na campanha
 router.post('/contas/:id/bloquear', async (req, res) => {
   const conta = await buscarConta(req, res);
   if (!conta) return;
@@ -60,8 +62,6 @@ router.post('/contas/:id/bloquear', async (req, res) => {
     });
   }
   await db.lote([
-    ['DELETE FROM parentes WHERE ficha_id IN (SELECT id FROM fichas WHERE dono_id = ?)', conta.id],
-    ['DELETE FROM fichas WHERE dono_id = ?', conta.id],
     ['DELETE FROM membros WHERE usuario_id = ?', conta.id],
     ['UPDATE usuarios SET bloqueado = 1 WHERE id = ?', conta.id],
   ]);
@@ -96,6 +96,8 @@ router.post('/contas/:id/senha', async (req, res) => {
   // Senha redefinida derruba quem já estava logado nessa conta (se for a própria, esta aba continua)
   const token = await novaSessao(conta.id);
   if (conta.id === req.usuario.id) res.set('X-Token-Novo', token);
+  // Quem errou demais já pode entrar com a senha provisória
+  await limparTentativas(`login:${String(conta.email).toLowerCase()}`);
   res.json({ senha: provisoria });
 });
 
@@ -133,6 +135,7 @@ router.delete('/contas/:id/campanhas/:campanhaId', async (req, res) => {
   if (!membro) return res.status(404).json({ erro: 'Não participa desta campanha' });
   if (membro.papel === 'mestre') return res.status(400).json({ erro: 'O mestre não sai da própria campanha' });
   await db.run('DELETE FROM membros WHERE campanha_id = ? AND usuario_id = ?', campanhaId, conta.id);
+  await trocarCodigo(campanhaId);
   res.status(204).end();
 });
 

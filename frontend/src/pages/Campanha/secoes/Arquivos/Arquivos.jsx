@@ -73,18 +73,14 @@ export default function Arquivos({ campanha }) {
     setJanela({ modo: trancado && !mestre ? 'terminal' : 'ver', arquivo });
   }
 
-  // A senha é conferida no servidor (o jogador nunca recebe a senha): devolve o arquivo aberto, ou null
+  // A senha é conferida no servidor (o jogador nunca recebe a senha): devolve o arquivo aberto, ou null.
+  // Um erro (ex.: muitas tentativas) sobe para o terminal mostrar
   async function tentarSenha(arquivo, senha) {
-    try {
-      setErro('');
-      const r = await api.destrancarArquivo(arquivo.id, senha);
-      if (!r.certo) return null;
-      trocarNaLista(r.arquivo);
-      return semConteudo(r.arquivo);
-    } catch (e) {
-      setErro(e.message);
-      return null;
-    }
+    setErro('');
+    const r = await api.destrancarArquivo(arquivo.id, senha);
+    if (!r.certo) return null;
+    trocarNaLista(r.arquivo);
+    return semConteudo(r.arquivo);
   }
 
   const destrancar = (aberto) => setJanela({ modo: 'ver', arquivo: aberto, revelado: true });

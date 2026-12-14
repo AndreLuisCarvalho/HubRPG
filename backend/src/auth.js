@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { Router } from 'express';
 import { db } from './db.js';
+import { limparTentativas, MUITAS_TENTATIVAS, passouDoLimite } from './limite.js';
 
 /*
  * Contas e acesso.
@@ -348,9 +349,13 @@ rotasDeLogin.post('/auth/entrar', async (req, res) => {
   const { email, senha } = req.body ?? {};
   if (!(await naoERobo(req.body))) return robo(res);
   const e = String(email ?? '').trim().toLowerCase();
+  // Vale para qualquer e-mail, com ou sem conta (a resposta não entrega quem tem)
+  const chave = `login:${e.slice(0, 160)}`;
+  if (await passouDoLimite(chave)) return res.status(429).json({ erro: MUITAS_TENTATIVAS });
   const conta = e && await db.get("SELECT id, senha, bloqueado FROM usuarios WHERE teste = 0 AND LOWER(email) = ? AND senha <> ''", e);
   // A mesma resposta para e-mail sem conta e senha errada (não entrega quem tem conta)
   if (!conta || !senhaConfere(senha, conta.senha)) return res.status(401).json({ erro: 'E-mail ou senha errados' });
+  await limparTentativas(chave);
   if (conta.bloqueado) return res.status(403).json({ erro: 'Esta conta foi bloqueada. Fale com o dono do site.' });
   // Lembrou a senha: o pedido de senha nova (se havia) sai da lista do dono
   await db.run('UPDATE usuarios SET pedido_senha = NULL WHERE id = ?', conta.id);

@@ -23,6 +23,7 @@ export default function Terminal({ arquivo, onTentar, onDestrancar }) {
   const [senha, setSenha] = useState('');
   const [tentativas, setTentativas] = useState([]);   // senhas erradas, para o histórico na tela
   const [status, setStatus] = useState('esperando');   // esperando | negado | concedido
+  const [aviso, setAviso] = useState('');   // o servidor recusou a tentativa
   const campo = useRef(null);
 
   // As linhas entram uma a uma, como se o sistema estivesse respondendo
@@ -39,7 +40,15 @@ export default function Terminal({ arquivo, onTentar, onDestrancar }) {
     e.preventDefault();
     if (!senha.trim() || status === 'concedido' || status === 'conferindo') return;
     setStatus('conferindo');
-    const aberto = await onTentar(senha);
+    setAviso('');
+    let aberto;
+    try {
+      aberto = await onTentar(senha);
+    } catch (erro) {
+      setAviso(erro.message);
+      setStatus('esperando');
+      return;
+    }
     if (aberto) {
       setStatus('concedido');
       setTimeout(() => onDestrancar(aberto), calmo() ? 300 : DESCRIPTOGRAFAR_MS);
@@ -88,7 +97,7 @@ export default function Terminal({ arquivo, onTentar, onDestrancar }) {
 
       <p className={styles.rodape} aria-live="polite">
         {status === 'negado' && 'Senha incorreta. Tente de novo.'}
-        {status === 'esperando' && pronto && 'Digite a senha e aperte Enter.'}
+        {status === 'esperando' && pronto && (aviso || 'Digite a senha e aperte Enter.')}
         {status === 'conferindo' && 'Conferindo…'}
         {status === 'concedido' && 'Abrindo o arquivo…'}
       </p>

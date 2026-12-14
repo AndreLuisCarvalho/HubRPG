@@ -187,8 +187,16 @@ router.delete('/:id/membros/:usuarioId', async (req, res) => {
   if (!alvo) return res.status(404).json({ erro: 'Não participa da campanha' });
   if (alvo.papel === 'mestre') return res.status(400).json({ erro: 'O mestre não pode sair da própria campanha' });
   await db.run('DELETE FROM membros WHERE campanha_id = ? AND usuario_id = ?', Number(req.params.id), usuarioId);
-  res.status(204).end();
+  if (proprio) return res.status(204).end();
+  // Removido pelo mestre: o código muda, para não voltar com o antigo
+  res.json({ codigo: await trocarCodigo(Number(req.params.id)) });
 });
+
+export async function trocarCodigo(campanhaId) {
+  const codigo = await codigoLivre();
+  await db.run('UPDATE campanhas SET codigo = ? WHERE id = ?', codigo, campanhaId);
+  return codigo;
+}
 
 // Apaga a campanha e tudo dela (o mestre, aqui; o dono do site, na tela de Contas)
 router.delete('/:id', exigirMestre, async (req, res) => {

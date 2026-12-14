@@ -303,6 +303,13 @@ async function iniciar() {
     criado_em   TEXT DEFAULT CURRENT_TIMESTAMP
   )`);
 
+  // Senhas erradas seguidas, por e-mail no login e por conta no arquivo trancado (limite.js)
+  await db.run(`CREATE TABLE IF NOT EXISTS tentativas (
+    chave TEXT PRIMARY KEY,
+    erros INTEGER NOT NULL,
+    ate   INTEGER NOT NULL
+  )`);
+
   // O som que o mestre está tocando para todos (id de um arquivo de áudio; null = nenhum)
   await adicionarColuna('campanhas', 'som_tocando', 'INTEGER');
   await adicionarColuna('campanhas', 'som_loop', 'INTEGER NOT NULL DEFAULT 0');   // 1 = repete até o mestre parar
