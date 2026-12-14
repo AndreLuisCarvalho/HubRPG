@@ -13,6 +13,13 @@
     flex: none;
     height: min(80vw, 320px);
   }
+
+  // Tablet: tamanho próprio, quase a largura da coluna (antes ficava só com a altura que sobrava
+  // e encolhia muito); a coluna do Agente rola por dentro se faltar altura
+  @include tablet {
+    flex: none;
+    height: clamp(200px, 17vw, 300px);
+  }
 }
 
 // Até 290px, mas nunca mais que 34% da altura da tela (é isso que evita a rolagem)

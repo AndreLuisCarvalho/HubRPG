@@ -363,15 +363,15 @@ input.tag {
   }
 }
 
-// Tablet: ícones e números de Defesa, Esquiva, Bloqueio… maiores, mas sem passar da coluna
+// Tablet: Defesa, Esquiva, Bloqueio… compactos (o espaço vai para o círculo de atributos)
 @include tablet {
   .atributo {
-    gap: 6px;
-    padding: 12px 2px;
+    gap: 3px;
+    padding: 7px 2px 6px;
 
-    svg { width: min(28px, 10cqw); height: min(28px, 10cqw); }
-    b { font-size: min(1.6rem, 9cqw); }
-    span { font-size: min(0.64rem, 3.3cqw); letter-spacing: 0.06em; }
+    svg { width: min(18px, 7cqw); height: min(18px, 7cqw); }
+    b { font-size: min(1.15rem, 7.5cqw); }
+    span { font-size: min(0.56rem, 3.2cqw); letter-spacing: 0.06em; }
   }
 }
 
