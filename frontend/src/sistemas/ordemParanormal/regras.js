@@ -45,7 +45,7 @@ export function npcParaAgente(dados) {
 }
 
 /* ---------- Monstro (ameaça) ---------- */
-// Ficha no formato do bloco do livro. "base" é um monstro do catálogo (monstros.js) ou nada (do zero).
+// Ficha no formato do bloco do livro. "base" é um monstro do catálogo (monstros/) ou nada (do zero).
 export const ehMonstro = (dados) => dados?.modelo === 'monstro';
 
 // Linhas importadas ganham uma chave fixa (as novas usam novoUid, aleatório: não colidem)

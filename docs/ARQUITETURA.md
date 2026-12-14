@@ -367,6 +367,8 @@ ordemParanormal/
 ├── rituais.js    ← DADOS: lista de rituais
 ├── itens.js      ← DADOS: armas e equipamentos
 ├── trilhas.js    ← DADOS: trilhas e habilidades por NEX
+├── monstros/     ← DADOS: catálogo de ameaças, um arquivo por elemento (+ mundanos e sah-*);
+│                   lote novo entra no arquivo do grupo; arquivo novo é somado em index.js
 ├── regras.js     ← REGRAS: funções puras de cálculo
 ├── inventario.js ← regras/ajudantes do inventário
 ├── compendio.js  ← textos do livro (resumos com página)
