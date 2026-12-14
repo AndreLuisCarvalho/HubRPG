@@ -1,7 +1,7 @@
 import styles from './BotaoRecolher.module.scss';
 
 /**
- * Botãozinho de recolher/abrir um bloco no celular: um quadrado fino com uma seta.
+ * Botãozinho de recolher/abrir um bloco no celular e no tablet: um quadrado fino com uma seta.
  * A seta aponta para cima quando aberto (recolher) e para baixo quando recolhido (abrir).
  * No computador não aparece: lá os blocos ficam sempre inteiros.
  */
