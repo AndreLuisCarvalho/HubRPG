@@ -548,6 +548,11 @@ cd frontend && npm install && npm run dev    # site em http://localhost:5173
 cd frontend && npm run lint && npm run build
 ```
 
+```bash
+cd backend && npm test                       # testes da API, num banco temporário
+```
+
+- O GitHub roda tudo isso em cada PR (`.github/workflows/ci.yml`).
 - `lint` precisa passar sem erros novos.
 - `build` precisa terminar; confira se nenhum pedaço cresceu sem motivo.
 - Teste a tela no navegador, inclusive em largura de celular.

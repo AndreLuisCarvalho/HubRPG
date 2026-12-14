@@ -1,0 +1,18 @@
+.aviso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: auto;
+  padding: 32px 16px;
+  text-align: center;
+
+  button {
+    padding: 8px 16px;
+    border: 1px solid var(--cor, #d9d3c4);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+}
