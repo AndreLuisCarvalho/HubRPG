@@ -111,7 +111,9 @@ router.get('/contas/campanhas', async (req, res) => {
       (SELECT u.nome FROM membros m JOIN usuarios u ON u.id = m.usuario_id
         WHERE m.campanha_id = c.id AND m.papel = 'mestre' LIMIT 1) AS mestre,
       (SELECT COUNT(*) FROM membros m WHERE m.campanha_id = c.id AND m.papel = 'jogador') AS jogadores,
-      (SELECT COUNT(*) FROM fichas f WHERE f.campanha_id = c.id) AS fichas
+      (SELECT COUNT(*) FROM fichas f WHERE f.campanha_id = c.id AND f.tipo = 'jogador') AS agentes,
+      (SELECT COUNT(*) FROM fichas f WHERE f.campanha_id = c.id AND f.tipo = 'npc') AS npcs,
+      (SELECT COUNT(*) FROM fichas f WHERE f.campanha_id = c.id AND f.tipo = 'monstro') AS monstros
     FROM campanhas c
     ORDER BY c.nome
   `));

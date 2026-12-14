@@ -29,7 +29,10 @@ function TodasAsCampanhas({ onCampanhaExcluida }) {
             <div className={styles.info}>
               <p className={styles.nome}><b>{c.nome}</b>{c.sistema && <span className={styles.datas}>{c.sistema}</span>}</p>
               <p className={styles.datas}>
-                Mestre: {c.mestre ?? 'sem mestre'} · {c.jogadores} jogador{c.jogadores === 1 ? '' : 'es'} · {c.fichas} ficha{c.fichas === 1 ? '' : 's'}
+                Mestre: {c.mestre ?? 'sem mestre'} · {c.jogadores} jogador{c.jogadores === 1 ? '' : 'es'}
+              </p>
+              <p className={styles.datas}>
+                Fichas: {c.agentes} agente{c.agentes === 1 ? '' : 's'} · {c.npcs} NPC{c.npcs === 1 ? '' : 's'} · {c.monstros} monstro{c.monstros === 1 ? '' : 's'}
               </p>
             </div>
             <button type="button" className={`${styles.acao} ${styles.perigo}`} onClick={() => setExcluindo(c)}>🗑 Excluir</button>
