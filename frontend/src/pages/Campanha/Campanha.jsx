@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../services/api';
 import MenuCampanha from './MenuCampanha/MenuCampanha';
 import VisaoGeral from './secoes/VisaoGeral/VisaoGeral';
@@ -16,6 +16,7 @@ import AvisosTempoReal from './AvisosTempoReal';
 import SomParaTodos from './SomParaTodos';
 import ImagemParaTodos from './ImagemParaTodos';
 import PenalidadesDePuzzle from './PenalidadesDePuzzle';
+import LimiteDeErro from '../../components/LimiteDeErro/LimiteDeErro';
 
 // Leitor do livro: só baixa ao abrir a seção
 const Livro = lazy(() => import('./secoes/Livro/Livro'));
@@ -33,6 +34,7 @@ const Puzzles = lazy(() => import('./secoes/Puzzles/Puzzles'));
 export default function Campanha() {
   const { endereco } = useParams();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [campanha, setCampanha] = useState(null);
   const [erro, setErro] = useState('');
   // Regras de medo (Sobrevivendo ao Horror): as regras do sistema leem daqui (cartões, combate)
@@ -89,6 +91,8 @@ export default function Campanha() {
         {/* Mesa de dados: dentro da paleta, para os dados terem as cores do sistema */}
         <RolagemProvider>
         <main className={styles.conteudo}>
+          {/* Uma seção quebrada não derruba o menu; trocar de página tenta de novo */}
+          <LimiteDeErro reiniciarEm={pathname}>
           <Routes>
             <Route index element={<VisaoGeral campanha={campanha} onAtualizar={setCampanha} />} />
             <Route path="sessoes" element={<Suspense fallback={null}><Sessoes campanha={campanha} /></Suspense>} />
@@ -108,12 +112,13 @@ export default function Campanha() {
             <Route path="roteiro"element={mestre ? <Suspense fallback={null}><Roteiro campanha={campanha} /></Suspense> : <Navigate to=".." replace />} />
             <Route path=":secao" element={<EmBreve />} />
           </Routes>
+          </LimiteDeErro>
         </main>
         </RolagemProvider>
         </ImagemParaTodos>
-        <AvisosTempoReal campanha={campanha} onAtualizar={setCampanha} />
-        <SomParaTodos campanha={campanha} />
-        <PenalidadesDePuzzle campanha={campanha} />
+        <LimiteDeErro silencioso reiniciarEm={pathname}><AvisosTempoReal campanha={campanha} onAtualizar={setCampanha} /></LimiteDeErro>
+        <LimiteDeErro silencioso reiniciarEm={pathname}><SomParaTodos campanha={campanha} /></LimiteDeErro>
+        <LimiteDeErro silencioso reiniciarEm={pathname}><PenalidadesDePuzzle campanha={campanha} /></LimiteDeErro>
       </div>
   );
 }
