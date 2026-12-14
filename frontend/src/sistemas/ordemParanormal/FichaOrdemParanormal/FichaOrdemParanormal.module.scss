@@ -33,6 +33,11 @@ $sigilo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewB
   }
 }
 
+// Tablet: a coluna do agente um pouco mais larga (ícones e números maiores cabem sem encolher demais)
+@include tablet {
+  .ficha { grid-template-columns: clamp(300px, 26vw, 440px) minmax(0, 1fr) minmax(0, 1fr); }
+}
+
 .agente   { grid-area: agente; }
 .vitais   { grid-area: vitais; }
 .pericias { grid-area: pericias; }
