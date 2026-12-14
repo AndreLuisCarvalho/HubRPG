@@ -1,18 +1,18 @@
 @use '../../../../../styles/mixins' as *;
 
-// Corpo do painel (a moldura fica no Painel, por fora: só isto rola no celular)
+// Corpo do painel (a moldura fica no Painel, por fora: só isto rola, em qualquer tela).
+// Antes só rolava no celular: no tablet/PC baixo, abrir "Proteção e resistências" fazia o conteúdo
+// vazar pela moldura e a página inteira rolar.
 .agente {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
   text-align: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 
-  @include celular {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-
-    > * { flex-shrink: 0; }   // rola em vez de esmagar o conteúdo
-  }
+  > * { flex-shrink: 0; }   // rola em vez de esmagar o conteúdo
 }
 
 /* ---------- Credencial ---------- */
@@ -309,15 +309,18 @@ input.tag {
 /* ---------- Atributos de combate ---------- */
 .combate {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  // minmax(0, …): as 5 caixas sempre cabem na largura da coluna (antes passavam dela no tablet)
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
   width: 100%;
+  container-type: inline-size;   // ícones e letras acompanham a largura da coluna (cqw)
 }
 
 .atributo {
   display: grid;
   justify-items: center;
   gap: 5px;
+  min-width: 0;
   padding: 12px 2px 10px;
   border: 1px solid var(--tinta-fraca);
   border-radius: 3px;
@@ -351,21 +354,24 @@ input.tag {
 
   span {
     @include fonte-ficha;
-    font-size: 0.56rem;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: min(0.56rem, 3.2cqw);
     letter-spacing: 0.12em;
+    white-space: nowrap;
     color: var(--texto-suave);
   }
 }
 
-// Tablet: ícones e números de Defesa, Esquiva, Bloqueio… maiores
+// Tablet: ícones e números de Defesa, Esquiva, Bloqueio… maiores, mas sem passar da coluna
 @include tablet {
   .atributo {
     gap: 6px;
     padding: 12px 2px;
 
-    svg { width: 28px; height: 28px; }
-    b { font-size: 1.6rem; }
-    span { font-size: 0.64rem; }
+    svg { width: min(28px, 10cqw); height: min(28px, 10cqw); }
+    b { font-size: min(1.6rem, 9cqw); }
+    span { font-size: min(0.64rem, 3.3cqw); letter-spacing: 0.06em; }
   }
 }
 
