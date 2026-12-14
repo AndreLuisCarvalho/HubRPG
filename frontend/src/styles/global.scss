@@ -21,7 +21,10 @@ body {
   background: var(--fundo);
   color: var(--texto);
   font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  // A altura visível de verdade (dvh). Com 100vh, no Chrome do tablet/celular o body ficava mais alto que a
+  // tela (100vh conta a tela sem a barra do navegador) e a página inteira rolava, mostrando uma faixa vazia embaixo
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 // Botões e campos usam Arial por padrão do navegador: herdam a fonte da página
