@@ -253,6 +253,17 @@ em toda chamada. No PC, sem a variável, a API fica aberta para facilitar o dese
 
 ---
 
+### 5.6 Backup no Google Drive (só o dono)
+
+O navegador monta a cópia: pega o banco em pedaços (`routes/backup.js`, pois a Vercel não passa de
+4,5 MB por resposta), compacta e envia à pasta "HubRPG backups" do Drive do dono (permissão
+`drive.file`; a Drive API precisa estar ativada no mesmo projeto do `GOOGLE_CLIENT_ID`). Restaurar
+cria uma campanha nova e troca os ids antigos pelos novos (`frontend/src/backup/remapear.js`).
+**Campo novo que guarda o id de outra coisa precisa entrar nesse arquivo**, e tabela nova da campanha
+em `TABELAS_DA_CAMPANHA`.
+
+---
+
 ## 6. Frontend em detalhe
 
 ### 6.1 Componentes, props e estado

@@ -377,7 +377,7 @@ export const versaoDaImagem = (imagem) => (imagem ? createHash('sha1').update(im
  * código acima (iniciar): se for a mesma, está tudo em dia e pula direto (1 consulta). Mudou o
  * código (coluna nova, tabela nova), a impressão muda e as conferências rodam uma vez.
  */
-const ESQUEMA = createHash('sha1').update(iniciar.toString()).digest('hex').slice(0, 16);
+export const ESQUEMA = createHash('sha1').update(iniciar.toString()).digest('hex').slice(0, 16);
 
 async function prepararBanco() {
   await db.run('CREATE TABLE IF NOT EXISTS esquema (id INTEGER PRIMARY KEY CHECK (id = 1), versao TEXT NOT NULL)');

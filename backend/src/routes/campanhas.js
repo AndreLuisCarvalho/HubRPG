@@ -204,6 +204,12 @@ router.delete('/:id', exigirMestre, async (req, res) => {
   res.status(204).end();
 });
 
+// Tabelas com campanha_id: saem junto com a campanha e entram no backup (routes/backup.js)
+export const TABELAS_DA_CAMPANHA = [
+  'sessoes', 'personagens', 'notas', 'fichas', 'itens', 'arquivos', 'mapas', 'combates', 'parentes', 'membros',
+  'missoes', 'roteiros_campanha', 'pistas_do_grupo', 'relatorios_mapa', 'puzzles', 'leques',
+];
+
 /**
  * Apaga a campanha e tudo dela numa transação.
  * (Não dá para confiar no "ON DELETE CASCADE": no Turso as chaves estrangeiras vêm desligadas)
@@ -213,8 +219,7 @@ export async function apagarCampanha(id) {
     // Imagens dos dados das fichas e o fundo dos combates (guardados à parte), antes das fichas e combates
     ['DELETE FROM imagens_dado WHERE ficha_id IN (SELECT id FROM fichas WHERE campanha_id = ?)', id],
     ['DELETE FROM fundos_combate WHERE combate_id IN (SELECT id FROM combates WHERE campanha_id = ?)', id],
-    ...['sessoes', 'personagens', 'notas', 'fichas', 'itens', 'arquivos', 'mapas', 'combates', 'parentes', 'membros', 'missoes', 'roteiros_campanha', 'pistas_do_grupo', 'relatorios_mapa', 'puzzles', 'leques']
-      .map((tabela) => [`DELETE FROM ${tabela} WHERE campanha_id = ?`, id]),
+    ...TABELAS_DA_CAMPANHA.map((tabela) => [`DELETE FROM ${tabela} WHERE campanha_id = ?`, id]),
     ['DELETE FROM campanhas WHERE id = ?', id],
   ]);
 }

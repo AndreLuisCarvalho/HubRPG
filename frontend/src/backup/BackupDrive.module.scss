@@ -1,0 +1,31 @@
+.backup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+
+  button {
+    padding: 8px 14px;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:disabled { opacity: 0.5; cursor: default; }
+  }
+
+  p { margin: 0; font-size: 0.85rem; opacity: 0.75; }
+
+  [data-erro] { flex-basis: 100%; color: #f87171; opacity: 1; }
+
+  [data-lista] {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    p { flex-basis: 100%; }
+  }
+}
