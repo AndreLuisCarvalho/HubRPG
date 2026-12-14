@@ -17,8 +17,11 @@
 
   &[open] { animation: surgir 0.25s ease-out; }
 
-  // Celular: se a caixa for mais alta que a tela, a janela rola (senão o fim ficava inalcançável)
-  @include celular { overflow-y: auto; }
+  // Celular e tablet: se a caixa for mais alta que a tela, a janela rola (senão o fim ficava inalcançável)
+  @include toque {
+    overflow-y: auto;
+    overscroll-behavior: contain;   // no fim da rolagem, o dedo não arrasta a página de trás
+  }
 }
 
 .caixa {
