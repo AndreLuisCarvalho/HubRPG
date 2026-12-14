@@ -4,6 +4,7 @@
   display: grid;
   grid-template-columns: minmax(300px, 400px) 1fr;
   height: 100vh;
+  height: 100dvh;   // a altura visível (sem a barra do navegador do tablet); 100vh fica de reserva
   overflow: hidden;
 
   @include celular {
@@ -11,6 +12,7 @@
     grid-template-rows: 40vh auto;
     height: auto;
     min-height: 100vh;
+    min-height: 100dvh;
     overflow: visible;
 
     > section { grid-row: 1; }   // o palco do mapa vai para cima
