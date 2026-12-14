@@ -74,6 +74,11 @@ export const api = {
   backupLinhas: (tabela, depois) => requisicao(`/contas/backup/${tabela}?depois=${depois}`),
   backupPedaco: (tabela, rowid, coluna, inicio) => requisicao(`/contas/backup/${tabela}/${rowid}/${coluna}?inicio=${inicio}`),
 
+  restaurarContas: (subs) => requisicao('/contas/backup/restaurar/contas', { method: 'POST', body: { subs } }),
+  restaurarCampanha: (valores) => requisicao('/contas/backup/restaurar/campanha', { method: 'POST', body: { valores } }),
+  restaurarLinha: (campanha, tabela, valores) => requisicao(`/contas/backup/restaurar/${campanha}/${tabela}`, { method: 'POST', body: { valores } }),
+  restaurarColuna: (campanha, tabela, rowid, corpo) => requisicao(`/contas/backup/restaurar/${campanha}/${tabela}/${rowid}`, { method: 'POST', body: corpo }),
+
   // Conta
   configDoLogin: () => requisicao('/auth/config'),
   entrarComGoogle: (credencial) => requisicao('/auth/google', { method: 'POST', body: { credencial } }),

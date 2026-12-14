@@ -219,7 +219,7 @@ export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendi
   return (
     <div className={styles.painel}>
       {abas}
-      <BackupDrive />
+      <BackupDrive comRestaurar />
       {pedidos > 0 && (
         <p className={styles.avisoPedidos}>
           🔑 {pedidos} {pedidos === 1 ? 'pessoa esqueceu a senha' : 'pessoas esqueceram a senha'}: gere uma senha provisória

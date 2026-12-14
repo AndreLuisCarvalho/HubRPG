@@ -86,6 +86,14 @@ const compactar = (objeto) => new Response(
   new Blob([JSON.stringify(objeto)]).stream().pipeThrough(new CompressionStream('gzip')),
 ).blob();
 
+/** As cópias guardadas no Drive, da mais nova para a mais antiga */
+export async function listarCopias(token) {
+  const destino = await pasta(token);
+  return listar(token, `'${destino}' in parents and name contains 'hubrpg-' and trashed = false`);
+}
+
+export const baixarCopia = (token, id) => drive(token, `${DRIVE}/${id}?alt=media`);
+
 /** Junta, envia e só então apaga as cópias que passaram de 3. Devolve { nome, tamanho } */
 export async function fazerBackup(token, onProgresso = () => {}) {
   const arquivo = await compactar(await montarBackup(onProgresso));
@@ -103,7 +111,7 @@ export async function fazerBackup(token, onProgresso = () => {}) {
 
   // O novo já está lá: agora sim saem os antigos (se a limpeza falhar, o backup continua valendo)
   try {
-    const copias = await listar(token, `'${destino}' in parents and name contains 'hubrpg-' and trashed = false`);
+    const copias = await listarCopias(token);
     for (const velha of copias.filter((c) => c.id !== enviado.id).slice(COPIAS - 1)) {
       await drive(token, `${DRIVE}/${velha.id}`, { method: 'DELETE' });
     }

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useConta } from '../conta/conta';
 import { COPIAS, fazerBackup, prepararDrive } from './backup';
+import Restaurar from './Restaurar';
 import styles from './BackupDrive.module.scss';
 
-/** O botão "Fazer backup no Drive" (só para o dono do site) */
-export default function BackupDrive() {
+/** O botão "Fazer backup no Drive" (só para o dono do site); comRestaurar: também devolver campanhas */
+export default function BackupDrive({ comRestaurar = false }) {
   const { usuario } = useConta();
   const [pedirAcesso, setPedirAcesso] = useState(null);
   const [situacao, setSituacao] = useState('');
@@ -42,7 +43,8 @@ export default function BackupDrive() {
         {ocupado ? 'Fazendo backup…' : 'Fazer backup no Drive'}
       </button>
       <p aria-live="polite">{situacao || `Ficam guardadas as ${COPIAS} cópias mais novas.`}</p>
-      {erro && <p role="alert" className={styles.erro}>{erro}</p>}
+      {erro && <p role="alert" data-erro="">{erro}</p>}
+      {comRestaurar && <Restaurar pedirAcesso={pedirAcesso} meuId={usuario.id} />}
     </div>
   );
 }

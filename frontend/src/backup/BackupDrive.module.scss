@@ -18,5 +18,14 @@
 
   p { margin: 0; font-size: 0.85rem; opacity: 0.75; }
 
-  .erro { flex-basis: 100%; color: #f87171; opacity: 1; }
+  [data-erro] { flex-basis: 100%; color: #f87171; opacity: 1; }
+
+  [data-lista] {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    p { flex-basis: 100%; }
+  }
 }
