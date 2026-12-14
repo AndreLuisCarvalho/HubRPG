@@ -39,14 +39,14 @@
   }
 }
 
-/* ---------- Recolher (só no celular) ---------- */
+/* ---------- Recolher (celular e tablet) ---------- */
 // No computador o painel aparece sempre inteiro: o resumo fica escondido
-// (o botão de recolher, BotaoRecolher, já some sozinho fora do celular)
+// (o botão de recolher, BotaoRecolher, já some sozinho fora do celular e do tablet)
 .resumo {
   display: none;
 }
 
-@include celular {
+@include toque {
   .recolhido {
     padding-top: 12px;
     padding-bottom: 12px;
@@ -136,4 +136,6 @@
   // Notebooks e celular: orbes menores (a variável passa por herança até cada Orbe)
   @media (max-width: 1500px) and (min-width: 801px) { --tamanho: 76px; }
   @include celular { --tamanho: 64px; }
+  // Tablet: orbes menores (sobra altura para os ataques e as abas embaixo)
+  @include tablet { --tamanho: 66px; }
 }

@@ -216,6 +216,18 @@
   }
 }
 
+// Tablet: o botão de recolher também aparece; recolhido, fica só a linha de resumo
+@include tablet {
+  .recolhido {
+    .cabecalho,
+    .filtro {
+      display: none;
+    }
+
+    .resumoTopo { display: flex; }
+  }
+}
+
 /* ---------- Lista ---------- */
 .lista {
   flex: 1;

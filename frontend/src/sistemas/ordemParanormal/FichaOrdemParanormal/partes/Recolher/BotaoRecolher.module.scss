@@ -1,7 +1,7 @@
 @use '../../../../../styles/mixins' as *;
 
 .botao {
-  display: none;   // só no celular
+  display: none;   // só no celular e no tablet
   flex: none;
   place-items: center;
   width: 28px;
@@ -14,7 +14,7 @@
   color: var(--cor);
   cursor: pointer;
 
-  @include celular { display: grid; }
+  @include toque { display: grid; }
 
   &:hover,
   &:focus-visible { border-color: var(--cor); }
