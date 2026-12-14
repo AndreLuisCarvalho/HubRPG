@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db.js';
 import { ehMestre, soMestre } from '../permissoes.js';
+import { limparTentativas, MUITAS_TENTATIVAS, passouDoLimite } from '../limite.js';
 
 /*
  * Arquivos da campanha (aba Arquivos): documentos que os jogadores acham.
@@ -84,7 +85,10 @@ router.post('/arquivos/:id/destrancar', async (req, res) => {
   const d = arquivo && lerDados(arquivo);
   if (!arquivo || (!ehMestre(req) && !d.liberado)) return res.status(404).json({ erro: 'Arquivo não encontrado' });
   if (trancado(d)) {
+    const chave = `arquivo:${arquivo.id}:${req.usuario.id}`;
+    if (!ehMestre(req) && await passouDoLimite(chave)) return res.status(429).json({ erro: MUITAS_TENTATIVAS });
     if (normalizar(req.body?.senha) !== normalizar(d.senha)) return res.json({ certo: false });
+    await limparTentativas(chave);
     await db.run('UPDATE arquivos SET dados = ? WHERE id = ?', JSON.stringify({ ...d, destrancado: true }), arquivo.id);
   }
   const atual = await buscar(arquivo.id);

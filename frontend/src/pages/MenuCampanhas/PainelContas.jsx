@@ -164,11 +164,11 @@ export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendi
           {confirmando === c.id && (
             <div className={styles.confirmar}>
               <p>
-                Bloquear {c.nome}? A conta sai de todas as campanhas, os agentes dela são <b>apagados</b> e a vaga fica livre.
+                Bloquear {c.nome}? A conta sai de todas as campanhas, os agentes dela ficam com o mestre e a vaga fica livre.
               </p>
               <div>
                 <button type="button" className={styles.perigo} disabled={ocupado} onClick={() => executar(() => api.bloquearConta(c.id))}>
-                  Bloquear e apagar agentes
+                  Bloquear
                 </button>
                 <button type="button" disabled={ocupado} onClick={() => setConfirmando(null)}>Cancelar</button>
               </div>
