@@ -12,7 +12,7 @@ import { confirmar } from '../../../../components/Confirmar/Confirmar';
  *  - mestre: os mapas ligados à sessão (ligar/desligar) e "Encerrar mapas";
  *  - todos: os relatórios de mapa guardados nesta sessão (miniatura; tocar abre o relatório).
  */
-export default function MapasDaSessao({ campanhaId, sessao, mestre, mapas, relatorios, agentes, onSessao, onRelatorios }) {
+export default function MapasDaSessao({ campanhaId, sessao, mestre, mapas, relatorios, agentes, onSessao, onRelatorios, onAbrirMapa }) {
   const [encerrando, setEncerrando] = useState(false);
   const [aberto, setAberto] = useState(null);   // relatório aberto
   const ligados = mapasDaSessao(sessao);
@@ -39,7 +39,10 @@ export default function MapasDaSessao({ campanhaId, sessao, mestre, mapas, relat
         <div className={styles.ligados}>
           {mapasLigados.map((m) => (
             <span key={m.id} className={styles.chip}>
-              {m.nome}
+              {/* Nos Mapas, o nome abre só este mapa (sem passar pelo grupo da sessão) */}
+              {onAbrirMapa
+                ? <button type="button" className={styles.abrirMapa} onClick={() => onAbrirMapa(m.id)} title={`Abrir só o mapa ${m.nome}`}>{m.nome}</button>
+                : m.nome}
               <button type="button" onClick={() => salvarLigados(ligados.filter((id) => id !== m.id))} aria-label={`Tirar ${m.nome} da sessão`} title="Tirar da sessão">✕</button>
             </span>
           ))}

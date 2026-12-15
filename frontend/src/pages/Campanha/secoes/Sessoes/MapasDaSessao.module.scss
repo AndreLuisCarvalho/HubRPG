@@ -41,6 +41,19 @@
     cursor: pointer;
     &:hover { color: var(--texto); }
   }
+
+  // O nome do mapa abre o mapa (alvo de toque bom no tablet)
+  button.abrirMapa {
+    min-height: 32px;
+    padding: 0 6px 0 0;
+    color: var(--texto);
+    font: inherit;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--cor) 60%, transparent);
+    text-underline-offset: 3px;
+
+    &:hover { color: var(--cor); }
+  }
 }
 
 .ligar { min-width: 230px; }   // o menu cabe o nome dos mapas numa linha
