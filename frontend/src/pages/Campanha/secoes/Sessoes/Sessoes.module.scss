@@ -117,6 +117,20 @@
   color: var(--cor);
 }
 
+.aoVivo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px;
+  border: 1px solid #ff4d4d;
+  border-radius: 2px;
+  @include fonte-ficha;
+  font-size: 0.64rem;
+  color: #ff4d4d;
+
+  &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #ff4d4d; }
+}
+
 .tituloSessao { @include fonte-titulo; font-size: 1.15rem; }
 
 // Notas do mestre abertas: caixa tracejada para lembrar que é coisa de bastidor

@@ -190,6 +190,8 @@ async function iniciar() {
   await adicionarColuna('campanhas', 'sistema_id', "TEXT DEFAULT ''");
   // Anotações da sessão que não aparecem na Visão geral (vista pelos jogadores)
   await adicionarColuna('sessoes', 'notas_mestre', "TEXT DEFAULT ''");
+  // Sessão ao vivo (1 = o mestre iniciou e ainda não encerrou; só uma por campanha)
+  await adicionarColuna('sessoes', 'ao_vivo', 'INTEGER NOT NULL DEFAULT 0');
   // Os mapas usados na sessão (ids, em JSON): o mestre escolhe na tela Sessões
   await adicionarColuna('sessoes', 'mapas', "TEXT DEFAULT '[]'");
   // Névoa do mapa: máscara em PNG (data URL), separada para os pinos continuarem leves

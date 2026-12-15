@@ -162,6 +162,8 @@ export const api = {
   miniaturaRelatorioMapa: (campanhaId, id) => requisicao(`/campanhas/${campanhaId}/relatorios-mapa/${id}/miniatura`),
   criarRelatorioMapa: (campanhaId, relatorio) => requisicao(`/campanhas/${campanhaId}/relatorios-mapa`, { method: 'POST', body: relatorio }),
   apagarRelatorioMapa: (campanhaId, id) => requisicao(`/campanhas/${campanhaId}/relatorios-mapa/${id}`, { method: 'DELETE' }),
+  // Sessão ao vivo (só o mestre): ligar = false encerra
+  sessaoAoVivo: (campanhaId, id, ligar = true) => requisicao(`/campanhas/${campanhaId}/sessoes/${id}/ao-vivo`, { method: 'POST', body: { ligar } }),
   excluirSessao: (id) => requisicao(`/sessoes/${id}`, { method: 'DELETE' }),
 
   // Itens da campanha: o banco guarda "dados" em texto; aqui entra e sai como objeto
