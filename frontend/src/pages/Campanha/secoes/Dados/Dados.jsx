@@ -59,6 +59,9 @@ export default function Dados({ campanha }) {
   const [imagensFicha, setImagensFicha] = useState({ ficha: null, ids: [] });
   const [enviando, setEnviando] = useState(false);
   useVersaoDasImagens();   // redesenha as miniaturas quando uma imagem termina de carregar
+  // O chacoalhar rola a peça escolhida; o hook fica aqui em cima (antes dos retornos antecipados)
+  const testarPecaRef = useRef(null);
+  const chacoalho = useChacoalhar(() => testarPecaRef.current?.());
   useEffect(() => {
     if (!fichaAberta) return undefined;
     const efeito = { ativo: true };
@@ -163,7 +166,7 @@ export default function Dados({ campanha }) {
   const testarPeca = () => rolar(peca === 20
     ? { titulo, subtitulo: 'Teste do d20', formula: '3d20', tipo: 'teste', estilo }
     : { titulo, subtitulo: `Teste do d${peca}`, partes: [{ formula: `2d${peca}` }], tipo: 'dano', estilo });
-  const chacoalho = useChacoalhar(() => testarPeca());
+  testarPecaRef.current = testarPeca;
   const testarKit = () => rolar({
     titulo,
     subtitulo: 'O kit inteiro',
