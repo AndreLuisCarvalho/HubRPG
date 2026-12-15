@@ -50,6 +50,8 @@ const LIMITE_LOG = 150;
  * mestre: vê os números de tudo e tem os controles. Jogadores (tela cheia): ameaças só pela cor do
  * estado, ocultos não aparecem; agem com os próprios agentes.
  */
+const SEGUNDOS_DO_RELATORIO = 15;
+
 export default function Arena({
   combate, fichas, sessao, mestre, chaveVisao, erro, onSalvar, onMudarFicha, onVoltar, onExcluir, meuUsuarioId = null,
 }) {
@@ -118,6 +120,25 @@ export default function Arena({
   const meusDadosFisicos = modoDosDados.fisico ?? fisico;
   const andamento = estado === 'andamento';
   const encerrado = estado === 'encerrado';
+
+  // O relatório do fim do combate fecha sozinho em 15 s (volta para o palco) para quem estava vendo a
+  // luta acabar. Quem abre um combate que já estava encerrado lê o relatório com calma.
+  const estavaEncerrado = useRef(encerrado);
+  const [fechaEm, setFechaEm] = useState(null);   // segundos que faltam; null = sem contagem
+  const temRelatorio = Boolean(dados.relatorio);
+  useEffect(() => {
+    if (!encerrado) { estavaEncerrado.current = false; setFechaEm(null); return; }
+    if (!estavaEncerrado.current && temRelatorio) {
+      estavaEncerrado.current = true;
+      setFechaEm(SEGUNDOS_DO_RELATORIO);
+    }
+  }, [encerrado, temRelatorio]);
+  useEffect(() => {
+    if (fechaEm === null) return undefined;
+    if (fechaEm <= 0) { setVerPalco(true); setFechaEm(null); return undefined; }
+    const t = setTimeout(() => setFechaEm((n) => (n === null ? null : n - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [fechaEm]);
 
   useEffect(() => {
     const vivo = { ok: true };
@@ -841,6 +862,12 @@ export default function Arena({
         )}
         {verRelatorio ? (
           <div className={estilo.rolagemRelatorio}>
+            {fechaEm !== null && (
+              <div className={estilo.fechando} role="status">
+                <span>Fecha sozinho em {fechaEm} s</span>
+                <button type="button" onClick={() => setFechaEm(null)}>Manter aberto</button>
+              </div>
+            )}
             <RelatorioCombate
               relatorio={relatorioPara(dados.relatorio, mestre)}
               mestre={mestre}

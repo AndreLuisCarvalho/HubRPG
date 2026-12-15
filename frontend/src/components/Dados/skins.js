@@ -206,13 +206,15 @@ function skinDaFoto(id, img) {
     contorno: true,
     material: { roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.2 },
     pintar(ctx, x, y, lado) {
+      // A face é um triângulo/pentágono dentro do quadrado: a foto cobre o quadrado sem recortar o
+      // assunto no meio (centro da foto fica no centro da face) e quase sem escurecer
       const escala = Math.max(lado / img.naturalWidth, lado / img.naturalHeight);
       const w = img.naturalWidth * escala;
       const h = img.naturalHeight * escala;
       ctx.drawImage(img, x + (lado - w) / 2, y + (lado - h) / 2, w, h);
       const sombra = ctx.createRadialGradient(x + lado / 2, y + lado / 2, lado * 0.2, x + lado / 2, y + lado / 2, lado * 0.75);
       sombra.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      sombra.addColorStop(1, 'rgba(0, 0, 0, 0.45)');
+      sombra.addColorStop(1, 'rgba(0, 0, 0, 0.18)');
       ctx.fillStyle = sombra;
       ctx.fillRect(x, y, lado, lado);
     },
