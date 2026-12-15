@@ -441,7 +441,13 @@ function AbaLivre({ ator, aplicar, onFechar }) {
 }
 
 // Mover: gasta a ação de movimento (andar, levantar, sacar uma arma...), com uma nota opcional
-const MOVIMENTOS = ['Anda', 'Levanta', 'Saca uma arma', 'Abre uma porta', 'Se esconde'];
+const MOVIMENTOS = ['Anda', 'Levanta', 'Saca uma arma', 'Abre uma porta'];
+// Ações que só valem com um teste: gastam o movimento e ficam pendentes até o mestre julgar o resultado
+const COM_TESTE = [
+  { id: 'esconder', rotulo: 'Se esconde', verbo: 'tenta se esconder', pericia: 'Furtividade' },
+  { id: 'fugir', rotulo: 'Foge', verbo: 'tenta fugir', pericia: 'Atletismo ou Acrobacia' },
+  { id: 'empurrar', rotulo: 'Empurra / agarra', verbo: 'tenta empurrar ou agarrar', pericia: 'Atletismo' },
+];
 
 function AbaMover({ ator, aplicar, onFechar }) {
   const [texto, setTexto] = useState('');
@@ -453,10 +459,20 @@ function AbaMover({ ator, aplicar, onFechar }) {
     onFechar();
   }
 
+  // Tentativa: gasta o movimento agora; o teste é rolado na carta Perícia e o mestre diz se funcionou
+  function tentar(t) {
+    const linha = `${ator.ver.nome} ${t.verbo} (teste de ${t.pericia}). Aguardando o mestre.`;
+    aplicar({ entradas: [[linha, ator.oculto ? null : linha, 'acao', null, { pendente: true, quem: ator.ver.nome, acao: t.verbo, pericia: t.pericia }]] });
+    onFechar();
+  }
+
   return (
     <form className={styles.aba} onSubmit={(e) => { e.preventDefault(); mover(); }}>
       <div className={styles.segmentos} aria-label="Movimentos comuns">
         {MOVIMENTOS.map((m) => <button key={m} type="button" onClick={() => mover(m)}>{m}</button>)}
+      </div>
+      <div className={styles.segmentos} aria-label="Exigem teste">
+        {COM_TESTE.map((t) => <button key={t.id} type="button" onClick={() => tentar(t)} title={`Exige teste de ${t.pericia}; o mestre decide`}>{t.rotulo} · teste</button>)}
       </div>
       <label className={styles.campo}>
         <span>Ou descreva <small>(opcional)</small></span>

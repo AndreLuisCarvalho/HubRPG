@@ -677,7 +677,24 @@ export default function Arena({
 
   // Economia de ação: guardada no combate (todos veem) e zerada a cada turno. As cartas gastam
   // sozinhas; clicar na bolinha ainda marca/devolve à mão (corrigir engano)
-  const alternarEconomia = (id) => salvar({ ...dados, economia: { ...dados.economia, [id]: !dados.economia?.[id] } });
+  const alternarEconomia = (id) => {
+    // Trava do turno: o jogador não devolve nem marca à mão; gastou, só passando a vez (o mestre corrige)
+    if (!mestre && (dados.economia?.[id] || !naVez)) return;
+    salvar({ ...dados, economia: { ...dados.economia, [id]: !dados.economia?.[id] } });
+  };
+
+  // Tentativas que exigem teste (esconder, fugir...): o mestre julga depois da rolagem
+  const pendentes = mestre && andamento ? (dados.log ?? []).filter((e) => e.dados?.pendente) : [];
+  function julgar(id, ok) {
+    const e = (dados.log ?? []).find((x) => x.id === id);
+    if (!e) return;
+    const { quem, acao } = e.dados;
+    const linha = `${quem} ${ok ? 'conseguiu' : 'não conseguiu'}: ${acao.replace(/^tenta /, '')}.`;
+    const log = (dados.log ?? []).map((x) => (x.id === id
+      ? { ...x, texto: x.texto?.replace(' Aguardando o mestre.', ''), textoJogadores: x.textoJogadores?.replace(' Aguardando o mestre.', ''), dados: { ...x.dados, pendente: false } }
+      : x));
+    salvar(comLog({ ...dados, log }, [linha, linha, 'acao', ok ? 'sucesso' : 'fracasso']));
+  }
 
   // O "aplicar" do painel da carta: na primeira vez que a ação acontece, paga o custo dela
   // (custo: o da carta, ou o que a ação escolheu, como na Ação livre; semGasto: ainda não aconteceu)
@@ -1008,6 +1025,7 @@ export default function Arena({
           cartaId={carta?.id}
           economia={dados.economia}
           turnoEsgotado={turnoEsgotado}
+          travaEconomia={!mestre}
           lembretes={lembretes}
           onCarta={jogarCarta}
           onEconomia={alternarEconomia}
@@ -1025,6 +1043,18 @@ export default function Arena({
       )}
 
       {/* O registro da missão, numa gaveta */}
+      {pendentes.length > 0 && (
+        <div className={estilo.julgamento} role="group" aria-label="Tentativas aguardando você">
+          {pendentes.map((e) => (
+            <div key={e.id}>
+              <span><b>{e.dados.quem}</b> {e.dados.acao} <small>({e.dados.pericia})</small></span>
+              <button type="button" onClick={() => julgar(e.id, true)}>Funcionou</button>
+              <button type="button" onClick={() => julgar(e.id, false)}>Falhou</button>
+            </div>
+          ))}
+        </div>
+      )}
+
       <LogCombate
         log={log}
         aberto={logAberto}

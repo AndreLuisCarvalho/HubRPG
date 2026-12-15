@@ -12,7 +12,7 @@ import { pedidoDano } from '../../../../sistemas/ordemParanormal/rolagens';
 import CartaItem from './CartaItem';
 import DoLivro from './DoLivro';
 import FormItem from './FormItem';
-import { detalhesDoLeque, FormLeque, LequeAberto, MonteDeCartas } from './Leques';
+import { detalhesDoLeque, FormLeque, FormLequePessoal, LequeAberto, MonteDeCartas } from './Leques';
 import useArrastarCartas from './useArrastarCartas';
 import { pedidoDeAbrir } from '../../visao';
 import styles from './Itens.module.scss';
@@ -29,6 +29,10 @@ export default function Itens({ campanha }) {
   const itensRef = useRef(itens);
   itensRef.current = itens;
   const [leques, setLeques] = useState([]);
+  // Leques pessoais do jogador (agrupam só as cartas dele; ficam neste aparelho): [{ id: 'p…', nome, itemIds }]
+  const chaveMeus = `hubrpg:leques-pessoais:${campanha.id}`;
+  const [meus, setMeus] = useState(() => { try { return JSON.parse(localStorage.getItem(chaveMeus) || '[]'); } catch { return []; } });
+  const gravarMeus = (lista) => { setMeus(lista); try { localStorage.setItem(chaveMeus, JSON.stringify(lista)); } catch { /* sem espaço */ } };
   const [lequeAberto, setLequeAberto] = useState(null);   // id do leque aberto em arco
   const [missoes, setMissoes] = useState([]);   // para nomear as cenas (só o mestre)
   const [sessoes, setSessoes] = useState([]);
@@ -255,19 +259,23 @@ export default function Itens({ campanha }) {
   // A mesa: cartas soltas e montes, na ordem em que aparecem (o monte entra no lugar da 1ª carta dele)
   const mesa = [];
   const montes = new Map();
+  const meusAtivos = mestre ? [] : meus;
+  const pessoalDe = (item) => (lequeDe(item) ? null : meusAtivos.find((l) => l.itemIds.includes(item.id)) ?? null);
   for (const item of visiveis) {
-    const lequeId = lequeDe(item);
+    const lequeId = lequeDe(item) ?? pessoalDe(item)?.id;
     if (!lequeId) { mesa.push({ item }); continue; }
     if (!montes.has(lequeId)) {
-      const monte = { leque: leques.find((l) => l.id === lequeId), itens: [] };
+      const monte = { leque: leques.find((l) => l.id === lequeId) ?? meusAtivos.find((l) => l.id === lequeId), itens: [] };
       montes.set(lequeId, monte);
       mesa.push(monte);
     }
     montes.get(lequeId).itens.push(item);
   }
   // No leque aberto vão todas as cartas dele que a conta vê (não só as do filtro)
-  const aberto = leques.find((l) => l.id === lequeAberto);
-  const cartasDoAberto = aberto ? (itens ?? []).filter((i) => lequeDe(i) === aberto.id) : [];
+  const aberto = leques.find((l) => l.id === lequeAberto) ?? meusAtivos.find((l) => l.id === lequeAberto);
+  const abertoPessoal = Boolean(aberto && meusAtivos.includes(aberto));
+  const cartasDoAberto = aberto ? (itens ?? []).filter((i) => (abertoPessoal ? pessoalDe(i)?.id === aberto.id : lequeDe(i) === aberto.id)) : [];
+  const cartasLivres = (itens ?? []).filter((i) => !lequeDe(i));
   const voando = arrasto.atual?.origem === 'mesa' ? arrasto.atual : null;
 
   return (
@@ -300,6 +308,9 @@ export default function Itens({ campanha }) {
               <button key={id} type="button" role="tab" aria-selected={tipo === id} onClick={() => setTipo(id)}>{nome}</button>
             ))}
           </div>
+          {!mestre && itens?.length > 1 && (
+            <button type="button" className={styles.novo} onClick={() => setJanela({ modo: 'meuLeque', leque: { nome: '', itemIds: [] } })}>+ Meu leque</button>
+          )}
           <input
             type="search"
             className={styles.busca}
@@ -358,13 +369,18 @@ export default function Itens({ campanha }) {
         <LequeAberto
           leque={aberto}
           itens={cartasDoAberto}
-          detalhes={detalhesDe(aberto)}
+          detalhes={abertoPessoal ? [] : detalhesDe(aberto)}
           mestre={mestre}
+          pessoal={abertoPessoal}
           arrasto={arrasto}
           onAbrirCarta={(item) => setJanela({ modo: 'ver', item })}
           onFechar={() => setLequeAberto(null)}
-          onEditar={() => setJanela({ modo: 'leque', leque: aberto })}
-          onDesfazer={() => desfazerLeque(aberto.id)}
+          onEditar={() => setJanela(abertoPessoal ? { modo: 'meuLeque', leque: aberto } : { modo: 'leque', leque: aberto })}
+          onDesfazer={() => {
+            if (!abertoPessoal) { desfazerLeque(aberto.id); return; }
+            gravarMeus(meus.filter((l) => l.id !== aberto.id));
+            setLequeAberto(null);
+          }}
         />
       )}
 
@@ -375,8 +391,23 @@ export default function Itens({ campanha }) {
         largura={{ ver: '760px', livro: '620px' }[janela?.modo] ?? '820px'}
         classeCaixa={styles.caixa}
         sobretitulo={janela?.modo === 'ver' ? 'Item da campanha' : undefined}
-        titulo={{ novo: 'Novo item', editar: 'Editar item', livro: 'Trazer do livro', leque: janela?.novo ? 'Novo leque' : 'Editar leque' }[janela?.modo]}
+        titulo={{ novo: 'Novo item', editar: 'Editar item', livro: 'Trazer do livro', leque: janela?.novo ? 'Novo leque' : 'Editar leque', meuLeque: janela?.leque?.id ? 'Editar meu leque' : 'Meu leque' }[janela?.modo]}
       >
+        {janela?.modo === 'meuLeque' && (
+          <FormLequePessoal
+            key={janela.leque.id ?? 'novo'}
+            inicial={janela.leque}
+            cartas={cartasLivres.concat((itens ?? []).filter((i) => janela.leque.itemIds?.includes(i.id) && lequeDe(i)))}
+            onCancelar={fechar}
+            onSalvar={(l) => {
+              const id = l.id ?? `p${Date.now().toString(36)}`;
+              // Uma carta fica em um leque pessoal só: sai dos outros
+              const outros = meus.filter((x) => x.id !== id).map((x) => ({ ...x, itemIds: x.itemIds.filter((n) => !l.itemIds.includes(n)) })).filter((x) => x.itemIds.length >= 2);
+              gravarMeus([...outros, { id, nome: l.nome, dados: {}, itemIds: l.itemIds }]);
+              fechar();
+            }}
+          />
+        )}
         {janela?.modo === 'leque' && (
           <FormLeque
             key={janela.leque.id}

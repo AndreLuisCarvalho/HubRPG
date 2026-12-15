@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PreviaDado from '../../../../components/Dados/PreviaDado';
 import { useRolagem } from '../../../../components/Dados/rolagem';
+import { useChacoalhar } from '../../../../components/Dados/useChacoalhar';
 import { aparencia, COR_PADRAO, corDoNumero, escolhaDoKit, KIT, PALETA, SKINS } from '../../../../components/Dados/skins';
 import { guardarImagemDoDado, imagemDoDado, useVersaoDasImagens } from '../../../../components/Dados/imagensDeDado';
 import Seletor from '../../../../components/Seletor/Seletor';
@@ -58,6 +59,9 @@ export default function Dados({ campanha }) {
   const [imagensFicha, setImagensFicha] = useState({ ficha: null, ids: [] });
   const [enviando, setEnviando] = useState(false);
   useVersaoDasImagens();   // redesenha as miniaturas quando uma imagem termina de carregar
+  // O chacoalhar rola a peça escolhida; o hook fica aqui em cima (antes dos retornos antecipados)
+  const testarPecaRef = useRef(null);
+  const chacoalho = useChacoalhar(() => testarPecaRef.current?.());
   useEffect(() => {
     if (!fichaAberta) return undefined;
     const efeito = { ativo: true };
@@ -162,6 +166,7 @@ export default function Dados({ campanha }) {
   const testarPeca = () => rolar(peca === 20
     ? { titulo, subtitulo: 'Teste do d20', formula: '3d20', tipo: 'teste', estilo }
     : { titulo, subtitulo: `Teste do d${peca}`, partes: [{ formula: `2d${peca}` }], tipo: 'dano', estilo });
+  testarPecaRef.current = testarPeca;
   const testarKit = () => rolar({
     titulo,
     subtitulo: 'O kit inteiro',
@@ -191,6 +196,13 @@ export default function Dados({ campanha }) {
               <button type="button" className={styles.primario} onClick={testarPeca}>Rolar o d{peca}</button>
               <button type="button" onClick={testarKit}>Rolar o kit inteiro</button>
             </div>
+            {chacoalho.suportado && (
+              <p className={styles.dica}>
+                {chacoalho.liberado
+                  ? `Chacoalhe o aparelho para rolar o d${peca}.`
+                  : <button type="button" onClick={chacoalho.pedirPermissao}>Ativar o chacoalhar para rolar</button>}
+              </p>
+            )}
             <p className={styles.dica}>
               Dano de elemento (Sangue, Morte, Conhecimento, Energia, Medo) cai com a skin do elemento,
               qualquer que seja o kit. O d100 é o d10 das dezenas: ele rola junto com o d10.
