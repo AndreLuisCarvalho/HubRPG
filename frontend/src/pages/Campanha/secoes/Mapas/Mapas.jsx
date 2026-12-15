@@ -217,6 +217,22 @@ export default function Mapas({ campanha }) {
     return () => { efeito.ativo = false; };
   }, [atual, pesados]);
 
+  // Com o mapa aberto na tela, os outros mapas da lista descem de fundo, um de cada vez: trocar de
+  // mapa depois abre na hora (sem esperar a imagem grande)
+  const tentadosDeFundo = useRef(new Set());
+  useEffect(() => {
+    if (!atual || carregado === undefined || !mapas) return undefined;
+    const proximo = mapas.find((m) => m.id !== atual.id && pesados[m.id] === undefined && !tentadosDeFundo.current.has(m.id));
+    if (!proximo) return undefined;
+    const t = setTimeout(() => {
+      tentadosDeFundo.current.add(proximo.id);
+      api.buscarMapa(proximo.id)
+        .then((m) => setPesados((p) => (p[m.id] !== undefined ? p : { ...p, [m.id]: { imagem: m.imagem ?? '', nevoa: m.nevoa ?? '' } })))
+        .catch(() => {});
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [atual, carregado, mapas, pesados]);
+
   // A POV do mapa aberto já vem junto: a troca Planta ↔ Primeira pessoa fica na hora
   useEffect(() => {
     if (atual?.dados.temPov) carregarPov(atual.id);
@@ -400,6 +416,15 @@ export default function Mapas({ campanha }) {
     if (!mestre) {
       if (tipo !== 'token') return;
       const mapa = atual;
+      if (porPedido) {
+        // Não anda sozinho: vira um pedido que o mestre permite ou nega
+        const t = mapa.dados.tokens.find((k) => k.fichaId === id);
+        setMapas((lista) => lista.map((m) => (m.id === mapa.id
+          ? { ...m, dados: { ...m.dados, pedidos: [...(m.dados.pedidos ?? []).filter((p) => p.fichaId !== id), { fichaId: id, ...pos, de: { x: t?.x, y: t?.y } }] } }
+          : m)));
+        api.pedirMovimento(mapa.id, id, pos).catch((e) => { setErro(`Não foi possível pedir: ${e.message}`); });
+        return;
+      }
       setMapas((lista) => lista.map((m) => (m.id === mapa.id
         ? { ...m, dados: { ...m.dados, tokens: m.dados.tokens.map((t) => (t.fichaId === id ? { ...t, ...pos } : t)) } }
         : m)));
@@ -581,9 +606,56 @@ export default function Mapas({ campanha }) {
   // Movimentação dos jogadores neste mapa: travada (só o mestre move e conduz a visão) ou liberada
   // (cada jogador arrasta o token do próprio agente e navega o mapa como quiser)
   const meusAgentes = new Set(agentes.filter((a) => a.dono_id != null && a.dono_id === usuario?.id).map((a) => a.id));
-  const podeArrastar = (tipo, obj) => mestre || (jogadoresMovem && tipo === 'token' && meusAgentes.has(obj.id));
+  // Por pedido: o jogador arrasta o próprio token até onde quer ir e o mestre permite ou nega
+  const porPedido = Boolean(atual?.dados.porPedido) && !jogadoresMovem;
+  const turnos = atual?.dados.turnos?.ativo ? atual.dados.turnos : null;
+  // Ordem da vez: a que o mestre arrumou + quem ainda não entrou nela (na ordem dos tokens)
+  const ordemDaVez = turnos
+    ? [...(turnos.ordem ?? []).filter((id) => tokens.some((t) => t.id === id)), ...tokens.map((t) => t.id).filter((id) => !(turnos.ordem ?? []).includes(id))]
+    : [];
+  const vezDe = turnos ? (ordemDaVez.includes(turnos.vez) ? turnos.vez : ordemDaVez[0]) : null;
+  const podeArrastar = (tipo, obj) => mestre
+    || (tipo === 'token' && meusAgentes.has(obj.id)
+      && (jogadoresMovem || (porPedido && (!turnos || vezDe === obj.id))));
   const travado = !mestre && !jogadoresMovem;
-  const alternarMovimento = () => salvarDados(atual, { ...atual.dados, jogadoresMovem: !jogadoresMovem });
+  const modoMovimento = jogadoresMovem ? 'todos' : porPedido ? 'pedido' : 'mestre';
+  const definirMovimento = (modo) => salvarDados(atual, { ...atual.dados, jogadoresMovem: modo === 'todos', porPedido: modo === 'pedido' });
+  const salvarTurnos = (mudanca) => salvarDados(atual, { ...atual.dados, turnos: { ativo: true, ordem: ordemDaVez, vez: vezDe, ...atual.dados.turnos, ...mudanca } });
+  const passarAVez = () => {
+    const i = ordemDaVez.indexOf(vezDe);
+    salvarTurnos({ ordem: ordemDaVez, vez: ordemDaVez[(i + 1) % ordemDaVez.length] });
+  };
+  const subir = (id, d) => {
+    const nova = [...ordemDaVez];
+    const i = nova.indexOf(id);
+    const j = i + d;
+    if (j < 0 || j >= nova.length) return;
+    [nova[i], nova[j]] = [nova[j], nova[i]];
+    salvarTurnos({ ordem: nova });
+  };
+  const pedidos = atual ? (atual.dados.pedidos ?? []).filter((p) => tokens.some((t) => t.id === p.fichaId)) : [];
+  const nomeDe = (id) => tokens.find((t) => t.id === id)?.nome ?? 'Agente';
+  // As duas vão pelo servidor (uma troca só, sem reenviar o mapa): a tela muda na hora
+  const tirarDoMapa = (id, andar) => setMapas((lista) => lista.map((m) => {
+    if (m.id !== atual.id) return m;
+    const p = (m.dados.pedidos ?? []).find((x) => x.fichaId === id);
+    return {
+      ...m,
+      dados: {
+        ...m.dados,
+        pedidos: (m.dados.pedidos ?? []).filter((x) => x.fichaId !== id),
+        tokens: andar && p ? m.dados.tokens.map((t) => (t.fichaId === id ? { ...t, x: p.x, y: p.y } : t)) : m.dados.tokens,
+      },
+    };
+  }));
+  const permitir = (id) => {
+    tirarDoMapa(id, true);
+    api.permitirPedido(atual.id, id).catch((e) => setErro(`Não foi possível permitir: ${e.message}`));
+  };
+  const negar = (id) => {
+    tirarDoMapa(id, false);
+    api.tirarPedido(atual.id, id).catch(() => {});
+  };
 
   function cartao(sel) {
     if (sel.tipo === 'pino') {
@@ -836,24 +908,52 @@ export default function Mapas({ campanha }) {
         <span className={styles.aviso}>
           {ferramenta === 'escala'
             ? 'Toque em dois pontos cuja distância você sabe (ex.: o começo e o fim de uma rua).'
-            : 'Toque ponto a ponto para medir; toque duas vezes para recomeçar.'}
+            : 'Toque em dois pontos para medir. Tocar fora do mapa limpa.'}
         </span>
       </>
     ),
     mapa: (
       <>
       {/* Movimentação dos jogadores neste mapa */}
-      <div className={styles.formaComodo} role="radiogroup" aria-label="Quem movimenta neste mapa">
-        <button type="button" role="radio" aria-checked={!jogadoresMovem} onClick={() => jogadoresMovem && alternarMovimento()}><IconeMapa nome="cadeado" tamanho={18} /><span>Só o mestre</span></button>
-        <button type="button" role="radio" aria-checked={jogadoresMovem} onClick={() => !jogadoresMovem && alternarMovimento()} title="Jogadores também movem"><IconeMapa nome="cadeadoAberto" tamanho={18} /><span>Todos movem</span></button>
+      <div className={`${styles.formaComodo} ${styles.emColuna}`} role="radiogroup" aria-label="Quem movimenta neste mapa">
+        <button type="button" role="radio" aria-checked={modoMovimento === 'mestre'} onClick={() => definirMovimento('mestre')}><IconeMapa nome="cadeado" tamanho={18} /><span>Só o mestre</span></button>
+        <button type="button" role="radio" aria-checked={modoMovimento === 'pedido'} onClick={() => definirMovimento('pedido')} title="O jogador arrasta o próprio token e você permite ou nega"><IconeMapa nome="olho" tamanho={18} /><span>Por pedido</span></button>
+        <button type="button" role="radio" aria-checked={modoMovimento === 'todos'} onClick={() => definirMovimento('todos')} title="Jogadores também movem"><IconeMapa nome="cadeadoAberto" tamanho={18} /><span>Todos movem</span></button>
       </div>
       <span className={styles.aviso}>
         {jogadoresMovem
           ? 'Cada jogador arrasta o token do próprio agente e navega o mapa (arrastar e zoom) como quiser.'
+          : porPedido
+            ? 'O jogador arrasta o token do próprio agente até onde quer ir; o pedido chega para você, que permite (o token faz o trajeto) ou nega.'
           : cameraAcompanha
             ? 'Só você move os tokens. A tela dos jogadores acompanha a sua câmera (arrastar e zoom) ao vivo.'
             : 'Só você move os tokens. A tela dos jogadores fica parada no mapa inteiro e segue você quando troca de mapa ou entra num cômodo.'}
       </span>
+      {/* Vez: só o agente da vez pode pedir para andar */}
+      {porPedido && (
+        <>
+          <div className={styles.formaComodo} role="radiogroup" aria-label="Ordem dos pedidos">
+            <button type="button" role="radio" aria-checked={!turnos} onClick={() => turnos && salvarDados(atual, { ...atual.dados, turnos: { ...atual.dados.turnos, ativo: false } })} title="Qualquer jogador pede quando quiser">
+              <span>Pedidos livres</span>
+            </button>
+            <button type="button" role="radio" aria-checked={Boolean(turnos)} onClick={() => !turnos && salvarTurnos({ ativo: true })} title="Só o jogador da vez pode pedir; você passa a vez">
+              <span>Por vez</span>
+            </button>
+          </div>
+          {turnos && (
+            <ol className={styles.ordemDaVez}>
+              {ordemDaVez.map((id) => (
+                <li key={id} data-vez={id === vezDe || undefined}>
+                  <button type="button" className={styles.nomeDaVez} onClick={() => salvarTurnos({ vez: id })} aria-pressed={id === vezDe} title="Dar a vez a este agente">{nomeDe(id)}</button>
+                  <button type="button" onClick={() => subir(id, -1)} aria-label={`Subir ${nomeDe(id)}`}>▲</button>
+                  <button type="button" onClick={() => subir(id, 1)} aria-label={`Descer ${nomeDe(id)}`}>▼</button>
+                </li>
+              ))}
+              <li><button type="button" className={styles.passarVez} onClick={passarAVez}>Passar a vez →</button></li>
+            </ol>
+          )}
+        </>
+      )}
       {/* Câmera: com o mapa travado, os jogadores podem acompanhar a sua vista ao vivo */}
       {!jogadoresMovem && (
         <div className={styles.formaComodo} role="radiogroup" aria-label="Câmera dos jogadores">
@@ -933,7 +1033,7 @@ export default function Mapas({ campanha }) {
   const temEscala = Boolean(atual?.dados.escala);
   // (o mestre mede pela coluna de ferramentas: "Medir")
   const botaoRegua = !mestre && temEscala && (
-    <button type="button" aria-pressed={ferramenta === 'regua'} onClick={() => trocarFerramenta('regua')} title="Clique ponto a ponto; duplo clique recomeça">
+    <button type="button" aria-pressed={ferramenta === 'regua'} onClick={() => trocarFerramenta('regua')} title="Toque em dois pontos para medir; fora do mapa limpa">
       Régua
     </button>
   );
@@ -1111,10 +1211,29 @@ export default function Mapas({ campanha }) {
             </ol>
           )}
 
+          {/* Pedidos de movimento: o mestre permite ou nega; o jogador vê a vez e o que aguarda */}
+          {porPedido && (pedidos.length > 0 || turnos || (!mestre && meusAgentes.size > 0)) && (
+            <div className={styles.pedidos} role="status">
+              {turnos && <span className={styles.vezDe}>Vez de <b>{nomeDe(vezDe)}</b></span>}
+              {pedidos.filter((p) => mestre || meusAgentes.has(p.fichaId)).map((p) => (
+                <span key={p.fichaId} className={styles.pedido}>
+                  {mestre ? <><b>{nomeDe(p.fichaId)}</b> quer ir até o ponto marcado</> : <>Pedido enviado, aguardando o mestre…</>}
+                  {mestre && <button type="button" className={styles.permitir} onClick={() => permitir(p.fichaId)}>Permitir</button>}
+                  <button type="button" onClick={() => negar(p.fichaId)}>{mestre ? 'Negar' : 'Cancelar'}</button>
+                </span>
+              ))}
+              {!mestre && !pedidos.some((p) => meusAgentes.has(p.fichaId)) && [...meusAgentes].some((id) => tokens.some((t) => t.id === id)) && (
+                <span className={styles.dicaPedido}>
+                  {!turnos || meusAgentes.has(vezDe) ? 'Arraste o seu token até onde quer ir.' : 'Aguarde a sua vez.'}
+                </span>
+              )}
+            </div>
+          )}
+
           {/* Jogadores: a dica da régua (o mestre vê no painel da ferramenta) */}
           {!mestre && ferramenta === 'regua' && (
             <p className={styles.dica}>
-              {temEscala ? 'Clique ponto a ponto para medir; duplo clique recomeça.' : 'Este mapa ainda não tem escala: use “Escala” e marque dois pontos de distância conhecida.'}
+              {temEscala ? 'Toque em dois pontos para medir; tocar fora do mapa limpa.' : 'Este mapa ainda não tem escala: use “Escala” e marque dois pontos de distância conhecida.'}
             </p>
           )}
 
@@ -1175,6 +1294,7 @@ export default function Mapas({ campanha }) {
               podeArrastar={podeArrastar}
               travado={travado}
               formaNevoa={formaNevoa}
+              pedidos={pedidos}
               arrastosAoVivo={aoVivo.arrastos}
               onArrastando={(tipo, id, pos) => { if (tipo === 'token') aoVivo.enviarArrasto(id, pos); }}
               onVista={mestre && cameraAcompanha && !jogadoresMovem ? aoVivo.enviarCamera : null}

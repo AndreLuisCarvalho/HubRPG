@@ -10,7 +10,7 @@ import { ouvirCampanha } from '../../../../services/tempoReal';
  * Envio: no máximo um pedido por vez; o que juntar enquanto um vai, vira um só (sempre o mais novo).
  */
 const VALIDADE_ARRASTO = 1500;
-const INTERVALO = { arrasto: 70, camera: 120 };
+const INTERVALO = { arrasto: 45, camera: 100 };
 
 export default function useMapaAoVivo(campanhaId, mapaId) {
   const [arrastos, setArrastos] = useState({});
