@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useAoMudar } from '../../services/tempoReal';
+import { avisar } from '../../pwa/pwa';
 import styles from './ConvocacaoDeCombate.module.scss';
 
 /**
@@ -25,6 +26,7 @@ export default function ConvocacaoDeCombate({ campanha, endereco, naArena }) {
     if (comecou && !naArenaRef.current) {
       setConvocacao({ id: comecou.id, nome: comecou.nome });
       navigator.vibrate?.([250, 120, 250]);
+      avisar('Você está sendo convocado', comecou.nome || 'O combate começou', `/campanha/${endereco}/combate`, `combate-${comecou.id}`);
     }
     // O combate que convocou acabou (ou foi apagado): o alerta não faz mais sentido
     setConvocacao((atual) => (atual && lista.find((c) => c.id === atual.id)?.dados.estado === 'andamento' ? atual : null));
