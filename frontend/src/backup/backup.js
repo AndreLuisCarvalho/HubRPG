@@ -118,5 +118,7 @@ export async function fazerBackup(token, onProgresso = () => {}) {
   } catch (erro) {
     console.warn('Backup: não foi possível apagar as cópias antigas', erro.message);
   }
+  // Avisa o site (a Central do dono mostra se o backup está em dia); se falhar, o backup continua valendo
+  try { await api.backupFeito(); } catch { /* sem aviso */ }
   return { nome, tamanho: arquivo.size };
 }

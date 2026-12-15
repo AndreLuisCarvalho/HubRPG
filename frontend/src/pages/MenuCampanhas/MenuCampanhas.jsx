@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
 import { CardCampanha, InfoCampanha, PalcoMapa } from '../../components';
@@ -24,6 +24,13 @@ export default function MenuCampanhas() {
   const { usuario, sair } = useConta();
   // Dono: quantas pessoas pediram senha nova (vem com a conta; diminui ao gerar a provisória)
   const [pedidosDeSenha, setPedidosDeSenha] = useState(usuario.pedidosDeSenha ?? 0);
+  // Dono: o que pede atenção na Central (erros, backup atrasado, pedidos de senha)
+  const [central, setCentral] = useState(null);
+  const [abaDaJanela, setAbaDaJanela] = useState('contas');
+  const atualizarCentral = useCallback(() => {
+    if (usuario.dono) api.resumoCentral().then(setCentral).catch(() => {});
+  }, [usuario.dono]);
+  useEffect(() => { atualizarCentral(); }, [atualizarCentral]);
 
   // Campanha nova (criada ou entrou pelo código): entra direto nela
   function abrirNova(campanha) {
@@ -87,10 +94,10 @@ export default function MenuCampanhas() {
             </span>
           </button>
           {usuario.dono && (
-            <button type="button" className={styles.botaoContas} onClick={() => setJanela('contas')}>
+            <button type="button" className={styles.botaoContas} onClick={() => { setAbaDaJanela('contas'); setJanela('contas'); }}>
               Contas
-              {/* Alguém esqueceu a senha e pediu uma nova */}
-              {pedidosDeSenha > 0 && <b className={styles.selo} title="Pedidos de senha nova">{pedidosDeSenha}</b>}
+              {/* Pedidos de senha nova, erros do site e backup atrasado */}
+              {(central?.total ?? pedidosDeSenha) > 0 && <b className={styles.selo} title="Pede a sua atenção na Central">{central?.total ?? pedidosDeSenha}</b>}
             </button>
           )}
           <button type="button" onClick={sair}>Sair</button>
@@ -101,6 +108,18 @@ export default function MenuCampanhas() {
           <h1 className={styles.titulo}>Campanhas de RPG</h1>
           <p className={styles.subtitulo}>{campanhas.length ? 'Selecione a campanha' : 'Crie uma campanha ou entre na de alguém com o código'}</p>
         </header>
+
+        {/* Dono: avisa ao abrir o site quando a Central tem algo (erro, backup atrasado, pedido de senha) */}
+        {usuario.dono && central?.total > 0 && (
+          <button type="button" className={styles.avisoCentral} onClick={() => { setAbaDaJanela('central'); setJanela('contas'); }}>
+            <b>Central</b>
+            {[
+              central.erros > 0 && `${central.erros} erro${central.erros === 1 ? '' : 's'} no site`,
+              central.backup.atrasado && 'backup atrasado',
+              central.pedidos > 0 && `${central.pedidos} pedido${central.pedidos === 1 ? '' : 's'} de senha`,
+            ].filter(Boolean).join(' · ')}
+          </button>
+        )}
 
         <div className={styles.acoes}>
           <button type="button" className={styles.principal} onClick={() => setJanela('criar')}>+ Criar campanha</button>
@@ -169,7 +188,9 @@ export default function MenuCampanhas() {
           {janela === 'contas' && (
             <PainelContas
               meuId={usuario.id}
-              onPedidoAtendido={() => setPedidosDeSenha((n) => Math.max(0, n - 1))}
+              abaInicial={abaDaJanela}
+              onCentralMudou={atualizarCentral}
+              onPedidoAtendido={() => { setPedidosDeSenha((n) => Math.max(0, n - 1)); atualizarCentral(); }}
               // Se a campanha apagada estava na lista do menu, sai dela também
               onCampanhaExcluida={(apagada) => {
                 setCampanhas((lista) => lista.filter((c) => c.id !== apagada.id));

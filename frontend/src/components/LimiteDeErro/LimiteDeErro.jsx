@@ -1,5 +1,23 @@
 import { Component } from 'react';
+import { api, lerToken } from '../../services/api';
 import styles from './LimiteDeErro.module.scss';
+
+// Avisa o site do erro (a Central do dono junta os iguais). Poucos por visita e nunca atrapalha a tela
+const enviados = new Set();
+const MAX_POR_VISITA = 5;
+function relatar(erro, pilha) {
+  try {
+    const mensagem = String(erro?.message ?? erro ?? '');
+    if (!lerToken() || !mensagem || enviados.has(mensagem) || enviados.size >= MAX_POR_VISITA) return;
+    enviados.add(mensagem);
+    api.relatarErro({
+      mensagem,
+      pilha: `${String(erro?.stack ?? '').split('\n').slice(0, 4).join('\n')}\n${String(pilha ?? '').split('\n').slice(0, 4).join('\n')}`,
+      pagina: window.location.pathname,
+      navegador: navigator.userAgent,
+    }).catch(() => {});
+  } catch { /* o aviso nunca quebra a tela */ }
+}
 
 // Arquivo de uma tela que não baixou (site recém-atualizado, rede caiu): o React guarda a falha,
 // então "tentar de novo" não resolve, só recarregar
@@ -19,6 +37,7 @@ export default class LimiteDeErro extends Component {
 
   componentDidCatch(erro, info) {
     console.error(erro, info.componentStack);
+    relatar(erro, info.componentStack);
   }
 
   componentDidUpdate(antes) {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import ExcluirCampanha from '../../components/ExcluirCampanha/ExcluirCampanha';
 import BackupDrive from '../../backup/BackupDrive';
+import Central from './Central';
 import styles from './PainelContas.module.scss';
 
 /**
@@ -64,8 +65,8 @@ function quando(texto, comHora = false) {
 }
 
 /** Tela de Contas (só o dono do site): vagas, quem tem conta, bloquear e tirar de campanha */
-export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendido }) {
-  const [aba, setAba] = useState('contas');   // 'contas' | 'campanhas'
+export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendido, abaInicial = 'contas', onCentralMudou }) {
+  const [aba, setAba] = useState(abaInicial);   // 'contas' | 'campanhas' | 'central'
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
   const [confirmando, setConfirmando] = useState(null);   // id da conta a bloquear
@@ -202,11 +203,21 @@ export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendi
   }
 
   const abas = (
-    <div className={styles.abas} role="tablist" aria-label="Contas ou campanhas">
+    <div className={styles.abas} role="tablist" aria-label="Contas, campanhas ou central">
       <button type="button" role="tab" aria-selected={aba === 'contas'} onClick={() => setAba('contas')}>Contas</button>
       <button type="button" role="tab" aria-selected={aba === 'campanhas'} onClick={() => setAba('campanhas')}>Campanhas</button>
+      <button type="button" role="tab" aria-selected={aba === 'central'} onClick={() => setAba('central')}>Central</button>
     </div>
   );
+
+  if (aba === 'central') {
+    return (
+      <div className={styles.painel}>
+        {abas}
+        <Central onMudou={onCentralMudou} />
+      </div>
+    );
+  }
 
   if (aba === 'campanhas') {
     return (

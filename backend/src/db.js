@@ -316,6 +316,23 @@ async function iniciar() {
     ate   INTEGER NOT NULL
   )`);
 
+  // Central do dono: erros que quebraram telas (agrupados pela assinatura) e avisos guardados (último backup…)
+  await db.run(`CREATE TABLE IF NOT EXISTS erros_site (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    assinatura  TEXT NOT NULL UNIQUE,
+    mensagem    TEXT NOT NULL DEFAULT '',
+    pilha       TEXT NOT NULL DEFAULT '',
+    pagina      TEXT NOT NULL DEFAULT '',
+    navegador   TEXT NOT NULL DEFAULT '',
+    vezes       INTEGER NOT NULL DEFAULT 1,
+    contas      INTEGER NOT NULL DEFAULT 1,
+    ultima_conta INTEGER,
+    resolvido   INTEGER NOT NULL DEFAULT 0,
+    primeiro_em TEXT DEFAULT CURRENT_TIMESTAMP,
+    ultimo_em   TEXT DEFAULT CURRENT_TIMESTAMP
+  )`);
+  await db.run('CREATE TABLE IF NOT EXISTS central (chave TEXT PRIMARY KEY, valor TEXT NOT NULL DEFAULT \'\')');
+
   // O som que o mestre está tocando para todos (id de um arquivo de áudio; null = nenhum)
   await adicionarColuna('campanhas', 'som_tocando', 'INTEGER');
   await adicionarColuna('campanhas', 'som_loop', 'INTEGER NOT NULL DEFAULT 0');   // 1 = repete até o mestre parar
