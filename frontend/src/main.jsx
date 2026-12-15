@@ -4,6 +4,9 @@ import { BrowserRouter } from 'react-router-dom';
 import './styles/global.scss';
 import App from './App';
 import ContaProvider from './conta/ContaProvider';
+import { registrarApp } from './pwa/pwa';
+
+registrarApp();
 
 /*
  * Site atualizado com a aba aberta (ou bem no meio do deploy): um pedaço do app (ex.: a página da

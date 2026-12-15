@@ -3,6 +3,7 @@ import { api } from '../services/api';
 import { reduzirImagem } from '../services/imagem';
 import { useConta } from './conta';
 import { confirmar } from '../components/Confirmar/Confirmar';
+import { alternarAvisos, avisosLigados, avisosSuportados, useInstalar } from '../pwa/pwa';
 import styles from './MinhaConta.module.scss';
 
 /**
@@ -15,6 +16,9 @@ export default function MinhaConta() {
   const [senhas, setSenhas] = useState({ atual: '', nova: '', repetir: '' });
   const [ocupado, setOcupado] = useState('');     // qual parte está salvando
   const [aviso, setAviso] = useState({ parte: '', texto: '', erro: false });
+  const app = useInstalar();
+  const [avisosOn, setAvisosOn] = useState(avisosLigados());
+  const [negado, setNegado] = useState(false);
 
   async function executar(parte, acao, ok) {
     setOcupado(parte);
@@ -149,6 +153,41 @@ export default function MinhaConta() {
           {avisoDe('senha')}
         </form>
       )}
+
+      {/* App: instalar na tela inicial e avisos (neste aparelho) */}
+      <section className={styles.bloco}>
+        <span className={styles.rotulo}>Aplicativo</span>
+        {app.instalado ? (
+          <small className={styles.ajuda}>O HubRPG já está instalado neste aparelho.</small>
+        ) : app.podeInstalar ? (
+          <>
+            <small className={styles.ajuda}>Coloque o HubRPG na tela inicial: abre em tela cheia, como um app.</small>
+            <button type="button" className={styles.botao} onClick={app.instalar}>Instalar na tela inicial</button>
+          </>
+        ) : (
+          <small className={styles.ajuda}>Para instalar, use o menu do navegador e escolha “Instalar app” ou “Adicionar à tela inicial”.</small>
+        )}
+        {avisosSuportados() && (
+          <>
+            <small className={styles.ajuda}>
+              Avisos neste aparelho: quando for a sua vez no combate, o combate começar ou o mestre liberar algo. Só chegam com o site aberto
+              em segundo plano (não com o app fechado).
+            </small>
+            <button
+              type="button"
+              className={styles.botao}
+              onClick={async () => {
+                const ligou = await alternarAvisos(!avisosOn);
+                setAvisosOn(ligou);
+                setNegado(!avisosOn && !ligou);
+              }}
+            >
+              {avisosOn ? 'Desligar os avisos' : 'Ligar os avisos'}
+            </button>
+            {negado && <small className={styles.ajuda}>O navegador bloqueou os avisos. Libere nas configurações do site e tente de novo.</small>}
+          </>
+        )}
+      </section>
 
       {/* Aparelhos: derrubar a conta em todos os outros (celular perdido, computador emprestado…) */}
       <section className={styles.bloco}>

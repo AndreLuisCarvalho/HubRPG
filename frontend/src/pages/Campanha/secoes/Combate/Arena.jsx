@@ -21,6 +21,7 @@ import { pedidoVivo } from './reacao';
 import OrdemLateral from './OrdemLateral';
 import Palco from './Palco';
 import RelatorioCombate from './RelatorioCombate';
+import { avisar, useTelaAcesa } from '../../../../pwa/pwa';
 import NovoEspolio from './NovoEspolio';
 import RolagemIniciativa from './RolagemIniciativa';
 import { ChaveDosDados, ehFisico } from './DadosFisicos';
@@ -197,6 +198,15 @@ export default function Arena({
   }, [estado, dados.vez, dados.rodada, nomeDaVez, ladoDaVez, mestre]);
 
   // Os dados aparecem quando a visão está em Jogadores (na hora, ou quando o mestre trocar para ela)
+  // Tela acesa durante o combate em andamento; e, se o app estiver em segundo plano, avisa quando chega a vez do agente da conta
+  useTelaAcesa(andamento);
+  const suaVez = Boolean(daVez && !mestre && meuUsuarioId != null && fichas[daVez.fichaId]?.dono_id === meuUsuarioId);
+  const eraSuaVez = useRef(false);
+  useEffect(() => {
+    if (suaVez && !eraSuaVez.current) avisar('É a sua vez', `${nomeDaVez ?? 'Seu agente'} · ${combate.nome}`, window.location.pathname, `vez-${combate.id}`);
+    eraSuaVez.current = suaVez;
+  }, [suaVez, nomeDaVez, combate.nome, combate.id]);
+
   const verDadosIniciativa = Boolean(dadosIniciativa && !mestre && andamento);
   function fimDosDados() {
     if (dadosIniciativa) setAnuncio({ ...dadosIniciativa.depois, chave: novoId() });

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useConta } from '../../conta/conta';
 import { useAoMudar } from '../../services/tempoReal';
+import { avisar } from '../../pwa/pwa';
 import styles from './AvisosTempoReal.module.scss';
 
 const DURACAO = 6000;
@@ -38,6 +39,7 @@ export default function AvisosTempoReal({ campanha, onAtualizar }) {
       if (e.tabela === 'campanhas' && e.acao === 'apagou') return navigate('/');
       if (e.liberou && jogador && TEXTOS[e.liberou.tipo]) {
         mostrar({ chave: `${e.tabela}-${e.id}-${Date.now()}`, ...TEXTOS[e.liberou.tipo], nome: e.liberou.nome, id: e.id });
+        avisar(TEXTOS[e.liberou.tipo].texto, e.liberou.nome || 'sem nome', `/campanha/${campanha.endereco}/${TEXTOS[e.liberou.tipo].link(e.id)}`, `${e.tabela}-${e.id}`);
       }
     }
     if (eventos.some((e) => e.tabela === '*' || (e.tabela === 'campanhas' && e.acao === 'mudou'))) {
