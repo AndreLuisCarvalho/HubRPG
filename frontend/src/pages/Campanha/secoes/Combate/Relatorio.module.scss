@@ -9,9 +9,12 @@
   margin: 0 auto;   // a folha no meio da tela (antes ficava encostada à esquerda)
   padding: 28px 32px;
   border-radius: 2px;
+  // Papel envelhecido: a textura (assets/papel-velho.png), bordas mais escuras e duas dobras
   background:
-    linear-gradient(rgba(255, 255, 255, 0.35), transparent 30%),
-    #ece5d4;
+    radial-gradient(ellipse at center, transparent 55%, rgba(90, 55, 15, 0.4) 100%),
+    linear-gradient(rgba(255, 244, 214, 0.45), rgba(255, 244, 214, 0.3)),
+    url('../../../../assets/papel-velho.png') center / cover,
+    #d9c08a;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
   color: #231d16;
   animation: chegar 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -29,10 +32,18 @@
   }
 }
 
+// Sem as barras de rolagem coloridas (as linhas azuis/roxas na folha); a rolagem continua funcionando
+.relatorio, .relatorio * {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
 @keyframes chegar { from { opacity: 0; transform: translateY(14px) rotate(-0.6deg); } }
 
 // As duas metades: resumo (título, carimbo, saldo, destaques) e detalhes (tabelas e momentos)
 .resumo, .detalhes {
+  position: relative;
+  z-index: 1;
   display: grid;
   align-content: start;
   gap: 18px;
@@ -74,10 +85,10 @@
     // da tela, até um limite
     .destaques {
       display: flex;
-      flex: 1;
+      flex: 1 0 auto;   // nunca menor que o conteúdo (o resumo rola se faltar altura)
       flex-direction: column;
       gap: clamp(5px, 1.2vh, 12px);
-      min-height: 0;
+      min-height: 4.6rem;
     }
     .destaques div {
       flex: 1 1 0;
@@ -108,7 +119,6 @@
       gap: clamp(8px, 1.6vh, 16px);
       min-height: 0;
       padding-left: clamp(18px, 2vw, 30px);
-      border-left: 1px dashed rgba(35, 29, 22, 0.3);
 
       > section { display: flex; flex-direction: column; min-height: 0; }
       > section > :last-child { min-height: 0; overflow-y: auto; }
@@ -143,12 +153,9 @@
   position: relative;
   display: grid;
   gap: 2px;
-  padding-right: 130px;
 
   h2 { @include fonte-titulo; font-size: 1.9rem; line-height: 1.05; }
   p { font-size: 0.86rem; color: #5d5240; }
-
-  @include celular { padding-right: 0; }
 }
 
 .sobre {
@@ -160,9 +167,10 @@
 }
 
 .carimbo {
-  position: absolute;
-  top: 6px;
-  right: 0;
+  // O carimbo fica logo abaixo do título (antes boiava por cima do nome e vazava da coluna)
+  justify-self: start;
+  max-width: 100%;
+  margin: 14px 4px 4px;
   padding: 4px 14px;
   border: 3px solid #a3261c;
   outline: 1px solid #a3261c;
@@ -173,12 +181,12 @@
   letter-spacing: 0.18em;
   color: #a3261c;
   opacity: 0.85;
-  transform: rotate(-8deg);
+  transform: rotate(-3deg);
+  transform-origin: left center;
   animation: carimbar 0.35s 0.3s cubic-bezier(0.2, 1.4, 0.5, 1) backwards;
 
   // Vitória: o carimbo em verde, com a palavra sorteada
   &[data-vitoria] {
-    max-width: 60%;
     border-color: #2f7d4c;
     outline-color: #2f7d4c;
     color: #2f7d4c;
@@ -188,14 +196,11 @@
 
   // Derrota: vermelho mais escuro e a palavra sorteada
   &[data-derrota] {
-    max-width: 60%;
     border-width: 4px;
     border-style: double;
     letter-spacing: 0.1em;
     text-align: center;
   }
-
-  @include celular { position: static; justify-self: start; margin-top: 8px; }
 }
 
 // Derrota: quem caiu e como (sob o carimbo)
@@ -217,7 +222,7 @@
   b { text-decoration: line-through; text-decoration-color: #8f1f17; text-decoration-thickness: 2px; }
 }
 
-@keyframes carimbar { from { transform: rotate(-8deg) scale(2); opacity: 0; } }
+@keyframes carimbar { from { transform: rotate(-9deg) scale(2); opacity: 0; } }
 
 .saldo {
   display: grid;
@@ -303,17 +308,129 @@
 }
 
 .momentos {
+  position: relative;
   display: grid;
-  gap: 5px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: 0.88rem;
 
-  li { display: flex; gap: 8px; }
-  small { flex: 0 0 auto; font-size: 0.7rem; font-weight: 700; color: #8a7d64; padding-top: 2px; }
+  // A linha do tempo: rodada, bolinha na linha e o texto
+  li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2.4em 14px minmax(0, 1fr);
+    align-items: start;
+    column-gap: 8px;
+  }
+  li::before {   // a linha que liga as bolinhas
+    content: '';
+    position: absolute;
+    top: 14px;
+    bottom: -10px;
+    left: calc(2.4em + 8px + 6px);
+    width: 2px;
+    background: rgba(35, 29, 22, 0.28);
+  }
+  li:last-child::before { bottom: -34px; }
+  i {
+    z-index: 1;
+    width: 12px;
+    height: 12px;
+    margin-top: 3px;
+    border: 2px solid #a89c80;
+    border-radius: 50%;
+    background: #e9dfc8;
+  }
+  small { font-size: 0.7rem; font-weight: 700; color: #8a7d64; padding-top: 4px; }
   [data-tom='critico'] span { color: #8a5a00; font-weight: 600; }
-  [data-tom='falha'] span { color: #8f1f17; }
+  [data-tom='falha'] span { color: #8f1f17; background: rgba(143, 31, 23, 0.12); }
+}
+
+/* ---------- Enfeites da folha (só na tela larga; no celular somem) ---------- */
+.cafe, .clipe, .confidencial, .concluido, .selo { display: none; pointer-events: none; }
+
+// As dobras do papel só na tela larga (no celular e dentro da sessão a folha é lisa)
+@media (min-width: 1100px) {
+  .relatorio:not(.compacto) {
+    background-image:
+    linear-gradient(90deg, transparent calc(31% - 3px), rgba(60, 40, 15, 0.2) 31%, rgba(255, 255, 255, 0.35) calc(31% + 2px), transparent calc(31% + 5px)),
+    linear-gradient(90deg, transparent calc(50% - 3px), rgba(60, 40, 15, 0.2) 50%, rgba(255, 255, 255, 0.35) calc(50% + 2px), transparent calc(50% + 5px)),
+      radial-gradient(ellipse at center, transparent 55%, rgba(90, 55, 15, 0.4) 100%),
+      linear-gradient(rgba(255, 244, 214, 0.45), rgba(255, 244, 214, 0.3)),
+      url('../../../../assets/papel-velho.png');
+  }
+}
+
+@media (min-width: 1100px) {
+  .relatorio:not(.compacto) {
+    .cafe, .clipe, .concluido, .confidencial, .selo { display: block; }
+    .cafe, .clipe, .concluido { position: absolute; }
+
+    .cafe {   // aro de xícara de café
+      left: 4%;
+      bottom: 4%;
+      width: 130px;
+      height: 130px;
+      border-radius: 50%;
+      border: 9px solid rgba(140, 95, 40, 0.16);
+      box-shadow: inset 0 0 14px rgba(140, 95, 40, 0.14), 0 0 8px rgba(140, 95, 40, 0.1);
+      transform: scaleY(0.94) rotate(-14deg);
+    }
+
+    .clipe { left: 14px; bottom: 6px; width: 34px; height: 76px; color: #b58b5b; transform: rotate(8deg); }
+
+    .confidencial {
+      position: relative;
+      flex: none;
+      align-self: start;
+      margin: 8px 0 6px 18px;
+      display: grid;
+      justify-items: center;
+      padding: 6px 16px 10px;
+      border: 3px double #6a4a78;
+      color: #6a4a78;
+      opacity: 0.72;
+      transform: rotate(-6deg);
+      small { @include fonte-ficha; font-size: 0.7rem; letter-spacing: 0.12em; }
+      b { @include fonte-titulo; font-size: 1.5rem; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.1; }
+      i { margin-top: 2px; font-size: 1.05rem; font-style: italic; letter-spacing: 0.04em; border-bottom: 2px solid currentColor; transform: rotate(-4deg); }
+    }
+
+    .concluido {
+      right: 3%;
+      bottom: 6%;
+      z-index: 2;
+      padding: 4px 14px;
+      border: 3px solid #a3261c;
+      color: #a3261c;
+      opacity: 0.8;
+      @include fonte-ficha;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      transform: rotate(-4deg);
+    }
+
+    .selo {   // "Registro de combate concluído", abaixo da linha do tempo
+      position: relative;
+      justify-self: start;
+      margin: 10px 0 0 calc(2.4em + 30px);
+      padding: 5px 12px;
+      border: 2px solid rgba(35, 29, 22, 0.35);
+      border-radius: 3px;
+      color: rgba(35, 29, 22, 0.45);
+      @include fonte-ficha;
+      font-size: 0.7rem;
+      line-height: 1.3;
+      letter-spacing: 0.1em;
+      text-align: center;
+      text-transform: uppercase;
+      transform: rotate(-4deg);
+    }
+  }
 }
 
 /* ---------- Caixa de encerramento ---------- */
