@@ -1,6 +1,7 @@
 // Regras do inventário. Funções puras, no mesmo estilo do regras.js.
 import { ITENS, PATENTES, TIPOS_DE_DANO } from './itens';
-import { efeitosDaTrilha } from './regras';
+import { definirAtual, efeitosDaTrilha, recursos } from './regras';
+import { rolarDanos } from '../../components/Dados/formula';
 
 const ROMANOS = ['0', 'I', 'II', 'III', 'IV'];
 export const romano = (n) => ROMANOS[n] ?? String(n);
@@ -64,3 +65,23 @@ export function adicionarDoLivro(dados, id) {
 }
 
 export const removerItem = (dados, uid) => ({ inventario: itensDe(dados).filter((i) => i.uid !== uid) });
+
+/* ---------- Consumíveis ---------- */
+// Item que se gasta recuperando um recurso: rola a fórmula, soma no recurso e sai da mochila
+export const CONSUMIVEIS = {
+  cicatrizante: { recurso: 'pv', rolar: '2d8+2', rotulo: 'PV' },
+  alimentoEnergetico: { recurso: 'pe', rolar: '1d4', rotulo: 'PE' },
+};
+
+export const consumivelDoItem = (item) => CONSUMIVEIS[item?.id] ?? null;
+
+/** Rola o consumível: devolve a rolagem, a ficha atualizada (recurso + mochila) e o quanto recuperou de fato */
+export function usarConsumivel(dados, item) {
+  const efeito = consumivelDoItem(item);
+  if (!efeito) return null;
+  const rolagem = rolarDanos([{ formula: efeito.rolar }]);
+  const atual = recursos(dados).find((r) => r.id === efeito.recurso)?.atual ?? 0;
+  const mudanca = { ...definirAtual(dados, efeito.recurso, atual + rolagem.total), ...removerItem(dados, item.uid) };
+  const recuperou = mudanca.atuais[efeito.recurso] - atual;
+  return { efeito, rolagem, mudanca, recuperou };
+}

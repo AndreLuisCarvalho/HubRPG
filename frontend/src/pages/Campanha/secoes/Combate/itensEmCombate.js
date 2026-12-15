@@ -1,7 +1,7 @@
 /*
  * O que cada item do livro faz quando é usado na arena (fora as armas, que viram ataques).
  *   rolar:    fórmula rolada (cura ou dano)          tipoDano: tipo do dano (resistências do alvo)
- *   efeito:   'cura' | 'dano' | 'condicao'           alvos:    'um' | 'varios' (área)
+ *   efeito:   'cura' | 'dano' | 'condicao'   recurso: o que a cura recupera ('pv' padrão, 'pe', 'san')           alvos:    'um' | 'varios' (área)
  *   resiste:  { pericia, dt: atributo de quem usa, efeito: 'metade' | 'anula' }  (o alvo rola)
  *   condicao: { id, rodadas } aplicada em quem falhar (ou em todos, sem teste)
  *   usos:     quantas vezes dá para usar (o item sai do inventário no último); padrão 1
@@ -12,6 +12,7 @@ import { limitePePorTurno } from '../../../../sistemas/ordemParanormal/regras';
 
 export const EFEITOS_DE_ITEM = {
   cicatrizante: { efeito: 'cura', rolar: '2d8+2', alvos: 'um' },
+  alimentoEnergetico: { efeito: 'cura', recurso: 'pe', rolar: '1d4', alvos: 'um' },
   granadaDeFragmentacao: {
     efeito: 'dano', rolar: '8d6', tipoDano: 'perfuracao', alvos: 'varios',
     resiste: { pericia: 'reflexos', dt: 'agi', efeito: 'metade' },
@@ -96,3 +97,6 @@ export function iconeDoItem(item) {
   if (efeito?.efeito === 'condicao') return '◎';
   return { protecao: '⛨', municao: '⁂', paranormal: '✦', explosivo: '✸' }[item.tipo] ?? '◇';
 }
+
+/** Nome do recurso que a cura recupera, para os textos */
+export const rotuloDoRecurso = (efeito) => (efeito?.recurso ?? 'pv').toUpperCase();

@@ -1,8 +1,9 @@
 import { useId, useState } from 'react';
 import {
-  adicionarItem, capacidadeDeCarga, cargaMaxima, espacosUsados, estaSobrecarregado, itensPorCategoria,
-  patenteAtual, removerItem, resumoDoItem, romano,
+  adicionarItem, capacidadeDeCarga, cargaMaxima, consumivelDoItem, espacosUsados, estaSobrecarregado, itensPorCategoria,
+  patenteAtual, removerItem, resumoDoItem, romano, usarConsumivel,
 } from '../../../inventario';
+import { useRolagem } from '../../../../../components/Dados/rolagem';
 import Contador from '../../../../../components/Contador/Contador';
 import Arsenal from '../Arsenal/Arsenal';
 import styles from './Inventario.module.scss';
@@ -14,6 +15,7 @@ export default function Inventario({ dados, onAlterarDados }) {
   const [novo, setNovo] = useState(ITEM_VAZIO);
   const [noLivro, setNoLivro] = useState(false);
   const idCategoria = useId();
+  const { rolar } = useRolagem();
 
   // "+ Livro" troca a lista pelo catálogo, dentro da própria aba
   if (noLivro) {
@@ -28,6 +30,20 @@ export default function Inventario({ dados, onAlterarDados }) {
   const porCategoria = itensPorCategoria(dados);
 
   const nivel = usados > maximo ? styles.estourou : estaSobrecarregado(dados) ? styles.pesado : '';
+
+  // Usar: rola a cura, mostra na mesa de dados e tira o item da mochila
+  function usar(item) {
+    const uso = usarConsumivel(dados, item);
+    if (!uso) return;
+    onAlterarDados(uso.mudanca);
+    rolar({
+      titulo: item.nome,
+      subtitulo: `Cura · +${uso.recuperou} ${uso.efeito.rotulo}`,
+      partes: [{ formula: uso.efeito.rolar }],
+      tipo: 'dano',
+      resultado: uso.rolagem,
+    });
+  }
 
   function adicionar(e) {
     e.preventDefault();
@@ -83,6 +99,11 @@ export default function Inventario({ dados, onAlterarDados }) {
               <b>{item.nome}</b>
               {resumoDoItem(item) && <small>{resumoDoItem(item)}</small>}
             </div>
+            {consumivelDoItem(item) && (
+              <button type="button" className={styles.usar} onClick={() => usar(item)} title={`Usar: ${consumivelDoItem(item).rolar} ${consumivelDoItem(item).rotulo}`}>
+                Usar
+              </button>
+            )}
             <span title="Categoria">{romano(item.categoria)}</span>
             <span title="Espaços">{item.espacos} esp</span>
             <button onClick={() => onAlterarDados(removerItem(dados, item.uid))} aria-label={`Remover ${item.nome}`}>×</button>
