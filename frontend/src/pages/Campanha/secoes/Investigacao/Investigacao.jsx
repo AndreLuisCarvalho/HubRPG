@@ -1,34 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
-import Seletor from '../../../../components/Seletor/Seletor';
 import { api } from '../../../../services/api';
 import { useAoMudar } from '../../../../services/tempoReal';
 import CenasDoMestre from './CenasDoMestre';
+import Lousa from './Lousa';
 import styles from './Investigacao.module.scss';
 import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
-// Um giro de leve em cada papel (sempre o mesmo para a mesma pista)
-const giro = (id) => {
-  let h = 0;
-  for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) % 997;
-  return ((h % 7) - 3) * 0.7;
-};
-
 /**
  * Investigação (todos da campanha):
- *  - o mural de cortiça, agrupado por missão, com as pistas que o mestre marcou como encontradas no
- *    modo mesa (papel branco, tachinha vermelha) e as notas que alguém mostrou para a equipe
- *    (papel amarelo, com o nome do agente);
+ *  - a lousa de cortiça (um quadro só): as pistas que o mestre marcou como encontradas (papel branco)
+ *    e as notas da equipe (papel amarelo, com o nome do agente). Clicar no quadro escreve uma nota
+ *    ali; dá para arrastar os papéis e ligar dois com um fio (ver Lousa.jsx);
  *  - o painel "Só eu": as notas privadas de quem está vendo (ninguém mais vê, nem o mestre). Cada
- *    uma pode ir para o mural, e a sua do mural pode voltar a ser só sua.
+ *    uma pode ir para a lousa, e a sua da lousa pode voltar a ser só sua.
  * Atualiza na hora quando o mestre marca uma pista ou alguém mostra uma nota.
  */
 export default function Investigacao({ campanha, onAtualizar }) {
   const [quadro, setQuadro] = useState(null);
   const [notas, setNotas] = useState([]);
   const [erro, setErro] = useState('');
+  const [mural, setMural] = useState({ posicoes: {}, fios: [] });
   const [texto, setTexto] = useState('');
-  const [missaoId, setMissaoId] = useState(null);
-  const [paraEquipe, setParaEquipe] = useState(false);
   const [enviando, setEnviando] = useState(false);
   // Mestre: a coluna da direita tem duas abas, o caderno "Só eu" e as tabelas de cena
   const mestre = campanha.papel === 'mestre';
@@ -43,6 +35,7 @@ export default function Investigacao({ campanha, onAtualizar }) {
   const carregar = useCallback(() => {
     api.investigacao(campanha.id).then(setQuadro).catch((e) => setErro(e.message));
     api.pistasDoGrupo(campanha.id).then(setNotas).catch(() => {});
+    api.muralDaCampanha(campanha.id).then(setMural).catch(() => {});
   }, [campanha.id]);
 
   useEffect(() => { carregar(); }, [carregar]);
@@ -57,7 +50,7 @@ export default function Investigacao({ campanha, onAtualizar }) {
     if (!t) return;
     setEnviando(true);
     try {
-      await api.criarPistaDoGrupo(campanha.id, { texto: t, missaoId, privada: !paraEquipe });
+      await api.criarPistaDoGrupo(campanha.id, { texto: t, privada: true });
       setTexto('');
       carregar();
     } catch (falha) {
@@ -89,14 +82,53 @@ export default function Investigacao({ campanha, onAtualizar }) {
     }
   }
 
+  /* ---------- Lousa (otimista: a tela muda na hora, o servidor confirma) ---------- */
+  const avisar = (falha) => { setErro(falha.message); carregar(); };
+
+  async function criarNaLousa(x, y, texto) {
+    try {
+      await api.criarPistaDoGrupo(campanha.id, { texto, privada: false, x, y });
+      carregar();
+    } catch (falha) { avisar(falha); }
+  }
+
+  function moverNaLousa(chave, x, y) {
+    setMural((m) => ({ ...m, posicoes: { ...m.posicoes, [chave]: { x, y } } }));
+    api.moverNoMural(campanha.id, chave, x, y).catch(avisar);
+  }
+
+  async function ligar(de, para) {
+    try {
+      await api.ligarNoMural(campanha.id, de, para);
+      carregar();
+    } catch (falha) { avisar(falha); }
+  }
+
+  async function soltarFio(fio) {
+    if (!(await confirmar({ titulo: 'Soltar este fio?', confirmar: 'Soltar', perigo: true }))) return;
+    setMural((m) => ({ ...m, fios: m.fios.filter((f) => f.id !== fio.id) }));
+    api.soltarFio(campanha.id, fio.id).catch(avisar);
+  }
+
+  function editarNota(item, novoTexto) {
+    setNotas((l) => l.map((x) => (x.id === item.nota.id ? { ...x, texto: novoTexto } : x)));
+    api.mudarPistaDoGrupo(campanha.id, item.nota.id, { texto: novoTexto }).catch(avisar);
+  }
+
   const doMural = notas.filter((p) => !p.privada);
   const minhas = notas.filter((p) => p.privada);
 
-  // As missões do mural (as do mestre) + "Anotações do grupo" (nota sem missão, ou de missão que saiu do mural)
+  // Tudo o que está na lousa: as pistas do mestre (por missão) e as notas da equipe
   const nomes = Object.fromEntries(quadro.map((m) => [m.missaoId, m.nome]));
-  const grupos = quadro.map((m) => ({ ...m, notas: doMural.filter((p) => p.missaoId === m.missaoId) }));
-  const soltas = doMural.filter((p) => !nomes[p.missaoId]);
-  if (soltas.length) grupos.push({ missaoId: 'grupo', nome: 'Anotações do grupo', pistas: [], notas: soltas });
+  const itens = [
+    ...quadro.flatMap((m) => m.pistas.map((p) => ({
+      chave: `p${p.id}`, tipo: 'pista', texto: p.texto, selo: m.nome, rodape: p.cena || null,
+    }))),
+    ...doMural.map((p) => ({
+      chave: `n${p.id}`, tipo: 'nota', texto: p.texto, selo: nomes[p.missaoId] ?? null, rodape: `✎ ${p.autor}`,
+      doMestre: p.doMestre, minha: p.minha, podeApagar: p.podeApagar, nota: p,
+    })),
+  ];
 
   const doMestre = quadro.reduce((s, m) => s + m.pistas.length, 0);
 
@@ -111,78 +143,26 @@ export default function Investigacao({ campanha, onAtualizar }) {
         </p>
       </header>
 
-      {/* Anotar: privada por padrão; "Equipe" já prende no mural */}
-      <form className={styles.prender} onSubmit={prender}>
-        <input
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          placeholder={paraEquipe ? 'Anote uma pista ou suspeita para a equipe…' : 'Anote uma pista ou suspeita só para você…'}
-          aria-label="Nova nota"
-          maxLength={300}
-        />
-        {quadro.length > 0 && (
-          <div className={styles.onde}>
-            <Seletor
-              rotulo="Missão da nota"
-              valor={missaoId}
-              opcoes={[{ valor: null, rotulo: 'Anotações do grupo' }, ...quadro.map((m) => ({ valor: m.missaoId, rotulo: m.nome }))]}
-              onMudar={setMissaoId}
-            />
-          </div>
-        )}
-        <div className={styles.quem} role="radiogroup" aria-label="Quem vê a nota">
-          <button type="button" role="radio" aria-checked={!paraEquipe} onClick={() => setParaEquipe(false)}>🔒 Só eu</button>
-          <button type="button" role="radio" aria-checked={paraEquipe} onClick={() => setParaEquipe(true)}>👥 Equipe</button>
-        </div>
-        <button type="submit" disabled={!texto.trim() || enviando}>{paraEquipe ? '📌 Prender' : '✎ Guardar'}</button>
-      </form>
       {erro && <p className="erro">{erro}</p>}
 
       <div className={styles.corpo}>
-        {grupos.length === 0 ? (
-          <div className={styles.vazio}>
-            <span aria-hidden="true">📌</span>
-            <p>Nenhuma pista no mural ainda.</p>
-          </div>
-        ) : (
-          <div className={styles.mural}>
-            {grupos.map((m) => (
-              <section key={m.missaoId} className={styles.missao} aria-label={m.nome}>
-                <h2>{m.nome}</h2>
-                <ul>
-                  {m.pistas.map((p) => (
-                    <li key={p.id} style={{ '--giro': `${giro(p.id)}deg` }}>
-                      <i className={styles.tacha} aria-hidden="true" />
-                      <p>{p.texto}</p>
-                      {p.cena && <small>{p.cena}</small>}
-                    </li>
-                  ))}
-                  {m.notas.map((p) => (
-                    <li key={`g${p.id}`} className={styles.notaGrupo} data-mestre={p.doMestre || undefined} style={{ '--giro': `${giro(`g${p.id}`)}deg` }}>
-                      <i className={styles.tacha} aria-hidden="true" />
-                      <p>{p.texto}</p>
-                      <small>✎ {p.autor}</small>
-                      {p.minha && (
-                        <button type="button" className={styles.guardar} onClick={() => trocarVisibilidade(p)} title="Tirar do mural e guardar só para você">
-                          🔒 Guardar só para mim
-                        </button>
-                      )}
-                      {p.podeApagar && (
-                        <button type="button" className={styles.tirar} onClick={() => apagar(p)} aria-label="Tirar do mural" title="Tirar do mural">✕</button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-        )}
+        <Lousa
+          itens={itens}
+          mural={mural}
+          onCriar={criarNaLousa}
+          onMover={moverNaLousa}
+          onLigar={ligar}
+          onSoltarFio={soltarFio}
+          onEditar={editarNota}
+          onGuardar={(item) => trocarVisibilidade(item.nota)}
+          onApagar={(item) => apagar(item.nota)}
+        />
 
         <div className={styles.lateral}>
         {mestre && (
           <div className={styles.abasLateral} role="tablist" aria-label="Painel">
-            <button type="button" role="tab" aria-selected={lateral === 'cenas'} onClick={() => setLateral('cenas')}>🎲 Cenas</button>
-            <button type="button" role="tab" aria-selected={lateral === 'notas'} onClick={() => setLateral('notas')}>🔒 Só eu <small>{minhas.length}</small></button>
+            <button type="button" role="tab" aria-selected={lateral === 'cenas'} onClick={() => setLateral('cenas')}>Cenas</button>
+            <button type="button" role="tab" aria-selected={lateral === 'notas'} onClick={() => setLateral('notas')}>Só eu <small>{minhas.length}</small></button>
           </div>
         )}
         {mestre && lateral === 'cenas' ? (
@@ -190,18 +170,29 @@ export default function Investigacao({ campanha, onAtualizar }) {
         ) : (
         /* Painel "Só eu": o caderno de quem está vendo */
         <aside className={styles.caderno} aria-label="Minhas notas">
-          <h2>🔒 Só eu <small>{minhas.length}</small></h2>
+          <h2>Só eu <small>{minhas.length}</small></h2>
           <p className={styles.dicaCaderno}>Ninguém mais vê estas notas, nem o mestre.</p>
+          <form className={styles.novaNota} onSubmit={prender}>
+            <textarea
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              placeholder="Escreva uma suspeita só para você…"
+              aria-label="Nova nota só para mim"
+              maxLength={300}
+              rows={3}
+            />
+            <button type="submit" disabled={!texto.trim() || enviando}>Guardar</button>
+          </form>
           {minhas.length === 0 ? (
-            <p className={styles.semNotas}>Nenhuma nota guardada. Escolha “Só eu” ao anotar.</p>
+            <p className={styles.semNotas}>Nenhuma nota guardada. Escreva acima.</p>
           ) : (
             <ul>
               {minhas.map((p) => (
                 <li key={p.id}>
                   <p>{p.texto}</p>
-                  <small>{nomes[p.missaoId] ?? 'Anotações do grupo'}</small>
+                  
                   <div className={styles.acoesNota}>
-                    <button type="button" onClick={() => trocarVisibilidade(p)}>👥 Mostrar para a equipe</button>
+                    <button type="button" onClick={() => trocarVisibilidade(p)}>Mostrar na lousa</button>
                     <button type="button" className={styles.apagarNota} onClick={() => apagar(p)} aria-label="Apagar a nota" title="Apagar">✕</button>
                   </div>
                 </li>

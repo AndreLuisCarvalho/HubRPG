@@ -269,6 +269,12 @@ async function iniciar() {
   )`);
   // privada = 1: só quem anotou vê (nem o mestre). As antigas eram todas do grupo (0)
   await adicionarColuna('pistas_do_grupo', 'privada', 'INTEGER NOT NULL DEFAULT 0');
+  // Lousa de Investigação: onde cada nota/pista está e os fios entre elas (um registro por campanha)
+  // dados: { posicoes: { 'n12': {x, y}, 'p3': {x, y} }, fios: [{ id, de, para }] }  (n = nota do grupo, p = pista do mestre)
+  await db.run(`CREATE TABLE IF NOT EXISTS mural_campanha (
+    campanha_id INTEGER PRIMARY KEY,
+    dados       TEXT NOT NULL DEFAULT '{}'
+  )`);
   // Roteiro da campanha (o quadro geral do mestre): um por campanha
   await db.run(`CREATE TABLE IF NOT EXISTS roteiros_campanha (
     campanha_id INTEGER PRIMARY KEY,

@@ -207,7 +207,7 @@ router.delete('/:id', exigirMestre, async (req, res) => {
 // Tabelas com campanha_id: saem junto com a campanha e entram no backup (routes/backup.js)
 export const TABELAS_DA_CAMPANHA = [
   'sessoes', 'personagens', 'notas', 'fichas', 'itens', 'arquivos', 'mapas', 'combates', 'parentes', 'membros',
-  'missoes', 'roteiros_campanha', 'pistas_do_grupo', 'relatorios_mapa', 'puzzles', 'leques',
+  'missoes', 'roteiros_campanha', 'pistas_do_grupo', 'mural_campanha', 'relatorios_mapa', 'puzzles', 'leques',
 ];
 
 /**
