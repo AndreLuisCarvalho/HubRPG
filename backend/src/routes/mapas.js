@@ -193,6 +193,81 @@ router.put('/mapas/:id/token/:fichaId', async (req, res) => {
   res.json({ fichaId, x, y });
 });
 
+/*
+ * Movimento por pedido (dados.porPedido): o jogador pede para o SEU agente ir a um ponto; o mestre
+ * permite (o token vai até lá, deslizando na tela) ou nega. dados.pedidos: [{ fichaId, x, y, de, em }],
+ * um por agente. Com a vez controlada (dados.turnos.ativo), só o agente da vez pode pedir.
+ */
+async function lerMapa(req, res) {
+  const mapa = await buscar(req.params.id);
+  if (!mapa) { res.status(404).json({ erro: 'Mapa não encontrado' }); return null; }
+  let dados;
+  try { dados = JSON.parse(mapa.dados || '{}'); } catch { dados = {}; }
+  return { mapa, dados };
+}
+
+async function gravarDados(req, mapa, mudar) {
+  // Relê na hora de gravar (o mestre pode ter mexido no mapa nesse meio-tempo)
+  const agora = await buscar(mapa.id);
+  let dados;
+  try { dados = JSON.parse(agora.dados || '{}'); } catch { dados = {}; }
+  mudar(dados);
+  await db.run('UPDATE mapas SET dados = ? WHERE id = ?', JSON.stringify(dados), mapa.id);
+  await publicar(mapa.campanha_id, { tabela: 'mapas', id: mapa.id, acao: 'mudou', leve: true, origem: req.get('x-origem') ?? null });
+}
+
+const doDono = async (req, mapa, fichaId) => {
+  const ficha = await db.get('SELECT dono_id FROM fichas WHERE id = ? AND campanha_id = ?', fichaId, mapa.campanha_id);
+  return Boolean(ficha && ficha.dono_id === req.usuario.id);
+};
+
+router.post('/mapas/:id/pedidos', async (req, res) => {
+  const lido = await lerMapa(req, res);
+  if (!lido) return;
+  const { mapa, dados } = lido;
+  const fichaId = Number(req.body?.fichaId);
+  const token = (dados.tokens ?? []).find((t) => t.fichaId === fichaId);
+  if (!token) return res.status(404).json({ erro: 'Esse agente não está no mapa' });
+  if (!ehMestre(req)) {
+    if (dados.oculto || !dados.porPedido) return res.status(403).json({ erro: 'O mestre não liberou pedidos neste mapa' });
+    if (!(await doDono(req, mapa, fichaId))) return res.status(403).json({ erro: 'Só dá para mover o seu agente' });
+  }
+  if (dados.turnos?.ativo && dados.turnos.vez !== fichaId) return res.status(403).json({ erro: 'Ainda não é a vez deste agente' });
+  const limitar = (v) => Math.min(1, Math.max(0, Number(v)));
+  const x = limitar(req.body?.x);
+  const y = limitar(req.body?.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return res.status(400).json({ erro: 'Posição inválida' });
+  await gravarDados(req, mapa, (d) => {
+    const resto = (d.pedidos ?? []).filter((p) => p.fichaId !== fichaId);
+    const t = (d.tokens ?? []).find((k) => k.fichaId === fichaId) ?? token;
+    d.pedidos = [...resto, { fichaId, x, y, de: { x: t.x, y: t.y }, em: Date.now() }];
+  });
+  res.status(201).json({ fichaId, x, y });
+});
+
+// Cancelar (o dono) ou negar (o mestre)
+router.delete('/mapas/:id/pedidos/:fichaId', async (req, res) => {
+  const lido = await lerMapa(req, res);
+  if (!lido) return;
+  const fichaId = Number(req.params.fichaId);
+  if (!ehMestre(req) && !(await doDono(req, lido.mapa, fichaId))) return res.status(403).json({ erro: 'Só dá para cancelar o pedido do seu agente' });
+  await gravarDados(req, lido.mapa, (d) => { d.pedidos = (d.pedidos ?? []).filter((p) => p.fichaId !== fichaId); });
+  res.status(204).end();
+});
+
+router.post('/mapas/:id/pedidos/:fichaId/permitir', soMestre, async (req, res) => {
+  const lido = await lerMapa(req, res);
+  if (!lido) return;
+  const fichaId = Number(req.params.fichaId);
+  const pedido = (lido.dados.pedidos ?? []).find((p) => p.fichaId === fichaId);
+  if (!pedido) return res.status(404).json({ erro: 'Esse pedido não existe mais' });
+  await gravarDados(req, lido.mapa, (d) => {
+    d.tokens = (d.tokens ?? []).map((t) => (t.fichaId === fichaId ? { ...t, x: pedido.x, y: pedido.y } : t));
+    d.pedidos = (d.pedidos ?? []).filter((p) => p.fichaId !== fichaId);
+  });
+  res.json({ fichaId, x: pedido.x, y: pedido.y });
+});
+
 router.delete('/mapas/:id', soMestre, async (req, res) => {
   const { changes } = await db.run('DELETE FROM mapas WHERE id = ?', Number(req.params.id));
   if (changes === 0) return res.status(404).json({ erro: 'Mapa não encontrado' });

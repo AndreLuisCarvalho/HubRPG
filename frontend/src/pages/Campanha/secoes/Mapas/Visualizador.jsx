@@ -135,6 +135,7 @@ export default function Visualizador({
   podeArrastar = null,   // (tipo, obj) → este usuário pode arrastar? (sem: só o mestre)
   travado = false,       // jogador num mapa travado: sem arrastar/zoom (a tela fica no mapa inteiro)
   formaNevoa = 'pincel', // névoa: 'pincel' | 'circulo' | 'retangulo' | 'triangulo' (as formas se arrastam)
+  pedidos = [],           // pedidos de movimento: [{ fichaId, x, y, de }] (o token ainda não saiu do lugar)
   arrastosAoVivo = null,  // { fichaId: { x, y } } — tokens que outra tela está arrastando agora
   onArrastando = null,    // (tipo, id, pos) durante o arrasto (para as outras telas verem ao vivo)
   onVista = null,         // mestre com a câmera ligada: ({ cx, cy, zoom }) a cada mudança de vista
@@ -177,9 +178,18 @@ export default function Visualizador({
 
   const onVistaRef = useRef(onVista);
   onVistaRef.current = onVista;
+  // A vista vale na hora (vistaRef); a tela redesenha uma vez por quadro, mesmo que o dedo mande
+  // vários movimentos entre dois quadros (tablet de 120 Hz): arrastar e zoom ficam mais leves
+  const quadroVista = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(quadroVista.current), []);
   const aplicar = useCallback((v) => {
     vistaRef.current = v;
-    setVista(v);
+    if (!quadroVista.current) {
+      quadroVista.current = requestAnimationFrame(() => {
+        quadroVista.current = 0;
+        setVista(vistaRef.current);
+      });
+    }
     // Mestre com a câmera ligada: manda a vista como centro (frações do mapa) e zoom relativo ao
     // mapa inteiro — assim funciona em telas de tamanhos diferentes
     const t = tamanhoRef.current;
@@ -526,8 +536,15 @@ export default function Visualizador({
         return;
       }
     }
+    // Régua: tocar fora do mapa limpa a medida
+    if (medindo && !dentro && pontosMedida.length) {
+      setMedida({ ferramenta, pontos: [] });
+      return;
+    }
     if (medindo && dentro) {
-      const pontos = [...pontosMedida, { x, y }];
+      // Régua: dois pontos fecham a medida; o toque seguinte já começa outra
+      const base = ferramenta === 'regua' && pontosMedida.length >= 2 ? [] : pontosMedida;
+      const pontos = [...base, { x, y }];
       if (ferramenta === 'escala' && pontos.length === 2) {
         setMedida({ ferramenta, pontos: [] });
         onMedirEscala?.(distanciaPx(pontos[0], pontos[1], tamanho));
@@ -643,7 +660,7 @@ export default function Visualizador({
 
   // Régua: trechos marcados + o trecho até o mouse
   const sobOMouse = mira && tamanho && { x: (mira.x - vista.x) / (vista.s * tamanho.w), y: (mira.y - vista.y) / (vista.s * tamanho.h) };
-  const trechos = medindo && tamanho ? [...pontosMedida, ...(sobOMouse && pontosMedida.length ? [sobOMouse] : [])] : [];
+  const trechos = medindo && tamanho ? [...pontosMedida, ...(sobOMouse && pontosMedida.length && !(ferramenta === 'regua' && pontosMedida.length >= 2) ? [sobOMouse] : [])] : [];
   const totalPx = trechos.slice(1).reduce((soma, p, i) => soma + distanciaPx(trechos[i], p, tamanho), 0);
   const rotuloDistancia = (px) => formatarDistancia(px, escala) ?? (ferramenta === 'escala' ? '' : 'sem escala');
 
@@ -807,6 +824,31 @@ export default function Visualizador({
             )}
           </svg>
         )}
+
+        {/* Pedidos de movimento: o trajeto pontilhado e o destino (com a distância) */}
+        {tamanho && pedidos.length > 0 && (
+          <svg className={styles.pedidoTrajeto} width={caixa.w} height={caixa.h} aria-hidden="true">
+            {pedidos.map((p) => {
+              const a = telaXY(p.de ?? p);
+              const b = telaXY(p);
+              const texto = p.de ? formatarDistancia(distanciaPx(p.de, p, tamanho), escala) : null;
+              return (
+                <g key={p.fichaId}>
+                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+                  {texto && <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 8}>{texto}</text>}
+                </g>
+              );
+            })}
+          </svg>
+        )}
+        {tamanho && pedidos.map((p) => {
+          const t = tokens.find((k) => k.id === p.fichaId);
+          return t && (
+            <span key={`pedido-${p.fichaId}`} className={styles.tokenPedido} style={naTela(p)} aria-hidden="true">
+              {t.foto ? <img src={t.foto} alt="" draggable={false} /> : <span>{t.nome.slice(0, 1)}</span>}
+            </span>
+          );
+        })}
 
         {/* Régua: linha com trechos; cada trecho e o total na escala do mapa */}
         {trechos.length > 0 && (
