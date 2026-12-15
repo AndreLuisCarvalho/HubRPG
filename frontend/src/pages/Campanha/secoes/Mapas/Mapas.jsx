@@ -1020,6 +1020,7 @@ export default function Mapas({ campanha }) {
           relatorios={relatorios}
           agentes={Object.fromEntries(agentes.map((a) => [a.id, a.nome]))}
           onAbrir={(sel) => setBusca({ sessao: sel })}
+          onAbrirMapa={(sel, id) => setBusca({ sessao: sel, mapa: String(id) })}
           onSessao={(sessao) => { trocarSessao(sessao); api.listarMapas(campanha.id).then((m) => setMapas(m.map(comPadroes))).catch(() => {}); }}
           onRelatorios={carregarRelatorios}
         />
