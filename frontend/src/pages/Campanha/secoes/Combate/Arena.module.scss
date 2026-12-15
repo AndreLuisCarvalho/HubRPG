@@ -457,7 +457,37 @@ $sangue: #b3261c;
   small { font-size: 0.64rem; color: var(--texto-suave); }
 }
 
+.fechando {
+  // Pílula por cima do relatório (não empurra nada, o relatório cabe na tela sem rolar)
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 20px;
+  background: rgba(10, 10, 12, 0.92);
+  font-size: 0.82rem;
+  color: var(--texto-suave);
+
+  button {
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--cor);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--cor) 22%, transparent);
+    color: var(--texto);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+}
+
 .rolagemRelatorio {
+  position: relative;
   height: 100%;
   overflow-y: auto;
   padding: 4px;

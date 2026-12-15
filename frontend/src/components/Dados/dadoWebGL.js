@@ -61,7 +61,8 @@ const novaTela = (colunas, linhas) => {
 };
 
 function escreverNumeros(ctx, rotulos, colunas, forma, lados, cor, gravado, contorno = false) {
-  const px = Math.round(LETRA[forma] * (CASA / 2));
+  // Com foto no fundo o número encolhe e ganha um disco translúcido: a imagem continua legível
+  const px = Math.round(LETRA[forma] * (CASA / 2) * (contorno ? 0.62 : 1));
   ctx.font = `700 ${px}px "Barlow Condensed", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
@@ -79,10 +80,16 @@ function escreverNumeros(ctx, rotulos, colunas, forma, lados, cor, gravado, cont
       ctx.fillStyle = escuro ? 'rgba(255, 255, 255, 0.35)' : 'rgba(0, 0, 0, 0.45)';
       ctx.fillText(texto, cx, base + (escuro ? 2 : -3));
     }
+    if (contorno) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, px * 0.78, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // Contorno escuro (imagem própria no fundo: o número precisa aparecer em qualquer foto)
     if (contorno) {
       ctx.lineJoin = 'round';
-      ctx.lineWidth = Math.max(4, px * 0.14);
+      ctx.lineWidth = Math.max(3, px * 0.1);
       ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
       ctx.strokeText(texto, cx, base);
     }

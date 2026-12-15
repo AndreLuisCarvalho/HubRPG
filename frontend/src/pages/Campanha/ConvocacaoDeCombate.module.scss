@@ -1,0 +1,90 @@
+@use '../../styles/mixins' as *;
+
+.fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: radial-gradient(circle at center, rgba(120, 10, 20, 0.55), rgba(0, 0, 0, 0.88));
+  animation: entrar 0.25s ease-out;
+}
+
+.caixa {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(460px, 100%);
+  padding: 28px 24px 22px;
+  border: 2px solid #c4202f;
+  border-radius: 6px;
+  background: #121315;
+  box-shadow: 0 0 40px rgba(196, 32, 47, 0.45);
+  text-align: center;
+
+  h2 {
+    @include fonte-titulo;
+    font-size: clamp(1.5rem, 5vw, 2.1rem);
+    line-height: 1.1;
+    letter-spacing: 0.04em;
+    color: #ff6b78;
+  }
+
+  p { color: var(--texto-suave); font-size: 0.95rem; }
+}
+
+.sirene {
+  width: 46px;
+  height: 46px;
+  fill: none;
+  stroke: #ff6b78;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: piscar 1s ease-in-out infinite;
+}
+
+.sobre {
+  @include fonte-ficha;
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+}
+
+.entrar {
+  min-height: 52px;
+  width: 100%;
+  margin-top: 8px;
+  border: 1px solid #ff6b78;
+  border-radius: 4px;
+  background: #c4202f;
+  color: #fff;
+  @include fonte-ficha;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+
+  &:hover { background: #d8283a; }
+}
+
+.depois {
+  min-height: 40px;
+  border: 0;
+  background: none;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+
+  &:hover { color: var(--texto); }
+}
+
+@keyframes entrar { from { opacity: 0; } }
+@keyframes piscar { 50% { opacity: 0.35; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fundo, .sirene { animation: none; }
+}
