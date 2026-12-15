@@ -10,7 +10,7 @@ import {
   periciasDe, reacoesDe, rituaisDe,
 } from './acoesCombate';
 import { CONDICOES, DURACOES, condicaoPorId } from './condicoes';
-import { dtDoItem, efeitoDoItem, iconeDoItem, itensUsaveis, rotuloDaDt, usosRestantes } from './itensEmCombate';
+import { dtDoItem, efeitoDoItem, iconeDoItem, itensUsaveis, rotuloDaDt, rotuloDoRecurso, usosRestantes } from './itensEmCombate';
 import MaoDeCartas from './MaoDeCartas';
 import { novoId } from './regrasCombate';
 import { FOLGA_DA_REACAO, SEGUNDOS_DE_REACAO, useContagem } from './reacao';
@@ -216,11 +216,11 @@ function AbaItem({
 
       if (rolagem && !anulou) {
         if (efeito.efeito === 'cura') {
-          const r = mudarRecursos(alvo, { pv: rolagem.total }, item.nome, ator.id);
+          const r = mudarRecursos(alvo, { [efeito.recurso ?? 'pv']: rolagem.total }, item.nome, ator.id);
           efeitos.push(...r.efeitos);
           entradas.push(...r.entradas);
-          linhas.push(`${nome}: +${rolagem.total} PV`);
-          naCarta.push(`+${rolagem.total} PV`);
+          linhas.push(`${nome}: +${rolagem.total} ${rotuloDoRecurso(efeito)}`);
+          naCarta.push(`+${rolagem.total} ${rotuloDoRecurso(efeito)}`);
         } else {
           const calculo = calcularDano(rolagem.partes, defesasContraDano(baseDe(alvo, fichas, livro)), {
             metade: passou && efeito.resiste?.efeito === 'metade',
@@ -307,7 +307,7 @@ function AbaItem({
     const e = efeitoDoItem(i);
     const u = usosRestantes(i);
     const resumo = e
-      ? [e.rolar && `${e.rolar}${e.efeito === 'cura' ? ' PV' : ''}`, e.condicao && condicaoPorId(e.condicao.id)?.nome, e.alvos === 'varios' && 'área']
+      ? [e.rolar && `${e.rolar}${e.efeito === 'cura' ? ` ${rotuloDoRecurso(e)}` : ''}`, e.condicao && condicaoPorId(e.condicao.id)?.nome, e.alvos === 'varios' && 'área']
         .filter(Boolean).join(' · ')
       : 'registrar';
     return {
