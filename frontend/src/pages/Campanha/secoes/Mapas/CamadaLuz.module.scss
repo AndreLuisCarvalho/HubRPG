@@ -1,0 +1,39 @@
+.camada {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.escuro {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 2, 6, 0.99);
+
+  &[data-mestre] { background: rgba(2, 2, 6, 0.6); }
+}
+
+.brilho {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: screen;
+
+  &[data-tremer] { animation: tremer 1.7s steps(1, end) infinite; }
+}
+
+// Chama: o brilho oscila sem ritmo certo
+@keyframes tremer {
+  0% { opacity: 1; }
+  12% { opacity: 0.78; }
+  23% { opacity: 0.95; }
+  38% { opacity: 0.7; }
+  52% { opacity: 1; }
+  67% { opacity: 0.82; }
+  81% { opacity: 0.92; }
+  91% { opacity: 0.72; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brilho[data-tremer] { animation: none; }
+}

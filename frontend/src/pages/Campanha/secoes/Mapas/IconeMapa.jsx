@@ -8,6 +8,7 @@ const CAMINHOS = {
   nevoa: <><path d="M7 16h10a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 8 8.2 4 4 0 0 0 7 16z" /><path d="M5 19.5h14" /></>,
   medir: <><path d="M3 15.5L15.5 3 21 8.5 8.5 21z" /><path d="M7 12l2 2m1-5l2 2m1-5l2 2" /></>,
   ferramentas: <><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>,
+  luz: <path d="M12 3c3 3.5 5.5 5.7 5.5 9.2a5.5 5.5 0 0 1-11 0c0-2.2 1.1-3.5 2.6-5 .3 1.4 1 2.2 1.9 2.5C10.8 7.8 11 5.4 12 3z" />,
   mapa: <><circle cx="5.5" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="18.5" cy="12" r="1.4" /></>,
   cadeado: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   cadeadoAberto: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 7.6-1.7" /></>,

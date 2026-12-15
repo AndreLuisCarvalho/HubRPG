@@ -983,3 +983,83 @@ $caixa-fundo: color-mix(in srgb, var(--superficie) 94%, transparent);
   .nomeDaVez { flex: 1; padding: 0 10px; text-align: left; }
   .passarVez { flex: 1; padding: 0 10px; }
 }
+
+/* Luz dinâmica: painel */
+.luzEditor, .luzAgentes {
+  display: grid;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--tinta-linha);
+}
+
+.cores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  button {
+    width: 44px;
+    height: 44px;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    background: var(--c);
+
+    &[aria-checked='true'] { border-color: #fff; }
+  }
+}
+
+.raio {
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+
+  input { width: 100%; min-height: 44px; }
+}
+
+.luzAgente {
+  display: grid;
+  gap: 4px;
+
+  > button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 14px;
+    justify-content: flex-start;
+  }
+}
+
+.apagarLuz { min-height: 44px; }
+
+.puxarLuz {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 14px;
+  border: 2px dashed color-mix(in srgb, #ffb347 70%, transparent);
+  color: #ffd9a0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.luzFantasma {
+  position: fixed;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 2px solid #ffb347;
+  border-radius: 50%;
+  background: rgba(18, 13, 8, 0.9);
+  color: #ffb347;
+  box-shadow: 0 0 22px #ffb347;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+// Enquanto puxa a luz, o painel some para deixar o mapa livre
+.painel[data-puxando] { opacity: 0; pointer-events: none; }

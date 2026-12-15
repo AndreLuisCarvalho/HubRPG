@@ -39,6 +39,7 @@ export const MAPA_NOVO = {
   dados: {
     pergaminho: true, oculto: false, usarNevoa: false, atual: false, escala: null,
     pinos: [], tokens: [], rotas: [], notas: [], regioes: [],
+    luzAtiva: false, luzes: [],
     paiId: null, regiaoId: null,
   },
 };
@@ -137,3 +138,8 @@ export const centroDe = (pontos) => ({
 });
 
 export const limitar = (v, min, max) => Math.min(max, Math.max(min, v));
+
+// Luz dinâmica: tochas e lanternas do mestre. raio na unidade da escala do mapa (ou % da largura sem escala)
+export const CORES_LUZ = ['#ffb347', '#fff1c9', '#9fd0ff', '#8fe38a', '#c58cff', '#ff6b6b'];
+export const novaLuz = (x, y) => ({ id: novoId(), x, y, raio: 6, cor: CORES_LUZ[0], tremer: true, ligada: true });
+export const LUZ_DO_AGENTE = { raio: 4, cor: CORES_LUZ[1], tremer: false, ligada: true };

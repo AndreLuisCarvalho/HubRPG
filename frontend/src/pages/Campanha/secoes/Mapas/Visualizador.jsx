@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import CamadaNevoa, { caminhoDaForma } from './CamadaNevoa';
+import CamadaLuz from './CamadaLuz';
 import IconeMapa from './IconeMapa';
 import IconePino from './IconePino';
 import RosaDosVentos from './RosaDosVentos';
@@ -10,7 +11,7 @@ import styles from './Visualizador.module.scss';
 
 const ARRASTO_MINIMO = 4;   // px: menos que isso é clique, não arrasto
 const ZOOM_MAXIMO = 5;
-const FERRAMENTAS_DE_CLIQUE = ['pino', 'rota', 'token', 'texto', 'comodo'];
+const FERRAMENTAS_DE_CLIQUE = ['pino', 'rota', 'token', 'texto', 'comodo', 'luz'];
 const VOO_MS = 700;   // duração do zoom até um cômodo
 const calmo = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 // Ponto dentro do polígono (raio cruzando as arestas)
@@ -125,7 +126,7 @@ function Traco({ t, w, h }) {
 export default function Visualizador({
   imagem, pergaminho = true, mestre, ferramenta = 'mover',
   pinos = [], tokens = [], rotas = [], notas = [], rascunhoRota = null,
-  nevoa = null, pincel = 60, escala = null, onMedirEscala,
+  nevoa = null, luz = null, luzSolta = null, onSoltarLuz, pincel = 60, escala = null, onMedirEscala,
   selecionado, onSelecionar, onClicarMapa, onMover, cartao,
   ferramentas, rodape, barra, miniatura = false,
   regioes = [], rascunhoRegiao = null, formaComodo = 'retangulo', onDesenharRegiao, onFecharRegiao, onEntrarRegiao,
@@ -514,6 +515,15 @@ export default function Visualizador({
       comecarGesto();   // saiu um dedo da pinça: segue com o outro
     }
   }
+
+  // Luz puxada do painel e solta em cima do mapa
+  useEffect(() => {
+    if (!luzSolta || !area.current || !tamanho) return;
+    const r = area.current.getBoundingClientRect();
+    const { x, y } = noMapa({ x: luzSolta.cx - r.left, y: luzSolta.cy - r.top });
+    if (x >= 0 && x <= 1 && y >= 0 && y <= 1) onSoltarLuz?.(x, y);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [luzSolta?.n]);
 
   function clicouNoMapa(p) {
     const { x, y } = noMapa(p);
@@ -935,6 +945,38 @@ export default function Visualizador({
           >
             {t.foto ? <img src={t.foto} alt="" draggable={false} /> : <span>{t.nome.slice(0, 1)}</span>}
             <span className={styles.rotulo}>{t.nome}</span>
+          </button>
+        ))}
+
+        {/* Luz dinâmica: escurece o mapa; só o que está perto de uma luz aparece (o mestre vê tudo, mais apagado) */}
+        {tamanho && luz?.ativa && !miniatura && (() => {
+          const raioPx = (raio) => ((escala?.px && escala.valor ? (raio * escala.px) / escala.valor : (raio / 100) * tamanho.w) * vista.s);
+          const fontes = [
+            ...luz.luzes.filter((l) => l.ligada !== false).map((l) => {
+              const p = naTela(posicao('luz', l));
+              return { id: l.id, x: p.left, y: p.top, r: raioPx(l.raio), cor: l.cor, tremer: l.tremer };
+            }),
+            ...tokens.filter((t) => t.luz?.ligada).map((t) => {
+              const p = naTela(posicao('token', { ...t, ...(tokensMostrados[t.id] ?? {}) }));
+              return { id: `t${t.id}`, x: p.left, y: p.top, r: raioPx(t.luz.raio), cor: t.luz.cor, tremer: t.luz.tremer };
+            }),
+          ];
+          return <CamadaLuz fontes={fontes} mestre={mestre} />;
+        })()}
+        {tamanho && mestre && !miniatura && (luz?.ativa || ferramenta === 'luz') && (luz?.luzes ?? []).map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            className={`${styles.marcaLuz} ${selecionado?.tipo === 'luz' && selecionado.id === l.id ? styles.marcaLuzAberta : ''} ${l.ligada === false ? styles.marcaLuzApagada : ''}`}
+            style={{ ...naTela(posicao('luz', l)), '--luz': l.cor }}
+            onPointerDown={(e) => apertarObjeto(e, 'luz', l)}
+            onPointerMove={moverObjeto}
+            onPointerUp={soltarObjeto}
+            onPointerCancel={soltarObjeto}
+            onClick={() => clicarObjeto('luz', l.id)}
+            aria-label={`Luz${l.ligada === false ? ' (apagada)' : ''}`}
+          >
+            <IconeMapa nome="luz" tamanho={20} />
           </button>
         ))}
 

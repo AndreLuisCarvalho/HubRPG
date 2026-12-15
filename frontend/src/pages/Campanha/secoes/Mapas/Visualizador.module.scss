@@ -752,3 +752,25 @@
     .zoom, .rodape { display: none; }
   }
 }
+
+/* Luz dinâmica: marcador da luz (só o mestre) */
+.marcaLuz {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid var(--luz);
+  border-radius: 50%;
+  background: rgba(18, 13, 8, 0.85);
+  color: var(--luz);
+  box-shadow: 0 0 14px var(--luz);
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  touch-action: none;
+}
+
+.marcaLuzAberta { outline: 2px solid #fff; outline-offset: 3px; }
+.marcaLuzApagada { opacity: 0.5; box-shadow: none; border-style: dashed; }

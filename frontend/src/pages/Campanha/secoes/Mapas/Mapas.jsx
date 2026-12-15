@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Modal from '../../../../components/Modal/Modal';
 import { api } from '../../../../services/api';
@@ -12,7 +13,7 @@ import FormNota from './FormNota';
 import FormPino from './FormPino';
 import FormRegiao from './FormRegiao';
 import FormRota from './FormRota';
-import { caminhoAte, MAPA_NOVO, novaNota, novaRegiao, novaRota, novoPino } from './regrasMapa';
+import { caminhoAte, CORES_LUZ, LUZ_DO_AGENTE, MAPA_NOVO, novaLuz, novaNota, novaRegiao, novaRota, novoPino } from './regrasMapa';
 import useMapaAoVivo from './useMapaAoVivo';
 import useRabiscos from './useRabiscos';
 import HallSessoes from './HallSessoes';
@@ -397,11 +398,37 @@ export default function Mapas({ campanha }) {
     setSelecionado(null);
   }
 
+  // Luz puxada do painel: o ícone segue o dedo e, ao soltar sobre o mapa, vira uma luz
+  const [puxando, setPuxando] = useState(null);
+  const [luzSolta, setLuzSolta] = useState(null);
+  function puxarLuz(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    setPuxando({ x: e.clientX, y: e.clientY });
+    const mexer = (ev) => setPuxando({ x: ev.clientX, y: ev.clientY });
+    const fim = (ev) => {
+      window.removeEventListener('pointermove', mexer);
+      window.removeEventListener('pointerup', fim);
+      window.removeEventListener('pointercancel', fim);
+      setPuxando(null);
+      if (ev.type === 'pointerup') setLuzSolta({ cx: ev.clientX, cy: ev.clientY, n: Date.now() });
+    };
+    window.addEventListener('pointermove', mexer);
+    window.addEventListener('pointerup', fim);
+    window.addEventListener('pointercancel', fim);
+  }
+  function porLuzEm(x, y) {
+    const nova = novaLuz(x, y);
+    salvarDados(atual, { ...atual.dados, luzAtiva: true, luzes: [...(atual.dados.luzes ?? []), nova] });
+    setSelecionado({ tipo: 'luz', id: nova.id });
+  }
+
   // Clique no mapa com uma ferramenta de clique
   function clicarMapa(x, y) {
     if (ferramenta === 'pino') setJanela({ modo: 'pino', pino: novoPino(x, y) });
     if (ferramenta === 'rota') setRascunho((r) => [...(r ?? []), { x, y }]);
     if (ferramenta === 'texto') setJanela({ modo: 'nota', nota: novaNota(x, y) });
+    if (ferramenta === 'luz') porLuzEm(x, y);
     // Cômodo livre: cada clique é um canto (no retângulo, o desenho é arrastando)
     if (ferramenta === 'comodo' && formaComodo === 'livre') setRascunhoRegiao((r) => [...r, { x, y }]);
     if (ferramenta === 'token' && agenteEscolhido) {
@@ -433,6 +460,7 @@ export default function Mapas({ campanha }) {
     }
     if (tipo === 'pino') mudar('pinos', (ps) => ps.map((p) => (p.id === id ? { ...p, ...pos } : p)));
     if (tipo === 'token') mudar('tokens', (ts) => ts.map((t) => (t.fichaId === id ? { ...t, ...pos } : t)));
+    if (tipo === 'luz') mudar('luzes', (ls) => ls.map((l) => (l.id === id ? { ...l, ...pos } : l)));
     if (tipo === 'nota') mudar('notas', (ns) => ns.map((n) => (n.id === id ? { ...n, ...pos } : n)));
     if (tipo === 'vertice') {
       const [regiaoId, indice] = id.split(':');
@@ -597,7 +625,7 @@ export default function Mapas({ campanha }) {
   const tokens = atual
     ? atual.dados.tokens.flatMap((t) => {
       const ficha = agentes.find((a) => a.id === t.fichaId);
-      return ficha ? [{ id: t.fichaId, x: t.x, y: t.y, nome: ficha.nome, foto: ficha.imagem }] : [];
+      return ficha ? [{ id: t.fichaId, x: t.x, y: t.y, nome: ficha.nome, foto: ficha.imagem, luz: t.luz }] : [];
     })
     : [];
   const caminho = atual ? caminhoAte(atual.id, visiveis) : [];
@@ -759,10 +787,11 @@ export default function Mapas({ campanha }) {
     { id: 'postit', rotulo: 'Post-it', ferramentas: ['texto'], dica: 'Colar um post-it no mapa' },
     { id: 'comodo', rotulo: 'Cômodos', ferramentas: ['comodo'], dica: 'Marcar cômodos: clicar num cômodo aproxima (ou abre a planta dele)' },
     ...(usaNevoa ? [{ id: 'nevoa', rotulo: 'Névoa', ferramentas: ['revelar', 'cobrir'], dica: 'Revelar e cobrir partes do mapa' }] : []),
+    { id: 'luz', rotulo: 'Luz', ferramentas: ['luz'], dica: 'Escurecer o mapa e pôr tochas e lanternas' },
     { id: 'medir', rotulo: 'Medir', ferramentas: ['regua', 'escala'], dica: 'Régua e escala do mapa' },
     { id: 'mapa', rotulo: 'Mapa', ferramentas: [], dica: 'Mapa atual e editar o mapa' },
   ];
-  const ICONE_DO_GRUPO = { desenhar: 'desenhar', pino: 'pino', rota: 'rota', postit: 'postit', comodo: 'comodo', nevoa: 'nevoa', medir: 'medir', mapa: 'mapa' };
+  const ICONE_DO_GRUPO = { desenhar: 'desenhar', pino: 'pino', rota: 'rota', postit: 'postit', comodo: 'comodo', luz: 'luz', nevoa: 'nevoa', medir: 'medir', mapa: 'mapa' };
   const grupoAberto = menuMapa ? 'mapa' : GRUPOS.find((g) => g.ferramentas.includes(ferramenta))?.id ?? null;
 
   function fecharGrupo() {
@@ -775,7 +804,7 @@ export default function Mapas({ campanha }) {
   function abrirGrupo(id) {
     if (grupoAberto === id) { fecharGrupo(); return; }
     setMenuMapa(id === 'mapa');
-    const primeira = { desenhar: 'desenhar', pino: 'pino', rota: 'rota', postit: 'texto', comodo: 'comodo', nevoa: 'revelar', medir: 'regua', mapa: 'mover' }[id];
+    const primeira = { desenhar: 'desenhar', pino: 'pino', rota: 'rota', postit: 'texto', comodo: 'comodo', luz: 'luz', nevoa: 'revelar', medir: 'regua', mapa: 'mover' }[id];
     setSelecionado(null);
     setRascunhoRegiao([]);
     setAgenteEscolhido(null);
@@ -863,6 +892,77 @@ export default function Mapas({ campanha }) {
         )}
       </>
     ),
+    luz: (() => {
+      const d = atual?.dados ?? {};
+      const luzes = d.luzes ?? [];
+      const unidade = d.escala?.unidade ?? '%';
+      const escolhida = selecionado?.tipo === 'luz' ? luzes.find((l) => l.id === selecionado.id) : null;
+      const trocarLuz = (id, parte) => mudar('luzes', (ls) => ls.map((l) => (l.id === id ? { ...l, ...parte } : l)));
+      const trocarAgente = (fichaId, parte) => mudar('tokens', (ts) => ts.map((t) => (t.fichaId === fichaId ? { ...t, luz: { ...LUZ_DO_AGENTE, ...t.luz, ...parte } } : t)));
+      return (
+        <>
+          <button type="button" className={styles.puxarLuz} onPointerDown={puxarLuz} title="Arraste este ícone até o mapa para pôr uma luz">
+            <IconeMapa nome="luz" tamanho={26} />
+            <span>Arraste para o mapa</span>
+          </button>
+          <div className={styles.formaComodo} role="radiogroup" aria-label="Escuridão do mapa">
+            <button type="button" role="radio" aria-checked={!d.luzAtiva} onClick={() => salvarDados(atual, { ...d, luzAtiva: false })} title="O mapa fica claro, como sempre">
+              <IconeMapa nome="olho" tamanho={18} /><span>Claro</span>
+            </button>
+            <button type="button" role="radio" aria-checked={Boolean(d.luzAtiva)} onClick={() => salvarDados(atual, { ...d, luzAtiva: true })} title="Os jogadores só veem o que está perto de uma luz">
+              <IconeMapa nome="luz" tamanho={18} /><span>No escuro</span>
+            </button>
+          </div>
+          <span className={styles.aviso}>
+            {d.luzAtiva
+              ? 'Os jogadores só veem perto das luzes. Você vê tudo, mais apagado. Toque no mapa para pôr uma luz; arraste para mover.'
+              : 'Toque no mapa para pôr uma luz (isso já liga o escuro).'}
+          </span>
+
+          {escolhida && (
+            <div className={styles.luzEditor} role="group" aria-label="Luz escolhida">
+              <div className={styles.cores} role="radiogroup" aria-label="Cor da luz">
+                {CORES_LUZ.map((c) => (
+                  <button key={c} type="button" role="radio" aria-checked={escolhida.cor === c} style={{ '--c': c }} onClick={() => trocarLuz(escolhida.id, { cor: c })} aria-label={`Cor ${c}`} />
+                ))}
+              </div>
+              <label className={styles.raio}>
+                <span>Alcance: {escolhida.raio} {unidade}</span>
+                <input type="range" min="1" max="40" step="1" value={escolhida.raio} onChange={(e) => trocarLuz(escolhida.id, { raio: Number(e.target.value) })} />
+              </label>
+              <div className={styles.formaComodo}>
+                <button type="button" aria-pressed={escolhida.tremer} onClick={() => trocarLuz(escolhida.id, { tremer: !escolhida.tremer })}>Tremer (chama)</button>
+                <button type="button" aria-pressed={escolhida.ligada !== false} onClick={() => trocarLuz(escolhida.id, { ligada: escolhida.ligada === false })}>{escolhida.ligada === false ? 'Acender' : 'Apagar'}</button>
+              </div>
+              <button type="button" className={styles.apagarLuz} onClick={() => { mudar('luzes', (ls) => ls.filter((l) => l.id !== escolhida.id)); setSelecionado(null); }}>Remover esta luz</button>
+            </div>
+          )}
+
+          {luzes.length > 0 && !escolhida && (
+            <span className={styles.aviso}>{luzes.length} {luzes.length === 1 ? 'luz' : 'luzes'} no mapa. Toque numa para ajustar.</span>
+          )}
+
+          {tokens.length > 0 && (
+            <div className={styles.luzAgentes} role="group" aria-label="Luz dos agentes">
+              <b>Luz dos agentes</b>
+              {tokens.map((t) => (
+                <div key={t.id} className={styles.luzAgente}>
+                  <button type="button" aria-pressed={Boolean(t.luz?.ligada)} onClick={() => trocarAgente(t.id, { ligada: !t.luz?.ligada })}>
+                    <IconeMapa nome="luz" tamanho={18} /><span>{t.nome}</span>
+                  </button>
+                  {t.luz?.ligada && (
+                    <label className={styles.raio}>
+                      <span>{t.luz.raio} {unidade}</span>
+                      <input type="range" min="1" max="20" step="1" value={t.luz.raio} onChange={(e) => trocarAgente(t.id, { raio: Number(e.target.value) })} aria-label={`Alcance da luz de ${t.nome}`} />
+                    </label>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      );
+    })(),
     nevoa: (
       <>
         {/* Revelar ou cobrir */}
@@ -1018,7 +1118,7 @@ export default function Mapas({ campanha }) {
       )}
 
       {grupoAberto && (
-        <section className={styles.painel} aria-label={`Opções: ${nomeDoGrupo}`}>
+        <section className={styles.painel} data-puxando={puxando || undefined} aria-label={`Opções: ${nomeDoGrupo}`}>
           <header>
             <b>{nomeDoGrupo}</b>
             <button type="button" className={styles.fecharPainel} onClick={fecharGrupo} aria-label="Fechar a ferramenta" title="Fechar">✕</button>
@@ -1285,6 +1385,9 @@ export default function Mapas({ campanha }) {
               onEntrarRegiao={entrarRegiao}
               entrada={transicao?.tipo === 'entrar'}
               focoInicial={transicao?.tipo === 'sair' ? transicao.foco : null}
+              luzSolta={luzSolta}
+              onSoltarLuz={porLuzEm}
+              luz={atual.dados.luzAtiva ? { ativa: true, luzes: atual.dados.luzes ?? [] } : (mestre && ferramenta === 'luz' ? { ativa: false, luzes: atual.dados.luzes ?? [] } : null)}
               nevoa={usaNevoa ? { ativa: true, mascara: carregado.nevoa, onMudar: salvarNevoa } : null}
               pincel={pincel}
               selecionado={selecionado}
@@ -1308,6 +1411,8 @@ export default function Mapas({ campanha }) {
           )}
         </>
       )}
+
+      {puxando && createPortal(<span className={styles.luzFantasma} style={{ left: puxando.x, top: puxando.y }} aria-hidden="true"><IconeMapa nome="luz" tamanho={28} /></span>, document.body)}
 
       <Modal
         aberto={Boolean(janela)}
