@@ -50,7 +50,7 @@ export function MonteDeCartas({ leque, itens, detalhes, onAbrir, sobre }) {
  * O leque aberto: as cartas em arco, por cima de tudo. Clicar numa carta abre ela; clicar fora fecha.
  * Mestre: arrastar uma carta para fora tira ela do leque.
  */
-export function LequeAberto({ leque, itens, detalhes, mestre, arrasto, onAbrirCarta, onFechar, onEditar, onDesfazer }) {
+export function LequeAberto({ leque, itens, detalhes, mestre, pessoal = false, arrasto, onAbrirCarta, onFechar, onEditar, onDesfazer }) {
   const [largura, setLargura] = useState(() => window.innerWidth);
   useEffect(() => {
     const medir = () => setLargura(window.innerWidth);
@@ -83,8 +83,8 @@ export function LequeAberto({ leque, itens, detalhes, mestre, arrasto, onAbrirCa
           {detalhes.length > 0 && <p>{detalhes.join(' · ')}</p>}
         </div>
         <div className={styles.acoes}>
-          {mestre && <button type="button" onClick={onEditar}>Editar leque</button>}
-          {mestre && <button type="button" onClick={onDesfazer}>Desfazer leque</button>}
+          {(mestre || pessoal) && <button type="button" onClick={onEditar}>Editar leque</button>}
+          {(mestre || pessoal) && <button type="button" onClick={onDesfazer}>Desfazer leque</button>}
           <button type="button" onClick={onFechar} aria-label="Fechar o leque">✕</button>
         </div>
       </header>
@@ -181,6 +181,43 @@ export function FormLeque({ inicial, cenas, sessoes, onSalvar, onCancelar }) {
       <div className={styles.botoes}>
         <button type="button" className={styles.secundario} onClick={onCancelar}>Depois</button>
         <button type="submit" className={styles.primario} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar leque'}</button>
+      </div>
+    </form>
+  );
+}
+
+/** Leque pessoal do jogador: um nome e as cartas dele que quer juntar (só ele vê, fica neste aparelho) */
+export function FormLequePessoal({ inicial, cartas, onSalvar, onCancelar }) {
+  const [nome, setNome] = useState(inicial.nome ?? '');
+  const [marcadas, setMarcadas] = useState(inicial.itemIds ?? []);
+  const alternar = (id) => setMarcadas((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
+  const valido = nome.trim() && marcadas.length >= 2;
+  return (
+    <form
+      className={styles.form}
+      onSubmit={(e) => { e.preventDefault(); if (valido) onSalvar({ ...inicial, nome: nome.trim(), itemIds: marcadas }); }}
+    >
+      <label className={styles.campo}>
+        <span>Nome do leque</span>
+        <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Kit de campo" maxLength={60} autoFocus />
+      </label>
+      <fieldset className={styles.campo}>
+        <legend>Cartas do leque <small>(marque ao menos duas)</small></legend>
+        <ul className={styles.escolhaDeCartas}>
+          {cartas.map((c) => (
+            <li key={c.id}>
+              <label>
+                <input type="checkbox" checked={marcadas.includes(c.id)} onChange={() => alternar(c.id)} />
+                <span>{c.nome}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        {cartas.length < 2 && <small>Você ainda não tem cartas soltas suficientes.</small>}
+      </fieldset>
+      <div className={styles.botoes}>
+        <button type="button" className={styles.secundario} onClick={onCancelar}>Cancelar</button>
+        <button type="submit" className={styles.primario} disabled={!valido}>Salvar leque</button>
       </div>
     </form>
   );

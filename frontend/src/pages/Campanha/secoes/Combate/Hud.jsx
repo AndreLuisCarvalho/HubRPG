@@ -15,7 +15,7 @@ const ECONOMIA = [
  * Na preparação, os controles da iniciativa.
  */
 export default function Hud({
-  ator, daVez, mestre, preparando, cartas, soVer, caido = false, cartaId, economia, lembretes, turnoEsgotado = false,
+  ator, daVez, mestre, preparando, cartas, soVer, caido = false, cartaId, economia, lembretes, turnoEsgotado = false, travaEconomia = false,
   onCarta, onEconomia, onFinalizar, onVoltarTurno, onVoltarParaVez, onAvancarContagem,
   podeRolarAmeacas, onRolarAmeacas, onOrdenar, onComecar, podeComecar,
 }) {
@@ -125,7 +125,7 @@ export default function Hud({
           </p>
         )}
         {turnoEsgotado && <p className={styles.hudAviso} data-tom="fim">Sem ações neste turno: só o que é livre. Finalize o turno.</p>}
-        <MaoDeCartas key={ator?.id ?? 'ninguem'} cartas={cartas} selecionada={cartaId} virada={segredo} soVer={soVer} onJogar={onCarta} />
+        <MaoDeCartas key={ator?.id ?? 'ninguem'} chave={ator?.fichaId ?? ator?.id ?? null} cartas={cartas} selecionada={cartaId} virada={segredo} soVer={soVer} onJogar={onCarta} />
       </div>
 
       {/* Direita: economia de ação e fim do turno */}
@@ -139,7 +139,10 @@ export default function Hud({
                 aria-pressed={Boolean(economia?.[e.id])}
                 aria-label={e.rotulo}
                 onClick={() => onEconomia(e.id)}
-                title={economia?.[e.id] ? 'Gasta (clique para devolver)' : 'Disponível (clique para marcar como gasta)'}
+                disabled={travaEconomia && Boolean(economia?.[e.id])}
+                title={economia?.[e.id]
+                  ? (travaEconomia ? 'Já gasta neste turno (só o mestre devolve)' : 'Gasta (clique para devolver)')
+                  : 'Disponível (gasta sozinha ao agir)'}
               >
                 <i aria-hidden="true" />
                 <span className={styles.rotuloLongo}>{e.rotulo}</span>

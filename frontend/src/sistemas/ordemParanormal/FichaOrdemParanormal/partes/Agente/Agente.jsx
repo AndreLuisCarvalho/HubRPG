@@ -44,10 +44,10 @@ const LISTA_ORIGENS = Object.entries(ORIGENS)
 // Cards de combate que, ao clicar, abrem os campos de defesa e deslocamento
 const EDITAVEIS = ['defesa', 'deslocamento'];
 
-export default function Agente({ ficha, onAlterarDados, onAlterarFicha, className = '' }) {
+export default function Agente({ ficha, onAlterarDados, onAlterarFicha, mestre = false, className = '' }) {
   const { dados } = ficha;
-  // NPC agente: é o mestre quem controla, então classe, trilha e origem nunca travam
-  const livre = ficha.tipo !== 'jogador';
+  // NPC agente, ou o mestre em qualquer ficha: classe, trilha e origem nunca travam
+  const livre = ficha.tipo !== 'jogador' || mestre;
   const desl = deslocamento(dados);
   const defesa = dados.defesa ?? {};
   const [defesasAbertas, setDefesasAbertas] = useState(false);

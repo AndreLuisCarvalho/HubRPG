@@ -44,7 +44,7 @@ function Ficha({ ficha, onAlterarDados, onAlterarFicha, mestre = false, regrasMe
     <div className={styles.ficha}>
       <FiltroTraco />
 
-      <Agente ficha={ficha} onAlterarDados={onAlterarDados} onAlterarFicha={onAlterarFicha} className={`${styles.agente} ${visivel('agente')}`} />
+      <Agente ficha={ficha} mestre={mestre} onAlterarDados={onAlterarDados} onAlterarFicha={onAlterarFicha} className={`${styles.agente} ${visivel('agente')}`} />
       <Vitais dados={dados} onAlterarDados={onAlterarDados} regrasMedo={regrasMedo} className={styles.vitais} />
       <Pericias dados={dados} onAlterarDados={onAlterarDados} className={`${styles.pericias} ${visivel('pericias')}`} />
       <Abas dados={dados} onAlterarDados={onAlterarDados} mestre={mestre} className={`${styles.abas} ${visivel('combate')}`} />
