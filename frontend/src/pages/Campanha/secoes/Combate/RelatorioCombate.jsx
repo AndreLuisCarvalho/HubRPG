@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '../../../../services/api';
 import { destaquesDo, duracao, resumirMomentos, textoDaQueda } from './relatorio';
 import styles from './Relatorio.module.scss';
 
@@ -9,7 +10,7 @@ import styles from './Relatorio.module.scss';
  * "relatorio" já vem filtrado para quem está vendo (relatorioPara). compacto: dentro da sessão
  * (uma coluna só).
  */
-export default function RelatorioCombate({ relatorio, mestre, nome, sessao, compacto = false, novoEspolio = null, onTirarEspolio = null }) {
+export default function RelatorioCombate({ relatorio, mestre, nome, sessao, compacto = false, novoEspolio = null, onTirarEspolio = null, campanhaId = null, combateId = null }) {
   const espolio = relatorio.espolio ?? [];
   const [aba, setAba] = useState('resumo');
   const agentes = relatorio.participantes.filter((p) => p.lado === 'agentes');
@@ -19,6 +20,18 @@ export default function RelatorioCombate({ relatorio, mestre, nome, sessao, comp
   const destaques = destaquesDo(relatorio);
   const tempo = duracao(relatorio);
   const momentos = resumirMomentos(relatorio.momentos);
+
+  // Assinatura do carimbo "Confidencial": o nome do mestre da campanha
+  const [assinatura, setAssinatura] = useState('');
+  useEffect(() => {
+    if (!campanhaId || compacto) return undefined;
+    let vivo = true;
+    api.listarMembros(campanhaId)
+      .then((m) => { if (vivo) setAssinatura(m.find((x) => x.papel === 'mestre')?.nome ?? ''); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [campanhaId, compacto]);
+  const referencia = combateId ? `OP-${String(combateId).padStart(3, '0')}` : 'OP';
 
   // Jogadores não veem o dano causado em números (contaria as resistências das ameaças)
   const valorDestaque = (d) => {
@@ -101,6 +114,13 @@ export default function RelatorioCombate({ relatorio, mestre, nome, sessao, comp
             {novoEspolio}
           </section>
         )}
+
+        {/* Carimbo de confidencial (enfeite da folha) */}
+        <div className={styles.confidencial} aria-hidden="true">
+          <small>Ref: {referencia}</small>
+          <b>Confidencial</b>
+          {assinatura && <i>{assinatura}</i>}
+        </div>
       </div>
 
       {/* Detalhes */}
@@ -197,17 +217,30 @@ export default function RelatorioCombate({ relatorio, mestre, nome, sessao, comp
         {momentos.length > 0 && (
           <section className={styles.secMomentos} data-parte="momentos">
             <h3>Momentos marcantes</h3>
-            <ol className={styles.momentos}>
-              {momentos.map((m) => (
-                <li key={m.id} data-tom={m.carimbo}>
-                  <small>{m.rodadas}</small>
-                  <span>{m.texto}</span>
-                </li>
-              ))}
-            </ol>
+            <div className={styles.linha}>
+              <ol className={styles.momentos}>
+                {momentos.map((m) => (
+                  <li key={m.id} data-tom={m.carimbo}>
+                    <small>{m.rodadas}</small>
+                    <i aria-hidden="true" />
+                    <span>{m.texto}</span>
+                  </li>
+                ))}
+              </ol>
+              <span className={styles.selo} aria-hidden="true">Registro de combate<br />concluído</span>
+
+            </div>
           </section>
         )}
+
+        <span className={styles.concluido} aria-hidden="true">Concluído</span>
       </div>
+
+      {/* Enfeites da folha: mancha de café e clipe */}
+      <span className={styles.cafe} aria-hidden="true" />
+      <svg className={styles.clipe} viewBox="0 0 40 90" aria-hidden="true">
+        <path d="M14 70V24a9 9 0 0 1 18 0v46a14 14 0 0 1-28 0V30" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      </svg>
 
       {/* Celular: as abas, fixas embaixo (no PC ficam escondidas e tudo aparece junto) */}
       <nav className={styles.abas} role="tablist" aria-label="Partes do relatório">

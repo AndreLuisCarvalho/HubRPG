@@ -195,6 +195,7 @@ export default function Sessoes({ campanha }) {
             relatorio={relatorioPara(lendo.dados.relatorio, mestre)}
             mestre={mestre}
             nome={lendo.nome}
+            combateId={lendo.id}
             sessao={sessoes?.find((s) => s.id === lendo.sessao_id)}
             compacto
           />

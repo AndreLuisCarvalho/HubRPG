@@ -834,15 +834,17 @@ export default function Arena({
             titulo="Como você rola: no app (Virtual) ou na mesa de verdade, tocando cada dado (Físico)"
           />
           {chaveVisao}
-          <button
-            type="button"
-            className={estilo.textual}
-            onClick={() => setLogAberto((v) => !v)}
-            aria-expanded={logAberto}
-            title="Registro da missão"
-          >
-            <span className={estilo.soLargo}>Registro</span><span aria-hidden="true" className={estilo.soCelular}>☰</span> <b className={estilo.conta}>{contaLog}</b>
-          </button>
+          {mestre && (
+            <button
+              type="button"
+              className={estilo.textual}
+              onClick={() => setLogAberto((v) => !v)}
+              aria-expanded={logAberto}
+              title="Registro da missão"
+            >
+              <span className={estilo.soLargo}>Registro</span><span aria-hidden="true" className={estilo.soCelular}>☰</span> <b className={estilo.conta}>{contaLog}</b>
+            </button>
+          )}
           {mestre && !encerrado && (
             <button type="button" className={estilo.icone} onClick={() => setEscolhendoFundo(true)} title="Fundo do combate" aria-label="Fundo do combate">▨</button>
           )}
@@ -890,6 +892,8 @@ export default function Arena({
               mestre={mestre}
               nome={combate.nome}
               sessao={sessao}
+              campanhaId={combate.campanha_id}
+              combateId={combate.id}
               novoEspolio={mestre && (
                 <NovoEspolio
                   campanhaId={combate.campanha_id}
@@ -1065,6 +1069,13 @@ export default function Arena({
       {/* Abertura (jogadores): um d20 por participante à vista, na ordem do turno */}
       {verDadosIniciativa && (
         <RolagemIniciativa key={dadosIniciativa.chave} participantes={visiveis} onFim={fimDosDados} />
+      )}
+
+      {/* Todas as ameaças caíram (ou todos os agentes): o mestre tem o botão para encerrar à mão */}
+      {mestre && andamento && !encerrando && !carimbo && (desfechoId || ameacasDerrotadas(vistos)) && (
+        <button type="button" className={estilo.encerrarAgora} onClick={() => setEncerrando(true)}>
+          {desfecho?.derrota ? 'Todos caíram · Encerrar combate' : 'Ameaças derrotadas · Encerrar combate'}
+        </button>
       )}
 
       {/* Carimbo de vitória (verde) ou de derrota (vermelho, com a lista de quem caiu e como) */}
