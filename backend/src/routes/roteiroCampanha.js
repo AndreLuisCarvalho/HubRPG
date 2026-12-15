@@ -92,14 +92,81 @@ router.post('/campanhas/:id/pistas-do-grupo', async (req, res) => {
     'INSERT INTO pistas_do_grupo (campanha_id, missao_id, usuario_id, texto, privada) VALUES (?, ?, ?, ?, ?)',
     campanhaId, missaoId, req.usuario.id, texto, privada,
   );
+  // Nota feita clicando num ponto da lousa: já nasce ali
+  const { x, y } = req.body ?? {};
+  if (Number.isFinite(x) && Number.isFinite(y)) await mudarMural(campanhaId, (m) => { m.posicoes[`n${r.lastInsertRowid}`] = ponto(x, y); });
   res.status(201).json({ id: r.lastInsertRowid });
+});
+
+/*
+ * Lousa: onde cada nota/pista está e os fios entre elas. Qualquer membro mexe (quadro colaborativo).
+ * Chaves: "n12" (nota do grupo) e "p3" (pista do mestre). O que não tem posição, o cliente espalha sozinho.
+ */
+const CHAVE = /^[np][\w-]{1,40}$/;
+const LIMITE_FIOS = 200;
+const ponto = (x, y) => ({ x: Math.round(Math.min(Math.max(x, 0), 4000)), y: Math.round(Math.min(Math.max(y, 0), 4000)) });
+
+async function lerMural(campanhaId) {
+  const linha = await db.get('SELECT dados FROM mural_campanha WHERE campanha_id = ?', campanhaId);
+  let m = {};
+  try { m = JSON.parse(linha?.dados || '{}'); } catch { /* vazio */ }
+  return { posicoes: m.posicoes ?? {}, fios: m.fios ?? [] };
+}
+
+async function mudarMural(campanhaId, mexer) {
+  const m = await lerMural(campanhaId);
+  mexer(m);
+  await db.run(
+    `INSERT INTO mural_campanha (campanha_id, dados) VALUES (?, ?)
+     ON CONFLICT(campanha_id) DO UPDATE SET dados = excluded.dados`,
+    campanhaId, JSON.stringify(m),
+  );
+  return m;
+}
+
+router.get('/campanhas/:id/pistas-do-grupo/mural', async (req, res) => {
+  res.json(await lerMural(Number(req.params.id)));
+});
+
+router.put('/campanhas/:id/pistas-do-grupo/posicao', async (req, res) => {
+  const { chave, x, y } = req.body ?? {};
+  if (!CHAVE.test(String(chave)) || !Number.isFinite(x) || !Number.isFinite(y)) return res.status(400).json({ erro: 'Posição inválida' });
+  await mudarMural(Number(req.params.id), (m) => { m.posicoes[chave] = ponto(x, y); });
+  res.status(204).end();
+});
+
+router.post('/campanhas/:id/pistas-do-grupo/fios', async (req, res) => {
+  const { de, para } = req.body ?? {};
+  if (!CHAVE.test(String(de)) || !CHAVE.test(String(para)) || de === para) return res.status(400).json({ erro: 'Fio inválido' });
+  let id = null;
+  await mudarMural(Number(req.params.id), (m) => {
+    const existe = m.fios.find((f) => (f.de === de && f.para === para) || (f.de === para && f.para === de));
+    if (existe) { id = existe.id; return; }
+    if (m.fios.length >= LIMITE_FIOS) return;
+    id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    m.fios.push({ id, de, para });
+  });
+  if (!id) return res.status(400).json({ erro: 'Fios demais na lousa' });
+  res.status(201).json({ id });
+});
+
+router.delete('/campanhas/:id/pistas-do-grupo/fios/:fioId', async (req, res) => {
+  await mudarMural(Number(req.params.id), (m) => { m.fios = m.fios.filter((f) => f.id !== req.params.fioId); });
+  res.status(204).end();
 });
 
 // Guardar só para mim / mostrar para a equipe (só o autor)
 router.put('/campanhas/:id/pistas-do-grupo/:pistaId', async (req, res) => {
   const pista = await db.get('SELECT usuario_id FROM pistas_do_grupo WHERE id = ? AND campanha_id = ?', Number(req.params.pistaId), Number(req.params.id));
   if (!pista || pista.usuario_id !== req.usuario.id) return res.status(404).json({ erro: 'Nota não encontrada' });
-  await db.run('UPDATE pistas_do_grupo SET privada = ? WHERE id = ?', req.body?.privada ? 1 : 0, Number(req.params.pistaId));
+  if (typeof req.body?.texto === 'string') {
+    const texto = req.body.texto.trim().slice(0, 300);
+    if (!texto) return res.status(400).json({ erro: 'Escreva a pista' });
+    await db.run('UPDATE pistas_do_grupo SET texto = ? WHERE id = ?', texto, Number(req.params.pistaId));
+  }
+  if (typeof req.body?.privada === 'boolean') {
+    await db.run('UPDATE pistas_do_grupo SET privada = ? WHERE id = ?', req.body.privada ? 1 : 0, Number(req.params.pistaId));
+  }
   res.status(204).end();
 });
 
@@ -109,6 +176,12 @@ router.delete('/campanhas/:id/pistas-do-grupo/:pistaId', async (req, res) => {
   if (!pista || (pista.privada && pista.usuario_id !== req.usuario.id)) return res.status(404).json({ erro: 'Pista não encontrada' });
   if (!ehMestre(req) && pista.usuario_id !== req.usuario.id) return res.status(403).json({ erro: 'Só quem anotou (ou o mestre) apaga' });
   await db.run('DELETE FROM pistas_do_grupo WHERE id = ?', Number(req.params.pistaId));
+  // Some da lousa junto com os fios que passavam por ela
+  const chave = `n${Number(req.params.pistaId)}`;
+  await mudarMural(Number(req.params.id), (m) => {
+    delete m.posicoes[chave];
+    m.fios = m.fios.filter((f) => f.de !== chave && f.para !== chave);
+  });
   res.status(204).end();
 });
 

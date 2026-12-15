@@ -19,7 +19,6 @@
   grid-template-columns: minmax(0, 1fr) 280px;
   gap: 14px;
 
-  > .mural, > .vazio { min-height: 0; }
 
   @include celular {
     grid-template-columns: minmax(0, 1fr);
@@ -56,28 +55,6 @@
     &[aria-selected='true'] { background: color-mix(in srgb, var(--cor) 28%, transparent); color: var(--texto); font-weight: 700; }
     + button { border-left: 1px solid var(--borda); }
     small { margin-left: 4px; padding: 0 6px; border-radius: 8px; background: var(--borda); font-size: 0.7rem; }
-  }
-}
-
-// Quem vê a nota: Só eu / Equipe
-.quem {
-  display: flex;
-  border: 1px solid var(--borda);
-  border-radius: 3px;
-  overflow: hidden;
-
-  button {
-    padding: 6px 10px;
-    border: 0;
-    background: var(--superficie);
-    color: var(--texto-suave);
-    font: inherit;
-    font-size: 0.8rem;
-    white-space: nowrap;
-    cursor: pointer;
-
-    &[aria-checked='true'] { background: color-mix(in srgb, var(--cor) 28%, transparent); color: var(--texto); font-weight: 700; }
-    + button { border-left: 1px solid var(--borda); }
   }
 }
 
@@ -142,21 +119,6 @@
   .apagarNota { margin-left: auto; border-color: transparent; color: #6b7280; }
 }
 
-// A minha nota no mural: voltar a ser só minha
-.guardar {
-  justify-self: start;
-  padding: 2px 6px;
-  border: 1px solid rgba(91, 69, 16, 0.4);
-  border-radius: 3px;
-  background: none;
-  color: #5b4510;
-  font: inherit;
-  font-size: 0.68rem;
-  cursor: pointer;
-
-  &:hover { background: rgba(0, 0, 0, 0.08); }
-}
-
 .topo {
   h1 { @include fonte-titulo; font-size: 1.8rem; }
   p { font-size: 0.88rem; color: var(--texto-suave); }
@@ -164,160 +126,36 @@
 
 .carregando { color: var(--texto-suave); }
 
-// Prender uma nota: campo + missão + botão (no celular, um embaixo do outro)
-.prender {
-  display: flex;
-  gap: 8px;
-  align-items: stretch;
+// Caderno: escrever uma nota só sua
+.novaNota {
+  display: grid;
+  gap: 6px;
 
-  > input {
-    flex: 1;
-    min-width: 0;
-    padding: 9px 12px;
+  textarea {
+    padding: 8px 10px;
     border: 1px solid var(--borda);
     border-radius: 3px;
-    background: var(--superficie);
+    background: rgba(0, 0, 0, 0.2);
     color: var(--texto);
     font: inherit;
-    font-size: 0.9rem;
+    font-size: 0.86rem;
+    resize: vertical;
 
     &:focus { border-color: var(--cor); outline: none; }
   }
 
-  > button {
-    padding: 8px 14px;
+  button {
+    justify-self: end;
+    padding: 6px 14px;
     border: 1px solid var(--cor);
     border-radius: 3px;
     background: color-mix(in srgb, var(--cor) 24%, transparent);
     color: var(--texto);
-    @include fonte-ficha;
+    font: inherit;
     font-size: 0.8rem;
     font-weight: 700;
-    white-space: nowrap;
     cursor: pointer;
 
     &:disabled { opacity: 0.45; cursor: default; }
   }
-
-  @include celular { flex-wrap: wrap; > input { flex-basis: 100%; } > button { flex: 1; } }
-}
-
-.onde { width: 220px; @include celular { flex: 1; width: auto; } }
-
-.vazio {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 8px;
-  border: 1px dashed var(--borda);
-  border-radius: 6px;
-  color: var(--texto-suave);
-
-  span { font-size: 2rem; filter: grayscale(0.4); }
-}
-
-// O mural de cortiça
-.mural {
-  display: grid;
-  align-content: start;
-  gap: 22px;
-  padding: 20px;
-  border: 10px solid #3b2a1a;
-  border-radius: 4px;
-  background:
-    radial-gradient(circle at 20% 30%, rgba(0, 0, 0, 0.18) 0 1px, transparent 2px) 0 0 / 9px 9px,
-    radial-gradient(circle at 70% 60%, rgba(255, 255, 255, 0.06) 0 1px, transparent 2px) 0 0 / 13px 13px,
-    linear-gradient(135deg, #a07447, #8a6038);
-  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45);
-  overflow-y: auto;
-
-  @include celular { padding: 14px 10px; border-width: 6px; }
-}
-
-.missao {
-  display: grid;
-  gap: 12px;
-
-  h2 {
-    justify-self: start;
-    padding: 4px 14px;
-    background: #f2ead6;
-    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
-    @include fonte-ficha;
-    font-size: 0.9rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: #2a1d12;
-    transform: rotate(-1deg);
-  }
-
-  ul {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-    gap: 18px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  li {
-    position: relative;
-    display: grid;
-    gap: 6px;
-    padding: 18px 14px 12px;
-    background: #f7f1df;
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
-    color: #2a221a;
-    transform: rotate(var(--giro));
-    animation: pregar 0.35s ease-out;
-
-    p { font-size: 0.9rem; line-height: 1.45; }
-    small { @include fonte-ficha; font-size: 0.66rem; letter-spacing: 0.08em; color: #8f1f17; }
-  }
-}
-
-// A tachinha vermelha
-.tacha {
-  position: absolute;
-  top: -6px;
-  left: 50%;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #ff6b5e, #a3181b 70%);
-  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.5);
-  translate: -50% 0;
-}
-
-// Nota do grupo: papel amarelo, tachinha azul, com quem anotou (a do mestre fica mais clara)
-.missao li.notaGrupo {
-  padding-right: 26px;
-  background: #f3d76b;
-
-  small { color: #5b4510; }
-  .tacha { background: radial-gradient(circle at 35% 35%, #7fb4ff, #1f4fa3 70%); }
-
-  &[data-mestre] { background: #e9e2f7; small { color: #4b3a78; } }
-}
-
-.tirar {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 22px;
-  height: 22px;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: rgba(42, 34, 26, 0.55);
-  font-size: 0.8rem;
-  cursor: pointer;
-
-  &:hover { background: rgba(0, 0, 0, 0.1); color: #2a221a; }
-}
-
-@keyframes pregar { from { opacity: 0; transform: translateY(-8px) rotate(var(--giro)); } }
-
-@media (prefers-reduced-motion: reduce) {
-  .missao li { animation: none; }
 }

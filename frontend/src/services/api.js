@@ -238,6 +238,10 @@ export const api = {
   // O link da foto vem como "/api/fotos/…": no site publicado a API fica em outro endereço (comFoto)
   vitrine: async (campanhaId) => comFoto(await requisicao(`/campanhas/${campanhaId}/vitrine`)),
   mudarPistaDoGrupo: (campanhaId, id, mudancas) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo/${id}`, { method: 'PUT', body: mudancas }),
+  muralDaCampanha: (campanhaId) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo/mural`),
+  moverNoMural: (campanhaId, chave, x, y) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo/posicao`, { method: 'PUT', body: { chave, x, y } }),
+  ligarNoMural: (campanhaId, de, para) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo/fios`, { method: 'POST', body: { de, para } }),
+  soltarFio: (campanhaId, fioId) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo/fios/${fioId}`, { method: 'DELETE' }),
   apagarPistaDoGrupo: (campanhaId, id) => requisicao(`/campanhas/${campanhaId}/pistas-do-grupo/${id}`, { method: 'DELETE' }),
   criarMissao: async (campanhaId, missao) =>
     lerItem(await requisicao(`/campanhas/${campanhaId}/missoes`, { method: 'POST', body: escreverMissao(missao) })),
