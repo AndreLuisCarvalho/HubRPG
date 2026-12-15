@@ -223,7 +223,8 @@ input.tag {
   }
 
   // A lista não precisa ser estreita como a pílula
-  ul { min-width: 220px; right: auto; }
+  // e abre centralizada embaixo dela (antes saía para a direita e era cortada pelo cartão)
+  ul { width: 220px; left: 50%; right: auto; transform: translateX(-50%); }
 }
 
 .vazia { border-style: dashed; }

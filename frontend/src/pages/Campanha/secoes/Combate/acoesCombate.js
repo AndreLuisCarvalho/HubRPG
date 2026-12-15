@@ -383,7 +383,8 @@ export function cartasDaMao(ator, fichas, livro, mestre) {
     });
   }
   cartas.push({ id: 'outros:livre', grupo: 'outros', aba: 'outros', escolha: 'livre', tipo: 'Livre', nome: 'Ação livre', detalhe: 'descrever o que faz', icone: '✎', tom: 'livre' });
-  if (mestre) {
+  // Condição: só o mestre, e só na vez de uma ameaça (jogador não põe condição em ninguém)
+  if (mestre && ator?.lado === 'ameacas') {
     cartas.push({ id: 'outros:condicao', grupo: 'outros', aba: 'outros', escolha: 'condicao', tipo: 'Condição', nome: 'Condição', detalhe: 'aplicar em alguém', icone: '◈', tom: 'condicao', custo: 'livre' });
   }
   // O que cada carta gasta da economia do turno (Ação livre: quem joga escolhe o tipo na hora)
