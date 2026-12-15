@@ -115,6 +115,16 @@ export default function Sessoes({ campanha }) {
     }
   }
 
+  // Iniciar (a outra ao vivo para) ou encerrar a sessão; os jogadores recebem o aviso pelo tempo real
+  async function aoVivo(sessao, ligar) {
+    try {
+      await api.sessaoAoVivo(campanha.id, sessao.id, ligar);
+      setSessoes(await api.listarSessoes(campanha.id));
+    } catch (e) {
+      setErro(e.message);
+    }
+  }
+
   // Marcadas primeiro (da mais próxima), depois as jogadas (da mais recente)
   const { futuras = [] } = sessoes ? organizarSessoes(sessoes) : {};
   const ordenadas = sessoes
@@ -171,6 +181,7 @@ export default function Sessoes({ campanha }) {
                 podeEditar={campanha.papel === 'mestre'}
                 onEditar={() => setEditando(s.id)}
                 onExcluir={() => excluir(s)}
+                onAoVivo={(ligar) => aoVivo(s, ligar)}
                 mapasBloco={(
                   <MapasDaSessao
                     campanhaId={campanha.id}
@@ -205,13 +216,14 @@ export default function Sessoes({ campanha }) {
   );
 }
 
-function CartaoSessao({ sessao, marcada, combates, puzzles = [], onLerCombate, podeEditar, onEditar, onExcluir, mapasBloco }) {
+function CartaoSessao({ sessao, marcada, combates, puzzles = [], onLerCombate, podeEditar, onEditar, onExcluir, onAoVivo, mapasBloco }) {
   const [verNotas, setVerNotas] = useState(false);
 
   return (
     <article className={`${styles.cartao} ${marcada ? styles.marcada : ''}`}>
       <header>
         <span className={styles.numero}>Sessão {sessao.numero}</span>
+        {sessao.ao_vivo ? <span className={styles.aoVivo}>Ao vivo</span> : null}
         {marcada && <span className={styles.selo}>Marcada · {quantoFalta(sessao.data)}</span>}
       </header>
       {sessao.titulo && <b className={styles.tituloSessao}>{sessao.titulo}</b>}
@@ -278,6 +290,9 @@ function CartaoSessao({ sessao, marcada, combates, puzzles = [], onLerCombate, p
             {verNotas ? 'Esconder notas do mestre' : 'Notas do mestre'}
           </button>
         )}
+        {podeEditar && (sessao.ao_vivo
+          ? <button type="button" onClick={() => onAoVivo(false)}>Encerrar sessão</button>
+          : <button type="button" onClick={() => onAoVivo(true)}>Iniciar sessão</button>)}
         {podeEditar && <button type="button" onClick={onEditar}>Editar</button>}
         {podeEditar && <button type="button" className={styles.perigo} onClick={onExcluir}>Apagar</button>}
       </div>

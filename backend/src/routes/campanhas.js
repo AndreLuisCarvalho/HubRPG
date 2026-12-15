@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { ehImagemSegura } from '../imagens.js';
 import { codigoLivre, db, gerarEndereco, versaoDaImagem } from '../db.js';
+import { publicar } from '../tempoReal.js';
 import { assinaturaDaCapa, exigirMestre, normalizarCodigo, papelNa } from '../auth.js';
 
 const router = Router({ caseSensitive: true });
@@ -197,6 +198,19 @@ export async function trocarCodigo(campanhaId) {
   await db.run('UPDATE campanhas SET codigo = ? WHERE id = ?', codigo, campanhaId);
   return codigo;
 }
+
+// Sessão ao vivo: o mestre inicia (as outras param, só uma por vez) ou encerra. Os jogadores
+// recebem o aviso pelo tempo real (a tabela 'sessoes' muda).
+router.post('/:id/sessoes/:sid/ao-vivo', exigirMestre, async (req, res) => {
+  const campanhaId = Number(req.params.id);
+  const sessao = await db.get('SELECT id FROM sessoes WHERE id = ? AND campanha_id = ?', Number(req.params.sid), campanhaId);
+  if (!sessao) return res.status(404).json({ erro: 'Sessão não encontrada' });
+  const ligar = req.body?.ligar !== false;
+  if (ligar) await db.run('UPDATE sessoes SET ao_vivo = 0 WHERE campanha_id = ? AND ao_vivo = 1', campanhaId);
+  await db.run('UPDATE sessoes SET ao_vivo = ? WHERE id = ?', ligar ? 1 : 0, sessao.id);
+  await publicar(campanhaId, { tabela: 'sessoes', id: sessao.id, acao: 'mudou', origem: req.get('x-origem') ?? null });
+  res.json({ ok: true, aoVivo: ligar });
+});
 
 // Apaga a campanha e tudo dela (o mestre, aqui; o dono do site, na tela de Contas)
 router.delete('/:id', exigirMestre, async (req, res) => {

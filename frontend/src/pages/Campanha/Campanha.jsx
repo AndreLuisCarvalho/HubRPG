@@ -6,6 +6,7 @@ import VisaoGeral from './secoes/VisaoGeral/VisaoGeral';
 import ListaFichas from './secoes/ListaFichas/ListaFichas';
 import EmBreve from './secoes/EmBreve/EmBreve';
 import ConvocacaoDeCombate from './ConvocacaoDeCombate';
+import SessaoComecou from './SessaoComecou';
 import styles from './Campanha.module.scss';
 import DetalheFicha from './secoes/DetalheFicha/DetalheFicha';
 import { FundoOutroLado } from '../../components';
@@ -93,6 +94,8 @@ export default function Campanha() {
         <RolagemProvider>
         {/* Jogadores: o mestre começou um combate → alerta em qualquer aba */}
         {!mestre && temCombate && <ConvocacaoDeCombate campanha={campanha} endereco={endereco} naArena={pathname.endsWith('/combate')} />}
+        {/* Jogadores: o mestre iniciou uma sessão → faixa no topo */}
+        {!mestre && <SessaoComecou campanha={campanha} endereco={endereco} />}
         <main className={styles.conteudo}>
           {/* Uma seção quebrada não derruba o menu; trocar de página tenta de novo */}
           <LimiteDeErro reiniciarEm={pathname}>
