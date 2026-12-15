@@ -70,6 +70,13 @@ const comCapas = (c) => c && {
 
 export const api = {
   // Backup (só o dono): o banco em pedaços
+  // Central do dono: o que pede atenção (erros do site, backup, segurança, armazenamento)
+  resumoCentral: () => requisicao('/contas/central/resumo'),
+  central: () => requisicao('/contas/central'),
+  resolverErro: (id) => requisicao(`/contas/central/erros/${id}/resolver`, { method: 'POST' }),
+  resolverTodosErros: () => requisicao('/contas/central/erros/resolver-todos', { method: 'POST' }),
+  backupFeito: () => requisicao('/contas/central/backup-feito', { method: 'POST' }),
+  relatarErro: (corpo) => requisicao('/erros', { method: 'POST', body: corpo }),
   backupIndice: () => requisicao('/contas/backup/indice'),
   backupLinhas: (tabela, depois) => requisicao(`/contas/backup/${tabela}?depois=${depois}`),
   backupPedaco: (tabela, rowid, coluna, inicio) => requisicao(`/contas/backup/${tabela}/${rowid}/${coluna}?inicio=${inicio}`),

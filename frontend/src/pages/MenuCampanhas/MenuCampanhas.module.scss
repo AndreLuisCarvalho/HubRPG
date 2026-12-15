@@ -248,3 +248,25 @@
   .lateral { opacity: 0; }
   .cortina { opacity: 1; }
 }
+// Dono: faixa ao abrir o site quando a Central tem algo pedindo atenção
+.avisoCentral {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  justify-self: start;
+  max-width: 100%;
+  padding: 8px 14px;
+  border: 1px solid #ff6b6b;
+  border-left-width: 4px;
+  border-radius: 4px;
+  background: rgba(255, 107, 107, 0.1);
+  color: var(--texto);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+
+  b { color: #ff6b6b; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.75rem; }
+  &:hover { background: rgba(255, 107, 107, 0.18); }
+}
