@@ -59,7 +59,7 @@ function AbaOutros(props) {
   const modos = [
     { id: 'item', rotulo: 'Usar item' },
     { id: 'livre', rotulo: 'Ação livre' },
-    mestre && { id: 'condicao', rotulo: 'Condição' },
+    mestre && props.ator?.lado === 'ameacas' && { id: 'condicao', rotulo: 'Condição' },
   ].filter(Boolean);
   return (
     <div className={styles.aba}>
@@ -1240,7 +1240,7 @@ function AbaRitual({
 
         {!etapa.rolagem && (!partes.length || !listaAlvos.length) && !precisaResistir && (
           <div className={styles.rodape}>
-            <span className={styles.ajuda}>Resolva o efeito na mesa; condições ficam na aba Condição.</span>
+            <span className={styles.ajuda}>{mestre ? 'Resolva o efeito na mesa; condições ficam na aba Condição.' : 'Resolva o efeito na mesa; se houver condição, o mestre aplica.'}</span>
             <button type="button" className={styles.secundario} onClick={onFechar}>Fechar</button>
           </div>
         )}
