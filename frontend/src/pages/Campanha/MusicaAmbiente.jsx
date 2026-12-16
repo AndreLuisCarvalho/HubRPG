@@ -15,6 +15,8 @@ import styles from './MusicaAmbiente.module.scss';
  */
 const VAZIO = { uri: null, estado: 'parado', versao: 0, pulo: { n: 0, dir: 'proxima' } };
 const CHAVE_VOLUME = 'hubrpg:musica-volume';
+export const EVENTO_PAINEL = 'hubrpg-musica-painel';     // o menu pede para abrir/fechar o painel
+export const EVENTO_ESTADO = 'hubrpg-musica-estado';     // o painel avisa o menu: { noAr }
 // Celular e tablet: o player do navegador pesa e muitas vezes nem toca; o melhor é controlar o app do Spotify
 const ehAparelhoMovel = () => navigator.maxTouchPoints > 0 && /Android|iPhone|iPad/i.test(navigator.userAgent);
 
@@ -167,12 +169,21 @@ export default function MusicaAmbiente({ campanha }) {
   const tocandoAgora = atual.uri && atual.estado === 'tocando';
   const itemAtual = lista.find((i) => i.uri === atual.uri);
 
-  // Jogador: só aparece quando há música tocando (ou ele já está ouvindo)
+  // O botão Música fica no menu lateral (ele abre este painel); avisa o menu quando há música no ar
+  const noAr = Boolean(ouvindo && tocandoAgora);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(EVENTO_ESTADO, { detail: { noAr } }));
+  }, [noAr]);
+  useEffect(() => {
+    const alternar = () => setAberto((a) => !a);
+    window.addEventListener(EVENTO_PAINEL, alternar);
+    return () => window.removeEventListener(EVENTO_PAINEL, alternar);
+  }, []);
+
   if (!spotifyLigado && !mestre) return null;
-  if (!mestre && !tocandoAgora && !ouvindo) return null;
 
   return (
-    <div className={styles.caixa} data-tocando={ouvindo && tocandoAgora ? true : undefined}>
+    <div className={styles.caixa}>
       {aberto && (
         <section className={styles.painel} aria-label="Música ambiente">
           <header>
@@ -257,16 +268,11 @@ export default function MusicaAmbiente({ campanha }) {
         </section>
       )}
 
-      {mestre || ouvindo ? (
-        <button type="button" className={styles.botao} onClick={() => setAberto((a) => !a)} aria-expanded={aberto} title="Música ambiente">
-          <span className={styles.ondas} aria-hidden="true"><i /><i /><i /></span>
+      {/* Jogador: quando o mestre toca algo, um convite para ouvir (o resto fica no menu) */}
+      {!mestre && !ouvindo && !aberto && tocandoAgora && (
+        <button type="button" className={styles.convite} onClick={() => ouvir()} disabled={ligando}>
           <Icone nome="nota" />
-          <span className={styles.rotulo}>Música</span>
-        </button>
-      ) : (
-        <button type="button" className={`${styles.botao} ${styles.convite}`} onClick={() => ouvir()} disabled={ligando}>
-          <Icone nome="nota" />
-          <span className={styles.rotulo}>{ligando ? 'Conectando…' : 'Ouvir a música'}</span>
+          <span>{ligando ? 'Conectando…' : 'Ouvir a música'}</span>
         </button>
       )}
       {!aberto && erro && !mestre && <p className={styles.erroSolto} role="alert">{erro}</p>}
