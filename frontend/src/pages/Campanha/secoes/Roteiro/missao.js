@@ -2,6 +2,7 @@
  * Roteiro de uma missão (só o mestre): o passo a passo de uma investigação da Ordem.
  * missao.dados = {
  *   resumo, sessoes: [ids],
+ *   quadro:     { soltos: [{ id, tipo, texto }], fios: [{ id, de, para, rotulo }], pos: { chave: { x, y } } }  o quadro de investigação
  *   texto:      a missão escrita como um texto só, com menções `[[tipo:id]]` (ver mencoes.js)
  *   gancho:     { texto (para ler na mesa), objetivo, notas },
  *   cenas:      [{ id, nome, descricao, mapaId, fichas: [ids] }],
