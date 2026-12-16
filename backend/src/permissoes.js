@@ -95,36 +95,14 @@ function relatorioParaJogador(r) {
   };
 }
 
-/*
- * Combate furtivo: o mapa é um conjunto de zonas ligadas (dados.zonas: [{ id, nome, luz, esconderijos, liga: [ids] }]).
- * O jogador só vê as zonas que o grupo já visitou (dados.conhecidas) e, das vizinhas, só que existe uma saída;
- * e só vê as ameaças que estão numa zona onde há um agente agora. As outras viram "sombra".
- */
-const zonasDoJogador = (todas, conhecidas) => {
-  const sabe = new Set(conhecidas);
-  const zonas = todas.map((z) => ({ ...z, liga: Array.isArray(z.liga) ? z.liga : [] }));
-  const vizinha = (z) => z.liga.some((id) => sabe.has(id)) || zonas.some((o) => sabe.has(o.id) && o.liga.includes(z.id));
-  const visiveis = zonas.filter((z) => sabe.has(z.id) || vizinha(z));
-  const ids = new Set(visiveis.map((z) => z.id));
-  return visiveis.map((z) => (sabe.has(z.id)
-    ? { ...z, liga: z.liga.filter((id) => ids.has(id)) }
-    : { id: z.id, desconhecida: true, liga: z.liga.filter((id) => sabe.has(id)) }));
-};
-
-/** A ronda e o alerta de um guarda são segredo do mestre */
-const semRonda = ({ rota: _r, passo: _p, cacando: _c, desconfiado: _d, ...p }) => p;
-
 export async function combatesParaJogador(combates, campanhaId) {
   const fichas = Object.fromEntries((await db.all('SELECT id, dados FROM fichas WHERE campanha_id = ?', Number(campanhaId)))
     .map((f) => [f.id, lerJson(f.dados) ?? {}]));
   return combates.map((c) => {
     const d = lerJson(c.dados) ?? {};
-    const comMapa = Array.isArray(d.zonas) && d.zonas.length > 0;
-    const naVista = new Set((d.participantes ?? []).filter((p) => p.lado === 'agentes' && !p.oculto && p.zona).map((p) => p.zona));
     const visto = {
       ...d,
-      participantes: (d.participantes ?? []).map((p) => (p.oculto || (comMapa && p.lado === 'ameacas' && !naVista.has(p.zona)) ? sombra(p, fichas) : semRonda(p))),
-      ...(comMapa && { zonas: zonasDoJogador(d.zonas, d.conhecidas ?? []) }),
+      participantes: (d.participantes ?? []).map((p) => (p.oculto ? sombra(p, fichas) : p)),
       log: (d.log ?? []).filter((e) => e.textoJogadores).map((e) => ({ ...e, texto: e.textoJogadores })),
       ...(d.relatorio && { relatorio: relatorioParaJogador(d.relatorio) }),
     };
@@ -149,9 +127,9 @@ export async function combatesParaJogador(combates, campanhaId) {
 const FIXOS_DO_PARTICIPANTE = [
   'oculto', 'lado', 'fichaId', 'copia', 'catalogo', 'grupo', 'numero', 'nome',
   'pvMax', 'peMax', 'sanMax', 'defesa', 'elemento', 'iniciativaFormula',
-  'cacando', 'rota', 'passo', 'desconfiado',   // furtivo: o estado e a ronda dos guardas são do mestre
+  'olhar',   // furtividade: para onde o guarda olha é do mestre
 ];
-const NO_TOPO_SO_DO_MESTRE = ['estado', 'inicio', 'dadosFisicos', 'relatorio', 'tipo', 'zonas', 'conhecidas'];
+const NO_TOPO_SO_DO_MESTRE = ['estado', 'inicio', 'dadosFisicos', 'relatorio', 'furtivo'];
 const LIMITE_LOG = 150;
 const LINHAS_POR_VEZ = 10;
 const TEXTO_DA_LINHA = 500;
@@ -163,23 +141,17 @@ const numeroEntre = (v, min, max) => {
 };
 const textoCurto = (t) => (t == null ? null : String(t).slice(0, TEXTO_DA_LINHA));
 
-// Furtivo: o jogador só anda com o próprio agente e só para uma zona ligada à de onde ele está
-function zonaDoJogador(p, original, antes, minhas) {
-  const zonas = Array.isArray(antes.zonas) ? antes.zonas : [];
-  const destino = p.zona;
-  if (destino === original.zona || !zonas.length) return original.zona;
-  const daqui = zonas.find((z) => z.id === original.zona);
-  const ligada = daqui?.liga?.includes(destino) || zonas.some((z) => z.id === destino && z.liga?.includes(original.zona));
-  return original.lado === 'agentes' && minhas.has(original.fichaId) && ligada ? destino : original.zona;
-}
-
-/** Furtivo: o jogador só esconde (ou revela) o próprio agente: um número de Furtividade ou nada */
-function escondidoDoJogador(p, original, minhas) {
-  if (original.lado === 'agentes' && minhas.has(original.fichaId)) {
-    const n = numeroEntre(p.escondido, 0, 99);
-    return p.escondido == null ? undefined : n ?? original.escondido;
-  }
-  return original.escondido;
+// Furtividade: o jogador anda só com o próprio agente, dentro da planta, fora de paredes e até 6 casas (um Movimento)
+const ALCANCE_MAXIMO = 6;
+function posDoJogador(p, original, antes, minhas) {
+  const mapa = antes.furtivo?.mapa;
+  const novo = p.pos;
+  if (!mapa || !novo || !original.pos || original.lado !== 'agentes' || !minhas.has(original.fichaId)) return original.pos;
+  const x = Number(novo.x);
+  const y = Number(novo.y);
+  const dentro = Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < mapa.l && y < mapa.a;
+  const perto = dentro && Math.max(Math.abs(x - original.pos.x), Math.abs(y - original.pos.y)) <= ALCANCE_MAXIMO;
+  return perto && !(mapa.paredes ?? []).includes(`${x},${y}`) ? { x, y } : original.pos;
 }
 
 function participanteDoJogador(p, original, preparando, antes = {}, minhas = new Set()) {
@@ -198,15 +170,13 @@ function participanteDoJogador(p, original, preparando, antes = {}, minhas = new
     if (c in original) mudado[c] = original[c];
     else delete mudado[c];
   }
+  const pos = posDoJogador(p, original, antes, minhas);
+  if (pos === undefined) delete mudado.pos; else mudado.pos = pos;
   if ('pv' in original || 'pv' in p) {
     const max = Number.isFinite(Number(original.pvMax)) ? Number(original.pvMax) : 9999;
     mudado.pv = numeroEntre(p.pv, 0, max) ?? original.pv;
   }
   if (p.iniciativa !== undefined) mudado.iniciativa = p.iniciativa === null ? null : numeroEntre(p.iniciativa, -50, 200) ?? original.iniciativa;
-  const zona = zonaDoJogador(p, original, antes, minhas);
-  if (zona === undefined) delete mudado.zona; else mudado.zona = zona;
-  const escondido = escondidoDoJogador(p, original, minhas);
-  if (escondido === undefined) delete mudado.escondido; else mudado.escondido = escondido;
   return mudado;
 }
 
@@ -221,28 +191,6 @@ function linhaDoJogador(e, rodada) {
     carimbo: CARIMBOS.includes(e.carimbo) ? e.carimbo : null,
     ...(extra && { dados: extra }),
   };
-}
-
-/*
- * Furtivo: o jogador não mexe nos guardas, mas o barulho que ele faz (distrair, atacar) os deixa desconfiados.
- * Vem numa linha do registro (dados.ruido = { zona, valor }); o servidor confere (uma zona do mapa, ruído de 1 a 3)
- * e é ele quem marca os guardas que ouviram: os da zona e, com ruído 2 ou mais, os das zonas ligadas.
- */
-function guardasQueOuviram(participantes, zonas, novas) {
-  if (!zonas.length) return participantes;
-  const ouvem = new Map();   // zona que ouviu -> zona do barulho
-  for (const e of novas) {
-    const r = e.dados?.ruido;
-    const valor = numeroEntre(r?.valor, 1, 3);
-    if (!r || valor === undefined || !zonas.some((z) => z.id === r.zona)) continue;
-    ouvem.set(r.zona, r.zona);
-    if (valor >= 2) {
-      for (const z of zonas) {
-        if (z.id !== r.zona && (z.liga?.includes(r.zona) || zonas.find((o) => o.id === r.zona)?.liga?.includes(z.id))) ouvem.set(z.id, r.zona);
-      }
-    }
-  }
-  return participantes.map((p) => (p.lado === 'ameacas' && p.cacando == null && !p.oculto && ouvem.has(p.zona) ? { ...p, desconfiado: ouvem.get(p.zona) } : p));
 }
 
 export function combateDoJogador(corpo, atual, minhas = new Set()) {
@@ -274,15 +222,17 @@ export function combateDoJogador(corpo, atual, minhas = new Set()) {
   // Preparando: o resto do combate fica como estava
   if (preparando) return { dados: JSON.stringify({ ...antes, participantes, log }) };
 
-  const dados = { ...pedido, participantes: guardasQueOuviram(participantes, Array.isArray(antes.zonas) ? antes.zonas : [], novas), log, rodada };
+  const dados = { ...pedido, participantes, log, rodada };
   for (const c of NO_TOPO_SO_DO_MESTRE) {
     if (c in antes) dados[c] = antes[c];
     else delete dados[c];
   }
-  // Furtivo: a zona que um agente acabou de pisar passa a ser conhecida do grupo (só o servidor grava isso)
-  if (Array.isArray(antes.zonas) && antes.zonas.length) {
-    const pisadas = participantes.filter((p) => p.lado === 'agentes' && p.zona).map((p) => p.zona);
-    dados.conhecidas = [...new Set([...(antes.conhecidas ?? []), ...pisadas])];
+  // Furtividade: o medidor de ruído é do mestre, mas o barulho do grupo o faz subir. O jogador manda uma linha
+  // do registro com dados.ruido (1 a 3) e é o servidor quem soma (o medidor vai no máximo a 3)
+  if (antes.furtivo && typeof antes.furtivo === 'object') {
+    const soma = novas.reduce((s, e) => s + ([1, 2, 3].includes(e.dados?.ruido) ? e.dados.ruido : 0), 0);
+    const atual = numeroEntre(antes.furtivo.ruido, 0, 3) ?? 0;
+    dados.furtivo = { ...antes.furtivo, ruido: Math.min(3, atual + soma) };
   }
   if (!vieram.has(dados.vez) && !deAntes.has(dados.vez)) dados.vez = antes.vez ?? null;
   return { dados: JSON.stringify(dados) };

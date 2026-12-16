@@ -15,6 +15,11 @@ $sangue: #b3261c;
 .arena {
   position: relative;
   display: grid;
+  // Furtividade: uma faixa entre o topo e o campo (medidor de ruído e os botões do agente)
+  &[data-furtivo] {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: 'topo' 'faixa' 'centro' 'hud';
+  }
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas: 'topo' 'centro' 'hud';
@@ -47,6 +52,13 @@ $sangue: #b3261c;
 
     &[data-acao] { grid-template-areas: 'topo topo' 'centro centro'; }
 
+    &[data-furtivo] {
+      grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-areas: 'topo topo' 'faixa faixa' 'centro hud';
+
+      &[data-acao] { grid-template-areas: 'topo topo' 'faixa faixa' 'centro centro'; }
+    }
+
     > .hud { align-self: stretch; align-content: start; overflow-y: auto; }
   }
 }
@@ -70,6 +82,8 @@ $sangue: #b3261c;
 }
 
 /* ---------- 1 · Topo: título + timeline ---------- */
+.faixaFurtiva { grid-area: faixa; display: grid; gap: 4px; min-width: 0; }
+
 .topo {
   grid-area: topo;
   display: flex;
