@@ -95,14 +95,36 @@ function relatorioParaJogador(r) {
   };
 }
 
+/*
+ * Combate furtivo: o mapa é um conjunto de zonas ligadas (dados.zonas: [{ id, nome, luz, esconderijos, liga: [ids] }]).
+ * O jogador só vê as zonas que o grupo já visitou (dados.conhecidas) e, das vizinhas, só que existe uma saída;
+ * e só vê as ameaças que estão numa zona onde há um agente agora. As outras viram "sombra".
+ */
+const zonasDoJogador = (todas, conhecidas) => {
+  const sabe = new Set(conhecidas);
+  const zonas = todas.map((z) => ({ ...z, liga: Array.isArray(z.liga) ? z.liga : [] }));
+  const vizinha = (z) => z.liga.some((id) => sabe.has(id)) || zonas.some((o) => sabe.has(o.id) && o.liga.includes(z.id));
+  const visiveis = zonas.filter((z) => sabe.has(z.id) || vizinha(z));
+  const ids = new Set(visiveis.map((z) => z.id));
+  return visiveis.map((z) => (sabe.has(z.id)
+    ? { ...z, liga: z.liga.filter((id) => ids.has(id)) }
+    : { id: z.id, desconhecida: true, liga: z.liga.filter((id) => sabe.has(id)) }));
+};
+
+/** A ronda e o alerta de um guarda são segredo do mestre */
+const semRonda = ({ rota: _r, passo: _p, cacando: _c, ...p }) => p;
+
 export async function combatesParaJogador(combates, campanhaId) {
   const fichas = Object.fromEntries((await db.all('SELECT id, dados FROM fichas WHERE campanha_id = ?', Number(campanhaId)))
     .map((f) => [f.id, lerJson(f.dados) ?? {}]));
   return combates.map((c) => {
     const d = lerJson(c.dados) ?? {};
+    const comMapa = Array.isArray(d.zonas) && d.zonas.length > 0;
+    const naVista = new Set((d.participantes ?? []).filter((p) => p.lado === 'agentes' && !p.oculto && p.zona).map((p) => p.zona));
     const visto = {
       ...d,
-      participantes: (d.participantes ?? []).map((p) => (p.oculto ? sombra(p, fichas) : p)),
+      participantes: (d.participantes ?? []).map((p) => (p.oculto || (comMapa && p.lado === 'ameacas' && !naVista.has(p.zona)) ? sombra(p, fichas) : semRonda(p))),
+      ...(comMapa && { zonas: zonasDoJogador(d.zonas, d.conhecidas ?? []) }),
       log: (d.log ?? []).filter((e) => e.textoJogadores).map((e) => ({ ...e, texto: e.textoJogadores })),
       ...(d.relatorio && { relatorio: relatorioParaJogador(d.relatorio) }),
     };
@@ -127,8 +149,9 @@ export async function combatesParaJogador(combates, campanhaId) {
 const FIXOS_DO_PARTICIPANTE = [
   'oculto', 'lado', 'fichaId', 'copia', 'catalogo', 'grupo', 'numero', 'nome',
   'pvMax', 'peMax', 'sanMax', 'defesa', 'elemento', 'iniciativaFormula',
+  'cacando', 'rota', 'passo',   // furtivo: o estado e a ronda dos guardas são do mestre
 ];
-const NO_TOPO_SO_DO_MESTRE = ['estado', 'inicio', 'dadosFisicos', 'relatorio'];
+const NO_TOPO_SO_DO_MESTRE = ['estado', 'inicio', 'dadosFisicos', 'relatorio', 'tipo', 'zonas', 'conhecidas'];
 const LIMITE_LOG = 150;
 const LINHAS_POR_VEZ = 10;
 const TEXTO_DA_LINHA = 500;
@@ -140,7 +163,26 @@ const numeroEntre = (v, min, max) => {
 };
 const textoCurto = (t) => (t == null ? null : String(t).slice(0, TEXTO_DA_LINHA));
 
-function participanteDoJogador(p, original, preparando) {
+// Furtivo: o jogador só anda com o próprio agente e só para uma zona ligada à de onde ele está
+function zonaDoJogador(p, original, antes, minhas) {
+  const zonas = Array.isArray(antes.zonas) ? antes.zonas : [];
+  const destino = p.zona;
+  if (destino === original.zona || !zonas.length) return original.zona;
+  const daqui = zonas.find((z) => z.id === original.zona);
+  const ligada = daqui?.liga?.includes(destino) || zonas.some((z) => z.id === destino && z.liga?.includes(original.zona));
+  return original.lado === 'agentes' && minhas.has(original.fichaId) && ligada ? destino : original.zona;
+}
+
+/** Furtivo: o jogador só esconde (ou revela) o próprio agente: um número de Furtividade ou nada */
+function escondidoDoJogador(p, original, minhas) {
+  if (original.lado === 'agentes' && minhas.has(original.fichaId)) {
+    const n = numeroEntre(p.escondido, 0, 99);
+    return p.escondido == null ? undefined : n ?? original.escondido;
+  }
+  return original.escondido;
+}
+
+function participanteDoJogador(p, original, preparando, antes = {}, minhas = new Set()) {
   if (original.oculto) return original;
   if (preparando) {
     // Antes da luta: só a iniciativa que ele rolou
@@ -161,6 +203,10 @@ function participanteDoJogador(p, original, preparando) {
     mudado.pv = numeroEntre(p.pv, 0, max) ?? original.pv;
   }
   if (p.iniciativa !== undefined) mudado.iniciativa = p.iniciativa === null ? null : numeroEntre(p.iniciativa, -50, 200) ?? original.iniciativa;
+  const zona = zonaDoJogador(p, original, antes, minhas);
+  if (zona === undefined) delete mudado.zona; else mudado.zona = zona;
+  const escondido = escondidoDoJogador(p, original, minhas);
+  if (escondido === undefined) delete mudado.escondido; else mudado.escondido = escondido;
   return mudado;
 }
 
@@ -177,7 +223,7 @@ function linhaDoJogador(e, rodada) {
   };
 }
 
-export function combateDoJogador(corpo, atual) {
+export function combateDoJogador(corpo, atual, minhas = new Set()) {
   const antes = lerJson(atual.dados) ?? {};
   const pedido = corpo.dados === undefined ? null : lerJson(corpo.dados);
   if (!pedido) return {};
@@ -187,7 +233,7 @@ export function combateDoJogador(corpo, atual) {
   const deAntes = new Map((antes.participantes ?? []).map((p) => [p.id, p]));
   const participantes = (Array.isArray(pedido.participantes) ? pedido.participantes : [])
     .filter((p, i, lista) => p && deAntes.has(p.id) && lista.findIndex((x) => x?.id === p.id) === i)
-    .map((p) => participanteDoJogador(p, deAntes.get(p.id), preparando));
+    .map((p) => participanteDoJogador(p, deAntes.get(p.id), preparando, antes, minhas));
   const vieram = new Set(participantes.map((p) => p.id));
   (antes.participantes ?? []).forEach((p, i) => {
     if (!vieram.has(p.id)) participantes.splice(Math.min(i, participantes.length), 0, p);
@@ -210,6 +256,11 @@ export function combateDoJogador(corpo, atual) {
   for (const c of NO_TOPO_SO_DO_MESTRE) {
     if (c in antes) dados[c] = antes[c];
     else delete dados[c];
+  }
+  // Furtivo: a zona que um agente acabou de pisar passa a ser conhecida do grupo (só o servidor grava isso)
+  if (Array.isArray(antes.zonas) && antes.zonas.length) {
+    const pisadas = participantes.filter((p) => p.lado === 'agentes' && p.zona).map((p) => p.zona);
+    dados.conhecidas = [...new Set([...(antes.conhecidas ?? []), ...pisadas])];
   }
   if (!vieram.has(dados.vez) && !deAntes.has(dados.vez)) dados.vez = antes.vez ?? null;
   return { dados: JSON.stringify(dados) };
