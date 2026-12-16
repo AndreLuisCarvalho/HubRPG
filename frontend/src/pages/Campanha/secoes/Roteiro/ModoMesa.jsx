@@ -40,6 +40,18 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
       .then((lista) => setPuzzles(lista.filter((p) => p.dados.ligacao?.missaoId === missao.id)))
       .catch(() => {});
   }, [campanhaId, missao.id]);
+  // Música da cena: toca para todos (as playlists ficam no painel "Música" da campanha)
+  const [playlists, setPlaylists] = useState([]);
+  useEffect(() => { api.musica(campanhaId).then((m) => setPlaylists(m.lista ?? [])).catch(() => {}); }, [campanhaId, missao.id]);
+  async function tocarMusica(lista) {
+    try {
+      await api.salvarMusica(campanhaId, { atual: { uri: lista.uri, estado: 'tocando' } });
+      setMusicaTocada(lista.id);
+    } catch (falha) {
+      onErro(falha.message);
+    }
+  }
+  const [musicaTocada, setMusicaTocada] = useState(null);
   async function liberarPuzzle(p) {
     try {
       const salvo = await api.atualizarPuzzle(p.id, { dados: { ...p.dados, liberado: !p.dados.liberado } });
@@ -267,6 +279,14 @@ export default function ModoMesa({ campanhaId, missao, fichas, onSalva, onSair, 
               <h2>{cena.nome || 'Cena sem nome'}</h2>
               {cena.descricao && <p className={styles.descricao}>{cena.descricao}</p>}
               {cena.mapaId && <Link to="../mapas" className={styles.mapa}>▦ Abrir mapas</Link>}
+              {playlists.find((m) => m.id === cena.musicaId) && (() => {
+                const musica = playlists.find((m) => m.id === cena.musicaId);
+                return (
+                  <button type="button" className={styles.mapa} onClick={() => tocarMusica(musica)} title="Toca para todos que estão ouvindo">
+                    ♪ {musicaTocada === musica.id ? 'Tocando' : 'Tocar a música da cena'}: {musica.nome}
+                  </button>
+                );
+              })()}
 
               {cena.fichas.length > 0 && (
                 <div className={styles.bloco}>

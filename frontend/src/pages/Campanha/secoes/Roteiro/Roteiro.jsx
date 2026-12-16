@@ -321,7 +321,7 @@ function EditorDaMissao({ campanha, missao, apoio, etapa, onEtapa, onSalva, onFe
         <div className={styles.etapa}>
           <p className={styles.dica}>{info.dica}</p>
           {etapa === 'gancho' && <EtapaGancho d={d} mudar={mudar} />}
-          {etapa === 'cenas' && <EtapaCenas d={d} mudar={mudar} mapas={apoio.mapas} fichas={fichasNpc} />}
+          {etapa === 'cenas' && <EtapaCenas d={d} mudar={mudar} mapas={apoio.mapas} fichas={fichasNpc} campanhaId={campanha.id} />}
           {etapa === 'pistas' && <EtapaPistas d={d} mudar={mudar} />}
           {etapa === 'npcs' && <EtapaNpcs d={d} mudar={mudar} fichas={apoio.fichas.filter((f) => f.tipo === 'npc')} />}
           {etapa === 'confronto' && (
@@ -381,7 +381,10 @@ function EtapaGancho({ d, mudar }) {
 }
 
 /* ---------- 2 · Cenas ---------- */
-function EtapaCenas({ d, mudar, mapas, fichas }) {
+function EtapaCenas({ d, mudar, mapas, fichas, campanhaId }) {
+  // As playlists que o mestre guardou no painel de música (uma delas pode tocar quando a cena começa)
+  const [playlists, setPlaylists] = useState([]);
+  useEffect(() => { api.musica(campanhaId).then((m) => setPlaylists(m.lista ?? [])).catch(() => {}); }, [campanhaId]);
   const mudarCena = (id, k, v) => mudar((x) => ({ ...x, cenas: x.cenas.map((c) => (c.id === id ? { ...c, [k]: v } : c)) }));
   const nova = () => mudar((x) => ({ ...x, cenas: [...x.cenas, { id: novoId(), nome: '', descricao: '', mapaId: null, fichas: [] }] }));
   const tirar = (id) => mudar((x) => ({
@@ -415,6 +418,17 @@ function EtapaCenas({ d, mudar, mapas, fichas }) {
                 opcoes={[{ valor: null, rotulo: 'Sem mapa' }, ...mapas.map((m) => ({ valor: m.id, rotulo: m.nome }))]}
                 onMudar={(v) => mudarCena(c.id, 'mapaId', v)}
               />
+            </label>
+            <label className={styles.campoCurto}>
+              <span>Música</span>
+              <Seletor
+                rotulo="Música da cena"
+                valor={c.musicaId ?? null}
+                placeholder="Sem música"
+                opcoes={[{ valor: null, rotulo: 'Sem música' }, ...playlists.map((m) => ({ valor: m.id, rotulo: m.nome }))]}
+                onMudar={(v) => mudarCena(c.id, 'musicaId', v)}
+              />
+              {playlists.length === 0 && <small>Guarde playlists no botão Música (canto da tela).</small>}
             </label>
           </div>
           <EscolherFichas
