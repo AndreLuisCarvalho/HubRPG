@@ -10,6 +10,7 @@ import Arena from './Arena';
 import { COMBATE_NOVO, novoId, ordenarPorIniciativa, verParticipante } from './regrasCombate';
 import { CaixaDeDados, ChaveDosDados, ehFisico, pedidoDeTeste } from './DadosFisicos';
 import styles from './Combate.module.scss';
+import { mapaInicial } from './furtividade';
 import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
 /**
@@ -115,6 +116,19 @@ export default function Combate({ campanha }) {
     setCombates((lista) => lista.map((c) => (c.id === id ? { ...c, ...mudancas } : c)));
     fila.current = fila.current
       .then(() => api.atualizarCombate(id, mudancas))
+      .then((salvo) => {
+        // Furtivo, tela de jogador: o servidor revela a zona recém-visitada e quem está nela (o mestre sabe tudo)
+        if (visao === 'mestre' || !salvo?.dados?.zonas) return;
+        setCombates((lista) => lista.map((c) => {
+          if (c.id !== id) return c;
+          const lidos = new Map((salvo.dados.participantes ?? []).map((p) => [p.id, p]));
+          const participantes = (c.dados.participantes ?? []).map((p) => {
+            const s = lidos.get(p.id);
+            return s && Boolean(s.sombra) !== Boolean(p.sombra) ? s : p;
+          });
+          return { ...c, dados: { ...c.dados, zonas: salvo.dados.zonas, conhecidas: salvo.dados.conhecidas, participantes } };
+        }));
+      })
       .catch((e) => setErro(`Não foi possível salvar o combate: ${e.message}`));
   }
 
@@ -126,8 +140,10 @@ export default function Combate({ campanha }) {
       .catch((e) => setErro(`Não foi possível salvar a ficha: ${e.message}`));
   }
 
-  async function criar(nome, sessaoId, fisico) {
-    const novo = await api.criarCombate(campanha.id, { nome, sessao_id: sessaoId, dados: { ...COMBATE_NOVO, dadosFisicos: fisico } });
+  async function criar(nome, sessaoId, fisico, tipo) {
+    const novo = await api.criarCombate(campanha.id, {
+      nome, sessao_id: sessaoId, dados: { ...COMBATE_NOVO, dadosFisicos: fisico, ...(tipo === 'furtivo' && { tipo: 'furtivo', zonas: mapaInicial(), conhecidas: [] }) },
+    });
     setCombates((lista) => [novo, ...lista]);
     setCriando(false);
     setAbertoId(novo.id);
@@ -242,6 +258,7 @@ export default function Combate({ campanha }) {
         <span className={styles.selo} data-estado={c.dados.estado}>
           {{ preparando: 'Preparando', andamento: `Rodada ${c.dados.rodada}`, encerrado: 'Encerrado' }[c.dados.estado]}
         </span>
+        {c.dados.tipo === 'furtivo' && <span className={styles.selo} data-estado="furtivo">Furtivo</span>}
         <b>{c.nome}</b>
         <small>{nomeSessao(c.sessao_id)} · {c.dados.participantes?.length ?? 0} na luta</small>
       </button>
@@ -300,6 +317,7 @@ function FormCombate({ sessoes, onCriar, onCancelar }) {
   const [nome, setNome] = useState('');
   const [sessaoId, setSessaoId] = useState(ultima ? String(ultima.id) : '');
   const [fisico, setFisico] = useState(false);
+  const [tipo, setTipo] = useState('normal');
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -308,7 +326,7 @@ function FormCombate({ sessoes, onCriar, onCancelar }) {
     if (!nome.trim()) return setErro('Dê um nome ao combate.');
     try {
       setSalvando(true);
-      await onCriar(nome.trim(), sessaoId ? Number(sessaoId) : null, fisico);
+      await onCriar(nome.trim(), sessaoId ? Number(sessaoId) : null, fisico, tipo);
     } catch (falha) {
       setErro(falha.message);
       setSalvando(false);
@@ -333,6 +351,18 @@ function FormCombate({ sessoes, onCriar, onCancelar }) {
           ]}
           onMudar={setSessaoId}
         />
+      </div>
+      <div className={styles.campo}>
+        <span>Tipo de combate</span>
+        <div className={styles.tipos} role="radiogroup" aria-label="Tipo de combate">
+          <button type="button" role="radio" aria-checked={tipo === 'normal'} onClick={() => setTipo('normal')}>Normal</button>
+          <button type="button" role="radio" aria-checked={tipo === 'furtivo'} onClick={() => setTipo('furtivo')}>Furtivo</button>
+        </div>
+        <small className={styles.dicaCampo}>
+          {tipo === 'furtivo'
+            ? 'Infiltração num mapa de zonas: você monta o local (luz, esconderijos, caminhos) e o grupo só vê o que já visitou.'
+            : 'Confronto aberto, com iniciativa e turnos.'}
+        </small>
       </div>
       <div className={styles.campo}>
         <span>Iniciativa</span>

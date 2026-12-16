@@ -80,7 +80,7 @@ export function criarRotasDeItens({ tabela, campos, obrigatorio, ordem = 'id', p
     if (!ehMestre(req) && !(jogador.editar && (await filtrar([atual], req))?.length)) return proibido(res);
 
     // O jogador só muda o que a regra deixa (ex.: no combate, não troca quem está oculto)
-    const corpo = !ehMestre(req) && jogador.limpar ? jogador.limpar(req.body ?? {}, atual) : (req.body ?? {});
+    const corpo = !ehMestre(req) && jogador.limpar ? await jogador.limpar(req.body ?? {}, atual, req) : (req.body ?? {});
     const item = { ...atual, ...corpo };
     const atribuicoes = nomesCampos.map((campo) => `${campo} = ?`).join(', ');
  

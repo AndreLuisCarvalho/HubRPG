@@ -1,0 +1,325 @@
+@use '../../../../styles/mixins' as *;
+
+$agentes: #4f8fd6;
+$ameacas: #c8423a;
+$ouro: #d9a54a;
+$linha: rgba(217, 165, 74, 0.55);
+
+// O campo do combate furtivo: planta do local, zonas ligadas por caminhos, peças dentro
+.mapa {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  min-height: 0;
+  padding: 44px 12px 10px;
+  background:
+    linear-gradient(rgba(79, 143, 214, 0.05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(79, 143, 214, 0.05) 1px, transparent 1px) 0 0 / 24px 24px;
+}
+
+.barra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  flex-wrap: wrap;
+}
+
+.botao {
+  padding: 6px 12px;
+  border: 1px solid rgba(217, 165, 74, 0.5);
+  border-radius: 3px;
+  background: rgba(12, 12, 14, 0.85);
+  color: $ouro;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+
+  &[data-ativo] { background: $ouro; color: #1a1408; }
+  &:hover { border-color: $ouro; }
+}
+
+.dica {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--texto-suave);
+}
+
+.corpo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 150px;
+}
+
+.caminhos {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+
+  line {
+    stroke: rgba(217, 165, 74, 0.5);
+    stroke-width: 2;
+    stroke-dasharray: 6 5;
+    vector-effect: non-scaling-stroke;
+
+    &[data-alcance] {
+      stroke: $linha;
+      stroke-dasharray: none;
+      stroke-width: 3;
+    }
+  }
+}
+
+// ---------- Zona ----------
+.zona {
+  --luz: #3b3f4a;
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 210px;
+  max-height: 124px;
+  min-height: 72px;
+  padding: 6px 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--luz) 55%, #0d0e12), #0d0e12);
+  box-shadow: inset 0 0 18px color-mix(in srgb, var(--luz) 30%, transparent);
+  color: var(--texto);
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &[data-luz='escuro'] { --luz: #1f2a4a; }
+  &[data-luz='penumbra'] { --luz: #6b5a34; }
+  &[data-luz='claro'] { --luz: #c9b66a; }
+
+  &[data-alcance] {
+    border-color: $ouro;
+    box-shadow: 0 0 0 2px rgba(217, 165, 74, 0.3), inset 0 0 18px color-mix(in srgb, var(--luz) 30%, transparent);
+    animation: pulsa 1.6s ease-in-out infinite;
+  }
+
+  &[data-aqui] { border-color: $agentes; box-shadow: 0 0 12px rgba(79, 143, 214, 0.45), inset 0 0 18px color-mix(in srgb, var(--luz) 30%, transparent); }
+  &[data-aberta] { border-color: #fff; }
+  &[data-desconhecida] {
+    align-items: center;
+    justify-content: center;
+    border-style: dashed;
+    background: rgba(12, 12, 14, 0.6);
+    box-shadow: none;
+
+    &[data-alcance] { background: rgba(217, 165, 74, 0.08); }
+  }
+}
+
+@keyframes pulsa {
+  50% { box-shadow: 0 0 0 4px rgba(217, 165, 74, 0.15), inset 0 0 18px color-mix(in srgb, var(--luz) 30%, transparent); }
+}
+
+.misterio {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--texto-suave);
+}
+
+.cabeca {
+  display: grid;
+  gap: 0;
+  line-height: 1.15;
+
+  b { overflow: hidden; font-size: 0.82rem; text-overflow: ellipsis; white-space: nowrap; }
+  small { font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-suave); }
+}
+
+.esconderijos {
+  display: flex;
+  gap: 3px;
+
+  i {
+    width: 9px;
+    height: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.12);
+  }
+}
+
+.pecas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: auto;
+}
+
+// ---------- Peça (agente ou ameaça) ----------
+.peca {
+  --lado: #{$agentes};
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--lado);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--lado) 25%, #0d0e12);
+  color: #fff;
+  font-size: 0.78rem;
+  cursor: pointer;
+
+  &[data-lado='ameacas'] { --lado: #{$ameacas}; }
+  &[data-vez] { box-shadow: 0 0 0 2px $ouro, 0 0 10px $ouro; }
+  &[data-selecionado] { outline: 2px solid #fff; outline-offset: 1px; }
+  &[data-caido] { filter: grayscale(1) brightness(0.6); }
+  &[data-escondido] { border-style: dashed; opacity: 0.6; }
+  &[data-cacando] { box-shadow: 0 0 0 2px #ff4d4d, 0 0 10px #ff4d4d; }
+  img { width: 100%; height: 100%; object-fit: cover; }
+}
+
+.vazio {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+// ---------- Editor do mestre ----------
+.editor {
+  display: grid;
+  gap: 8px;
+  max-height: 42%;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid rgba(217, 165, 74, 0.4);
+  border-radius: 4px;
+  background: rgba(12, 12, 14, 0.94);
+}
+
+.soltas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  small { font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texto-suave); }
+}
+
+.ficha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.nome {
+  width: 150px;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--texto);
+  font-size: 0.85rem;
+}
+
+.grupo {
+  display: flex;
+
+  button {
+    padding: 6px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--texto);
+    font-size: 0.72rem;
+    cursor: pointer;
+
+    &:first-child { border-radius: 3px 0 0 3px; }
+    &:last-child { border-radius: 0 3px 3px 0; }
+    &[aria-checked='true'] { background: $ouro; color: #1a1408; border-color: $ouro; }
+  }
+}
+
+.contador {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  small { font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texto-suave); }
+  b { min-width: 1ch; text-align: center; }
+  button {
+    width: 26px;
+    height: 26px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 3px;
+    background: transparent;
+    color: var(--texto);
+    cursor: pointer;
+
+    &:disabled { opacity: 0.35; cursor: default; }
+  }
+}
+
+.liga {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  small { font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texto-suave); }
+  button {
+    padding: 4px 9px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--texto);
+    font-size: 0.72rem;
+    cursor: pointer;
+
+    &[aria-pressed='true'] { border-color: $ouro; background: rgba(217, 165, 74, 0.2); color: $ouro; }
+  }
+}
+
+.apagar {
+  margin-left: auto;
+  padding: 5px 10px;
+  border: 1px solid rgba(200, 66, 58, 0.6);
+  border-radius: 3px;
+  background: transparent;
+  color: #ff7a70;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+// Tela deitada (tablet): o editor fica ao lado do mapa, para o mapa não perder altura
+@media (min-width: 640px) and (orientation: landscape) {
+  .corpo { flex-direction: row; }
+  .editor { width: 250px; max-height: none; flex-shrink: 0; align-content: start; }
+  .nome { width: 100%; }
+}
+
+@include celular {
+  .mapa { padding: 40px 8px 8px; }
+  .nome { width: 100%; }
+}

@@ -213,6 +213,25 @@ $ameacas: #c8423a;
 
   &[data-estado='andamento'] { color: #ff7a6b; }
   &[data-estado='encerrado'] { color: var(--texto-suave); }
+  &[data-estado='furtivo'] { color: #5fbf8a; }
+}
+
+// Tipo do combate (Normal / Furtivo) no formulário
+.tipos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+
+  button {
+    padding: 8px 10px;
+    border: 1px solid var(--borda);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--texto);
+    cursor: pointer;
+
+    &[aria-checked='true'] { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 18%, transparent); font-weight: 700; }
+  }
 }
 
 /* ---------- Formulário ---------- */

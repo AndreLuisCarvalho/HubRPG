@@ -22,6 +22,12 @@ import backupRouter from './routes/backup.js';
 import centralRouter from './routes/central.js';
 import { enviarImagem } from './imagens.js';
 
+// O jogador só anda com os próprios agentes no mapa furtivo: precisa saber quais fichas são dele
+async function combateDoJogadorDaCampanha(corpo, atual, req) {
+  const donas = await db.all('SELECT id FROM fichas WHERE campanha_id = ? AND dono_id = ?', Number(req.campanhaId), req.usuario?.id ?? -1);
+  return combateDoJogador(corpo, atual, new Set(donas.map((f) => f.id)));
+}
+
 const app = express();
 // Rotas diferenciam maiúsculas ("/api/Fichas/12" não cai em "/fichas/:id"); precisa vir antes de
 // qualquer app.use. Cada Router() também é criado com caseSensitive: true.
@@ -209,7 +215,7 @@ app.use('/api', criarRotasDeItens({
   obrigatorio: 'nome',
   ordem: 'id DESC',
   // O jogador recebe o combate sem os ocultos e sem as linhas do mestre (permissoes.js)
-  jogador: { ler: (combates, req) => combatesParaJogador(combates, req.campanhaId), editar: true, limpar: combateDoJogador },
+  jogador: { ler: (combates, req) => combatesParaJogador(combates, req.campanhaId), editar: true, limpar: combateDoJogadorDaCampanha },
 }));
 
 // Roteiro: as missões que o mestre monta (gancho, cenas, pistas…). Só o mestre vê e mexe
