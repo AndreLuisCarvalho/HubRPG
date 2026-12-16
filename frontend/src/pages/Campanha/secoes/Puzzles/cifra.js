@@ -116,4 +116,3 @@ export function montarCifra({ metodo, mensagem, cifradoLivre, segredo, reveladas
   };
 }
 
-export const CIFRA_NOVA = { metodo: 'cesar', cifrado: [], reveladas: {}, segredo: { deslocamento: 3 } };

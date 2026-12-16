@@ -532,9 +532,6 @@ export default function Arena({
     ));
   }
 
-  const trocar = (id, mudancas) =>
-    salvar({ ...dados, participantes: participantes.map((p) => (p.id === id ? { ...p, ...mudancas } : p)) });
-
   // Rola para quem ficou sem iniciativa (combates antigos) e arruma a ordem
   // (os agentes de um combate nos dados físicos continuam esperando o jogador)
   function rolarQuemFalta() {

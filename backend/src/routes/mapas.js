@@ -69,9 +69,8 @@ router.put('/campanhas/:campanhaId/mapas-ordem', soMestre, async (req, res) => {
   }
   const daCampanha = new Set((await db.all('SELECT id FROM mapas WHERE campanha_id = ?', campanhaId)).map((m) => m.id));
   if (ids.some((id) => !daCampanha.has(Number(id)))) return res.status(400).json({ erro: 'Há mapa que não é desta campanha' });
-  for (const [i, id] of ids.entries()) {
-    await db.run('UPDATE mapas SET ordem = ? WHERE id = ?', i + 1, Number(id));
-  }
+  // Todas as posições num pedido só (uma ida ao banco, e não uma por mapa)
+  await db.lote(ids.map((id, i) => ['UPDATE mapas SET ordem = ? WHERE id = ?', i + 1, Number(id)]));
   await publicar(campanhaId, { tabela: 'mapas', id: null, acao: 'mudou', leve: true, origem: req.get('x-origem') ?? null });
   res.json({ ids: ids.map(Number) });
 });

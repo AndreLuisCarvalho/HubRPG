@@ -211,11 +211,6 @@ function formulaDeIniciativa(dados) {
   return dadosDoTeste(dados, 'iniciativa');
 }
 
-/** Rola a iniciativa de uma fórmula do livro ("2d20+5": fica com o maior e soma) */
-export function rolarIniciativa(formula) {
-  return rolarIniciativaCompleta(formula).iniciativa;
-}
-
 /**
  * A rolagem inteira, para mostrar e desempatar:
  * { iniciativa, iniRolagem: { formula, natural, bonus, sorte } } — empate: maior bônus, depois a sorte

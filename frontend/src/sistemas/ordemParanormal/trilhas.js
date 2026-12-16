@@ -7,8 +7,6 @@
 //   pericias:   { id: bônus } somado à perícia
 //   cargaComInt: soma o Intelecto à Força para a carga
 
-export const NEX_DAS_HABILIDADES = [10, 40, 65, 99];
-
 const h = (nex, nome, texto, efeitos) => ({ nex, nome, texto, ...(efeitos && { efeitos }) });
 
 export const TRILHAS = {

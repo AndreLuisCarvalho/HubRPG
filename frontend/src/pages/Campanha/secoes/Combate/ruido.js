@@ -50,7 +50,6 @@ export const escondidosDe = (participantes) => participantes.filter((p) => p.lad
 
 /* ---------- Planta em grade ---------- */
 // dados.furtivo.mapa = { l, a, paredes: ['x,y'], portas: ['x,y'], esconderijos: ['x,y'] }; participante.pos = { x, y }
-export const CASAS_POR_MOVIMENTO = 6;
 export const chave = (x, y) => `${x},${y}`;
 
 export const mapaNovo = (l = 16, a = 10) => ({ l, a, paredes: [], portas: [], esconderijos: [] });

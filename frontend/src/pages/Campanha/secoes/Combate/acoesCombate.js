@@ -8,10 +8,10 @@ import { danosDe, nomeDoTipo, partesParaRolar, tipoDaPalavra } from '../../../..
 import { ITENS } from '../../../../sistemas/ordemParanormal/itens';
 import { armaPeloNome, ehCura, itensUsaveis } from './itensEmCombate';
 import { custoDaExecucao } from './economia';
-import { GRAUS, PERICIAS } from '../../../../sistemas/ordemParanormal/modelo';
+import { PERICIAS } from '../../../../sistemas/ordemParanormal/modelo';
 import {
-  bonusDeReacao, bonusPericia, calcularDefesa, custoDoRitual, dadosDoTeste, dtDeRituais, ehMonstro, ehNpcSimples,
-  ehTreinada, limitePePorTurno, rdDaProtecao,
+  bonusDeReacao, calcularDefesa, custoDoRitual, dadosDoTeste, dtDeRituais, ehMonstro, ehNpcSimples,
+  limitePePorTurno, rdDaProtecao,
 } from '../../../../sistemas/ordemParanormal/regras';
 import { formulaDoTeste, lerListaDeTestes } from '../../../../sistemas/ordemParanormal/rolagens';
 
