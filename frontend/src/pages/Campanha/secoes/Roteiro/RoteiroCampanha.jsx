@@ -10,11 +10,13 @@ import styles from './Roteiro.module.scss';
 import est from './RoteiroCampanha.module.scss';
 
 /**
- * O quadro geral da campanha (só o mestre), em 7 etapas: premissa, verdade oculta, ameaça, relógio
+ * O quadro geral da campanha (só o mestre), numa página só: premissa, verdade oculta, ameaça, relógio
  * do vilão, facções (com o organograma), arco das missões (com a linha do tempo) e desfechos.
+ * Cada parte é uma seção que abre e fecha, e todas são opcionais.
  */
-export default function RoteiroCampanha({ campanha, missoes, fichas, etapa, onEtapa, onFechar, onErro, onAbrirMissao }) {
+export default function RoteiroCampanha({ campanha, missoes, fichas, etapa, onFechar, onErro, onAbrirMissao }) {
   const [d, setD] = useState(null);
+  const [abertas, setAbertas] = useState(() => new Set(etapa ? [etapa] : []));
   const temporizador = useRef(null);
   const pendente = useRef(null);
 
@@ -43,8 +45,6 @@ export default function RoteiroCampanha({ campanha, missoes, fichas, etapa, onEt
   });
 
   const feitas = etapasDaCampanhaFeitas(d);
-  const i = ETAPAS_CAMPANHA.findIndex((e) => e.id === etapa);
-  const info = ETAPAS_CAMPANHA[i];
   const ameacas = fichas.filter((f) => f.tipo === 'npc' || f.tipo === 'monstro');
 
   return (
@@ -57,38 +57,54 @@ export default function RoteiroCampanha({ campanha, missoes, fichas, etapa, onEt
         </div>
       </header>
 
-      <ol className={`${styles.passos} ${est.passos7}`}>
-        {ETAPAS_CAMPANHA.map((e, n) => (
-          <li key={e.id}>
-            <button type="button" aria-current={e.id === etapa ? 'step' : undefined} data-feita={feitas[e.id] || undefined} onClick={() => onEtapa(e.id)}>
-              <i>{feitas[e.id] ? '✓' : n + 1}</i>
-              <span>{e.rotulo}</span>
-            </button>
-          </li>
-        ))}
-      </ol>
-
-      <div className={`${styles.corpo} ${est.corpoLargo}`}>
-        <div className={styles.etapa}>
-          <p className={styles.dica}>{info.dica}</p>
-          {etapa === 'premissa' && <EtapaPremissa d={d} mudar={mudar} />}
-          {etapa === 'verdade' && <EtapaVerdade d={d} mudar={mudar} missoes={missoes} />}
-          {etapa === 'ameaca' && <EtapaAmeaca d={d} mudar={mudar} fichas={ameacas} />}
-          {etapa === 'relogio' && <EtapaRelogio d={d} mudar={mudar} />}
-          {etapa === 'faccoes' && <EtapaFaccoes d={d} mudar={mudar} fichas={fichas.filter((f) => f.tipo !== 'jogador')} />}
-          {etapa === 'arco' && <EtapaArco d={d} mudar={mudar} missoes={missoes} onAbrirMissao={onAbrirMissao} />}
-          {etapa === 'desfechos' && <EtapaDesfechos d={d} mudar={mudar} />}
-
-          <div className={styles.navegar}>
-            <button type="button" onClick={() => onEtapa(ETAPAS_CAMPANHA[i - 1].id)} disabled={i === 0}>← {i > 0 ? ETAPAS_CAMPANHA[i - 1].rotulo : ''}</button>
-            <button type="button" className={styles.seguir} onClick={() => onEtapa(ETAPAS_CAMPANHA[i + 1].id)} disabled={i === ETAPAS_CAMPANHA.length - 1}>
-              {i < ETAPAS_CAMPANHA.length - 1 ? `${ETAPAS_CAMPANHA[i + 1].rotulo} →` : 'Fim'}
-            </button>
-          </div>
-        </div>
+      <div className={est.secoes}>
+        {ETAPAS_CAMPANHA.map((e) => {
+          const aberta = abertas.has(e.id);
+          return (
+            <section key={e.id} className={est.secao} data-aberta={aberta || undefined} data-feita={feitas[e.id] || undefined}>
+              <button
+                type="button"
+                className={est.cabeca}
+                aria-expanded={aberta}
+                onClick={() => setAbertas((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n; })}
+              >
+                <b>{e.rotulo}</b>
+                <small>{resumoDaSecao(e.id, d, missoes) || (aberta ? '' : e.dica)}</small>
+                <i aria-hidden="true">{aberta ? '−' : '+'}</i>
+              </button>
+              {aberta && (
+                <div className={est.conteudo}>
+                  <p className={styles.dica}>{e.dica}</p>
+                  {e.id === 'premissa' && <EtapaPremissa d={d} mudar={mudar} />}
+                  {e.id === 'verdade' && <EtapaVerdade d={d} mudar={mudar} missoes={missoes} />}
+                  {e.id === 'ameaca' && <EtapaAmeaca d={d} mudar={mudar} fichas={ameacas} />}
+                  {e.id === 'relogio' && <EtapaRelogio d={d} mudar={mudar} />}
+                  {e.id === 'faccoes' && <EtapaFaccoes d={d} mudar={mudar} fichas={fichas.filter((f) => f.tipo !== 'jogador')} />}
+                  {e.id === 'arco' && <EtapaArco d={d} mudar={mudar} missoes={missoes} onAbrirMissao={onAbrirMissao} />}
+                  {e.id === 'desfechos' && <EtapaDesfechos d={d} mudar={mudar} />}
+                </div>
+              )}
+            </section>
+          );
+        })}
       </div>
     </div>
   );
+}
+
+/** Uma linha para a seção fechada */
+function resumoDaSecao(id, d, missoes) {
+  const corta = (s, n = 70) => (s.length > n ? `${s.slice(0, n).trim()}…` : s);
+  switch (id) {
+    case 'premissa': return corta(d.premissa.texto.trim());
+    case 'verdade': return d.verdade.segredos.length ? `${d.verdade.segredos.length} segredo${d.verdade.segredos.length > 1 ? 's' : ''}` : corta(d.verdade.texto.trim());
+    case 'ameaca': return d.ameaca.nome.trim() || (d.ameaca.fichaId ? 'Com ficha' : '');
+    case 'relogio': return d.relogio.passos.length ? `${Math.min(d.relogio.atual, d.relogio.passos.length)} de ${d.relogio.passos.length} passos` : '';
+    case 'faccoes': return d.faccoes.length ? `${d.faccoes.length} facç${d.faccoes.length > 1 ? 'ões' : 'ão'}` : '';
+    case 'arco': return missoesDoArco(d, missoes).length ? `${missoesDoArco(d, missoes).length} missões na ordem` : '';
+    case 'desfechos': return d.desfechos.filter((x) => x.texto.trim()).length ? `${d.desfechos.filter((x) => x.texto.trim()).length} desfechos` : '';
+    default: return '';
+  }
 }
 
 /* ---------- 1 · Premissa ---------- */

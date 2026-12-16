@@ -383,3 +383,18 @@ $ouro: #d9a54a;
 
 /* ---------- Desfechos ---------- */
 .tipoDesfecho { flex: 0 1 220px; }
+
+.secoes { display: flex; flex-direction: column; gap: 0.6rem; }
+.secao {
+  border-radius: 10px; border: 1px solid var(--borda); overflow: hidden;
+  &[data-feita] .cabeca b::after { content: ' ✓'; color: var(--cor); }
+}
+.cabeca {
+  display: flex; align-items: baseline; gap: 0.8rem; width: 100%; min-height: 48px; padding: 0.6rem 0.9rem; border: 0; background: transparent;
+  color: var(--texto); font: inherit; text-align: left; cursor: pointer;
+  b { font-weight: 500; min-width: 7.5rem; }
+  small { flex: 1; color: var(--texto-suave); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  i { font-style: normal; font-size: 1.2rem; color: var(--texto-suave); }
+  &:hover { background: color-mix(in srgb, var(--cor) 8%, transparent); }
+}
+.conteudo { padding: 0.2rem 0.9rem 1rem; }

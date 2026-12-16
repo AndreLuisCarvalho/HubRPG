@@ -13,6 +13,7 @@ import RoteiroCampanha from './RoteiroCampanha';
 import ModoMesa from './ModoMesa';
 import TextoDaMissao from './TextoDaMissao';
 import QuadroDaMissao from './QuadroDaMissao';
+import { temEtapasPreenchidas, textoDasEtapas } from './migrarMissao';
 import { LISTA_MODELOS, missaoDoModelo } from './modelos';
 import { sortear } from './ideias';
 import styles from './Roteiro.module.scss';
@@ -237,6 +238,7 @@ function EditorDaMissao({ campanha, missao, apoio, etapa, onEtapa, onSalva, onFe
   });
   const renomear = (valor) => { setNome(valor); agendar(valor, d); };
 
+  const [semente, setSemente] = useState(0);   // refaz o editor de texto quando o texto vem de fora (conversão)
   const [modo, setModo] = useState(() => (dadosCompletos(missao.dados).texto ? 'texto' : 'etapas'));
   const feitas = etapasFeitas(d);
   const faltas = pendencias(d);
@@ -290,8 +292,14 @@ function EditorDaMissao({ campanha, missao, apoio, etapa, onEtapa, onSalva, onFe
         <button type="button" role="radio" aria-checked={modo === 'etapas'} onClick={() => setModo('etapas')}>Etapas</button>
       </div>
 
+      {modo === 'texto' && !d.texto.trim() && temEtapasPreenchidas(d) && (
+        <div className={styles.converter}>
+          <span>Esta missão foi feita nas Etapas. Quer o conteúdo dela como texto? As Etapas continuam guardadas.</span>
+          <button type="button" onClick={() => { setSemente((n) => n + 1); mudar((x) => ({ ...x, texto: textoDasEtapas(x) })); }}>Converter as Etapas em texto</button>
+        </div>
+      )}
       {modo === 'texto' && (
-        <TextoDaMissao valor={d.texto} onMudar={(texto) => mudar((x) => ({ ...x, texto }))} apoio={apoio} />
+        <TextoDaMissao key={semente} valor={d.texto} onMudar={(texto) => mudar((x) => ({ ...x, texto }))} apoio={apoio} />
       )}
 
       {modo === 'quadro' && <QuadroDaMissao d={d} mudar={mudar} apoio={apoio} campanha={campanha} />}
