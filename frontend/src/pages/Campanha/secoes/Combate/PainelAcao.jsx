@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { somDoAtaque } from '../../../../sons/efeitos';
 import Seletor from '../../../../components/Seletor/Seletor';
 import { useRolagem } from '../../../../components/Dados/rolagem';
 import { lerFormula } from '../../../../components/Dados/formula';
@@ -766,7 +767,7 @@ function AbaAtaque({
     if (ator.oculto) jogadores = null;
     aplicar({
       entradas: [[texto, jogadores, 'ataque', critico ? 'critico' : acertou ? 'acerto' : 'falha', {
-        autor: ator.id, alvo: alvo.id, resultado: critico ? 'critico' : acertou ? 'acerto' : 'falha',
+        autor: ator.id, alvo: alvo.id, resultado: critico ? 'critico' : acertou ? 'acerto' : 'falha', som: somDoAtaque(ataque),
       }]],
       mudarDados: (d) => {
         const { pedidoReacao: _pedido, ...semPedido } = d;   // o pedido (se houve) se fecha aqui

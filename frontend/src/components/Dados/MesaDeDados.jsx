@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { tocar } from '../../sons/efeitos';
 import Dado3D from './Dado3D';
 import Dados3D from './Dados3D';
 import { temWebGL } from './dadoWebGL';
@@ -69,6 +70,8 @@ export default function MesaDeDados({ pedido, historico, onRegistrar, onPedir, o
 
   const margem = pedido.ataque?.critico?.margem ?? 20;
   const critico = !ehDano && Boolean(pedido.ataque) && resultado.natural >= margem;
+
+  useEffect(() => { tocar('dado'); }, [resultado]);
 
   // Quando o último dado para: mostra o total e guarda no histórico
   useEffect(() => {
