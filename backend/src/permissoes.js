@@ -233,6 +233,16 @@ export function combateDoJogador(corpo, atual, minhas = new Set()) {
     const soma = novas.reduce((s, e) => s + ([1, 2, 3].includes(e.dados?.ruido) ? e.dados.ruido : 0), 0);
     const atual = numeroEntre(antes.furtivo.ruido, 0, 3) ?? 0;
     dados.furtivo = { ...antes.furtivo, ruido: Math.min(3, atual + soma) };
+    // Isca sonora: o agente aponta uma casa livre da planta (a última linha válida vale)
+    const mapa = antes.furtivo.mapa;
+    const pontos = novas.map((e) => e.dados?.isca).filter((i) => i && mapa);
+    for (const i of pontos) {
+      const x = Number(i.x);
+      const y = Number(i.y);
+      if (Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < mapa.l && y < mapa.a && !(mapa.paredes ?? []).includes(`${x},${y}`)) {
+        dados.furtivo.isca = { x, y };
+      }
+    }
   }
   if (!vieram.has(dados.vez) && !deAntes.has(dados.vez)) dados.vez = antes.vez ?? null;
   return { dados: JSON.stringify(dados) };

@@ -58,3 +58,7 @@
 .cone { fill: rgba(214, 69, 61, 0.2); pointer-events: none; }
 .mira { stroke: #ff8b84; stroke-width: 4; stroke-linecap: round; pointer-events: none; }
 .seta { fill: rgba(232, 200, 120, 0.55); cursor: pointer; &[data-atual] { fill: #e8c878; } }
+
+.isca { pointer-events: none; fill: none; stroke: #e8c878; stroke-width: 2; animation: ondaIsca 1.6s ease-out infinite; }
+@keyframes ondaIsca { 0% { opacity: 1; } 100% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .isca { animation: none; } }

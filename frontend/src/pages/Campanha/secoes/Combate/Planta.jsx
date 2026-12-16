@@ -16,7 +16,7 @@ const CAMPO = { parede: 'paredes', porta: 'portas', esconderijo: 'esconderijos' 
  * pelas casas em destaque (alcance) quando escolhe Mover.
  * alcance: Map de chave -> passos, ou null. onCelula(x, y): toque numa casa em destaque.
  */
-export default function Planta({ mapa, participantes, mestre, selecionado, alcance, caido = () => false, onCelula, onMapa, onMoverFicha, onGirar, onEscolher }) {
+export default function Planta({ isca, mapa, participantes, mestre, selecionado, alcance, caido = () => false, onCelula, onMapa, onMoverFicha, onGirar, onEscolher }) {
   const svg = useRef(null);
   const [ferramenta, setFerramenta] = useState(null);
   const [pintando, setPintando] = useState(false);
@@ -105,6 +105,12 @@ export default function Planta({ mapa, participantes, mestre, selecionado, alcan
         {mapa.esconderijos.map((k) => { const [x, y] = k.split(',').map(Number); return <rect key={k} x={x * CASA + 6} y={y * CASA + 6} width={CASA - 12} height={CASA - 12} className={styles.esconderijo} rx="3" />; })}
         {mapa.portas.map((k) => { const [x, y] = k.split(',').map(Number); return <rect key={k} x={x * CASA + 4} y={y * CASA + 14} width={CASA - 8} height={12} className={styles.porta} />; })}
         {mapa.paredes.map((k) => { const [x, y] = k.split(',').map(Number); return <rect key={k} x={x * CASA} y={y * CASA} width={CASA} height={CASA} className={styles.parede} />; })}
+        {isca && (
+          <g transform={`translate(${isca.x * CASA + CASA / 2} ${isca.y * CASA + CASA / 2})`} className={styles.isca}>
+            <circle r={CASA / 2 - 6} />
+            <circle r={CASA / 2 - 14} />
+          </g>
+        )}
         {guardas.map((g) => [...campoDeVisao(mapa, g.pos, g.olhar)].map((k) => {
           const [x, y] = k.split(',').map(Number);
           return <rect key={`${g.id}-${k}`} x={x * CASA} y={y * CASA} width={CASA} height={CASA} className={styles.cone} />;

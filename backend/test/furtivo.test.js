@@ -129,4 +129,22 @@ describe('furtividade: planta em grade', () => {
   it('o mestre move qualquer um para qualquer lugar', async () => {
     assert.deepEqual((await mover('g1', { x: 12, y: 2 }, mestre.token)).pos, { x: 12, y: 2 });
   });
+
+  it('a isca sonora do jogador vira um ponto na planta, só em casa livre', async () => {
+    const mandar = async (isca) => {
+      const d = await doBanco();
+      const linha = { id: `l${Math.random()}`, tipo: 'acao', texto: 'isca', dados: { isca } };
+      await t.api('PUT', `/combates/${combate}`, jogador.token, { dados: JSON.stringify({ ...d, log: [...(d.log ?? []), linha] }) });
+      return (await doBanco()).furtivo.isca;
+    };
+    assert.deepEqual(await mandar({ x: 6, y: 4 }), { x: 6, y: 4 });
+    assert.deepEqual(await mandar({ x: 3, y: 3 }), { x: 6, y: 4 });    // parede
+    assert.deepEqual(await mandar({ x: 40, y: 4 }), { x: 6, y: 4 });   // fora da planta
+  });
+
+  it('o jogador não põe a isca direto no medidor', async () => {
+    const d = await doBanco();
+    await t.api('PUT', `/combates/${combate}`, jogador.token, { dados: JSON.stringify({ ...d, furtivo: { ...d.furtivo, isca: { x: 0, y: 0 } } }) });
+    assert.deepEqual((await doBanco()).furtivo.isca, { x: 6, y: 4 });
+  });
 });

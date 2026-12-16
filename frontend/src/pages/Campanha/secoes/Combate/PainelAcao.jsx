@@ -642,9 +642,10 @@ function EsperaDaReacao({ chave, nome, esquiva, bloqueio, onResponder, onCancela
 /* ---------- Atacar ---------- */
 function AbaAtaque({
   ator, participantes, fichas, livro, rodada, base, mestre, alvoIds, setAlvoIds, aplicar, mudarRecursos, onFechar, escolha,
-  pedidoReacao, noCampo,
+  pedidoReacao, noCampo, emboscada,
 }) {
   const dadosDoAtor = useDadosDoAtor();
+  const furtivoNoGolpe = useRef(false);   // decidido na hora do ataque (o agente sai do esconderijo ao atacar)
   // O resultado aparece em cima da carta do alvo, no campo (sem a janela de dados cobrindo)
   const campo = noCampo ?? { mostrar: () => {} };
   // O dano que vem sozinho depois do acerto só sai se este ataque ainda vale (painel aberto, resultado não virado)
@@ -729,6 +730,7 @@ function AbaAtaque({
    */
   async function rolarAtaque(tipo = reacao, doPedido = false, semResposta = false) {
     if (!ataque || !alvo) return;
+    furtivoNoGolpe.current = Boolean(emboscada?.(alvo));
     if (doPedido) {
       if (!esperando) return;
       setEsperando(null);
@@ -795,7 +797,8 @@ function AbaAtaque({
     const chave = opcoes?.chave ?? novoId();
     const mult = critico ? ataque.critico?.mult ?? 2 : 1;
     setDano({ rolando: true });
-    const rolagem = await dadosDoAtor.danos(ataque.partes, mult, { titulo: `Dano de ${ataque.nome}`, alvoId: alvo.id });
+    const partesDoGolpe = furtivoNoGolpe.current ? [...ataque.partes, { formula: '2d6', rotulo: 'furtivo' }] : ataque.partes;
+    const rolagem = await dadosDoAtor.danos(partesDoGolpe, mult, { titulo: `Dano de ${ataque.nome}${furtivoNoGolpe.current ? ' (furtivo)' : ''}`, alvoId: alvo.id });
     if (!rolagem) { setDano(null); return; }   // desistiu no físico: fica o botão "Rolar dano"
     const calculo = calcularDano(rolagem.partes, defesasContraDano(baseAlvo), {
       rdExtra: reacaoUsada === 'bloqueio' && reacoes.bloqueio && ataque.corpo !== false ? reacoes.bloqueio.rd : 0,
