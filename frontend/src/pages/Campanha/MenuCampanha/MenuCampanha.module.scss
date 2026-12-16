@@ -265,6 +265,55 @@
   color: var(--texto-suave);
 }
 
+// Itens que são botões (ex.: Música) e não links
+button.item {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+// Ponto aceso: há música no ar neste aparelho
+.noAr {
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--tinta);
+  box-shadow: 0 0 6px var(--tinta);
+  animation: piscar 1.6s ease-in-out infinite;
+}
+@keyframes piscar { 50% { opacity: 0.35; } }
+
+// Meus dados em duas abas (Virtual | Físico): a ativa ganha o traço embaixo
+.abas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--tinta-linha);
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 4px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    background: none;
+    color: var(--texto-suave);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+
+    &:hover { color: var(--texto); }
+    &[aria-selected='true'] { border-bottom-color: var(--tinta); color: var(--tinta); font-weight: 600; }
+  }
+}
+
 // Meus dados (Virtual / Físico), no alto da lista
 .dados {
   display: grid;

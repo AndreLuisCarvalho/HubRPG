@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { ChaveDosDados } from '../../../components/Dados/CaixaDeDados';
 import { IconeFisico, IconeVirtual } from '../../../components/Dados/IconesDosDados';
 import { useModoDosDados } from '../../../components/Dados/modoDosDados';
+import { spotifyLigado } from '../../../musica/spotify';
+import { EVENTO_ESTADO, EVENTO_PAINEL } from '../MusicaAmbiente';
 import styles from './MenuCampanha.module.scss';
 
 // O mesmo critério do mixin "celular" do SCSS: lá o menu é a barra do topo e não recolhe
@@ -67,6 +68,14 @@ export default function MenuCampanha({ campanha }) {
   // Como esta tela rola os dados (ficha e combate): no app ou na mesa de verdade
   const modoDosDados = useModoDosDados();
   const maoNaMesa = Boolean(modoDosDados.fisico);
+  // Música: o item do menu abre o painel; o ponto aceso mostra que há música no ar neste aparelho
+  const [musicaNoAr, setMusicaNoAr] = useState(false);
+  useEffect(() => {
+    const ouvir = (e) => setMusicaNoAr(Boolean(e.detail?.noAr));
+    window.addEventListener(EVENTO_ESTADO, ouvir);
+    return () => window.removeEventListener(EVENTO_ESTADO, ouvir);
+  }, []);
+  const temMusica = mestre || spotifyLigado;
 
   function alternarRecolhido() {
     const novo = !recolhidoSalvo;
@@ -136,7 +145,14 @@ export default function MenuCampanha({ campanha }) {
           ) : (
             <>
               <span className={styles.rotuloGrupo}>Meus dados</span>
-              <ChaveDosDados rotulo="Meus dados" fisico={maoNaMesa} onMudar={modoDosDados.escolher} grande titulo="Como você rola: no app (Virtual) ou na mesa de verdade, tocando cada dado (Físico)" />
+              <div className={styles.abas} role="tablist" aria-label="Meus dados" title="Como você rola: no app (Virtual) ou na mesa de verdade, tocando cada dado (Físico)">
+                <button type="button" role="tab" aria-selected={!maoNaMesa} onClick={() => modoDosDados.escolher(false)}>
+                  <IconeVirtual tamanho={16} /> Virtual
+                </button>
+                <button type="button" role="tab" aria-selected={maoNaMesa} onClick={() => modoDosDados.escolher(true)}>
+                  <IconeFisico tamanho={16} /> Físico
+                </button>
+              </div>
             </>
           )}
         </div>
@@ -161,6 +177,21 @@ export default function MenuCampanha({ campanha }) {
                 {item.emBreve && <span className={styles.emBreve}>breve</span>}
               </NavLink>
             ))}
+
+            {/* Música: no fim da Mesa; abre o painel (não é uma página) */}
+            {grupo.titulo === 'Mesa' && temMusica && (
+              <button
+                type="button"
+                className={styles.item}
+                onClick={() => { window.dispatchEvent(new CustomEvent(EVENTO_PAINEL)); setAberto(false); }}
+                title={recolhido ? 'Música' : undefined}
+                aria-label={recolhido ? 'Música' : undefined}
+              >
+                <span className={styles.icone} aria-hidden="true">♪</span>
+                <span className={styles.rotulo}>Música</span>
+                {musicaNoAr && <span className={styles.noAr} aria-label="tocando" />}
+              </button>
+            )}
           </div>
         ))}
       </div>
