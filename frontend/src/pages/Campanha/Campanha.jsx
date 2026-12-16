@@ -16,6 +16,7 @@ import { definirPapel } from './visao';
 import { anotarRegrasMedo } from '../../sistemas/ordemParanormal/medo';
 import AvisosTempoReal from './AvisosTempoReal';
 import SomParaTodos from './SomParaTodos';
+import MusicaAmbiente from './MusicaAmbiente';
 import ImagemParaTodos from './ImagemParaTodos';
 import PenalidadesDePuzzle from './PenalidadesDePuzzle';
 import LimiteDeErro from '../../components/LimiteDeErro/LimiteDeErro';
@@ -124,6 +125,7 @@ export default function Campanha() {
         </ImagemParaTodos>
         <LimiteDeErro silencioso reiniciarEm={pathname}><AvisosTempoReal campanha={campanha} onAtualizar={setCampanha} /></LimiteDeErro>
         <LimiteDeErro silencioso reiniciarEm={pathname}><SomParaTodos campanha={campanha} /></LimiteDeErro>
+        <LimiteDeErro silencioso reiniciarEm={pathname}><MusicaAmbiente campanha={campanha} /></LimiteDeErro>
         <LimiteDeErro silencioso reiniciarEm={pathname}><PenalidadesDePuzzle campanha={campanha} /></LimiteDeErro>
       </div>
   );

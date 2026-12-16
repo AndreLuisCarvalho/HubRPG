@@ -1,5 +1,6 @@
-import { lazy, Suspense } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { voltandoDoSpotify, voltarDoSpotify } from './musica/spotify';
 import Controle from './controle/Controle';
 import { Confirmacoes } from './components/Confirmar/Confirmar';
 import LimiteDeErro from './components/LimiteDeErro/LimiteDeErro';
@@ -10,6 +11,12 @@ const Campanha = lazy(() => import('./pages/Campanha/Campanha'));
 
 export default function App() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  // Voltou do login do Spotify (?code=…): guarda o token e volta para a tela de onde saiu
+  useEffect(() => {
+    if (!voltandoDoSpotify()) return;
+    voltarDoSpotify().catch(() => null).then((volta) => navigate(volta || '/', { replace: true }));
+  }, [navigate]);
   return (
     <Suspense fallback={null}>
       {/* Controle de videogame (ex.: Switch com Android): só liga quando um controle aparece */}
