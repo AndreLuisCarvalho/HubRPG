@@ -12,6 +12,7 @@ import { ETAPAS_CAMPANHA } from './campanhaRoteiro';
 import RoteiroCampanha from './RoteiroCampanha';
 import ModoMesa from './ModoMesa';
 import TextoDaMissao from './TextoDaMissao';
+import QuadroDaMissao from './QuadroDaMissao';
 import { LISTA_MODELOS, missaoDoModelo } from './modelos';
 import { sortear } from './ideias';
 import styles from './Roteiro.module.scss';
@@ -285,12 +286,15 @@ function EditorDaMissao({ campanha, missao, apoio, etapa, onEtapa, onSalva, onFe
 
       <div className={styles.modos} role="radiogroup" aria-label="Como editar a missão">
         <button type="button" role="radio" aria-checked={modo === 'texto'} onClick={() => setModo('texto')}>Texto</button>
+        <button type="button" role="radio" aria-checked={modo === 'quadro'} onClick={() => setModo('quadro')}>Quadro</button>
         <button type="button" role="radio" aria-checked={modo === 'etapas'} onClick={() => setModo('etapas')}>Etapas</button>
       </div>
 
       {modo === 'texto' && (
         <TextoDaMissao valor={d.texto} onMudar={(texto) => mudar((x) => ({ ...x, texto }))} apoio={apoio} />
       )}
+
+      {modo === 'quadro' && <QuadroDaMissao d={d} mudar={mudar} apoio={apoio} campanha={campanha} />}
 
       {/* Passo a passo */}
       {modo === 'etapas' && (<>
