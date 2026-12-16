@@ -17,7 +17,7 @@ import { nomeDaPericia, semPedido } from './resistenciaDoMestre';
 import EscolherFundoDoCombate from './EscolherFundoDoCombate';
 import { cenarioDe } from './cenarios';
 import { pagar, podePagar, semAcoes } from './economia';
-import { BarraDoAgente, MedidorDeRuido } from './Furtividade';
+import { BarraDoAgente, MedidorDeRuido, VigiaDosGuardas } from './Furtividade';
 import Planta from './Planta';
 import { alcancavel, criarPlanta, ehFurtivo, ligarFurtivo, mudarRuido, ruidoDoAtaque, temSilenciador } from './ruido';
 import { pedidoVivo } from './reacao';
@@ -655,6 +655,7 @@ export default function Arena({
     ? alcancavel(mapa, ator.pos, movendo === 'correr' ? 6 : 3, participantes.filter((p) => p.id !== ator.id && p.pos).map((p) => p.pos))
     : null;
   const mudarMapa = (novo) => salvar({ ...ultimosDados.current, furtivo: { ...ultimosDados.current.furtivo, mapa: novo } });
+  const girarGuarda = (id, olhar) => salvar({ ...ultimosDados.current, participantes: ultimosDados.current.participantes.map((p) => (p.id === id ? { ...p, olhar } : p)) });
   const levarFicha = (id, x, y) => salvar({ ...ultimosDados.current, participantes: ultimosDados.current.participantes.map((p) => (p.id === id ? { ...p, pos: { x, y } } : p)) });
   function tocarCasa(x, y) {
     moverRef.current?.({ x, y });
@@ -946,6 +947,9 @@ export default function Arena({
             onAbrirCombate={abrirCombateAberto}
             onDescobrir={descobrir}
           />
+          {mestre && mapa && andamento && (
+            <VigiaDosGuardas dados={dados} participantes={vistos} fichas={fichas} livro={livro} aplicar={aplicar} caido={(p) => estaCaido(p)} />
+          )}
           {andamento && naVez && agindo && ator.lado === 'agentes' && (
             <BarraDoAgente dados={dados} ator={ator} fichas={fichas} livro={livro} aplicar={aplicar} temPlanta={Boolean(mapa)} movendo={movendo} onMirar={setMovendo} moverRef={moverRef} />
           )}
@@ -1002,6 +1006,8 @@ export default function Arena({
             onCelula={tocarCasa}
             onMapa={mudarMapa}
             onMoverFicha={levarFicha}
+            onGirar={girarGuarda}
+            caido={(p) => p.ver != null && p.lado === 'ameacas' && estaCaido(p)}
             onEscolher={(p) => mestre && setFichaSel(p.id)}
           />
         ) : (
