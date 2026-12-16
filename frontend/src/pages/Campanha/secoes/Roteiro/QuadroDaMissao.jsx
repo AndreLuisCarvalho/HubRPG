@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { chaveDeMencao, mencoesDoTexto, opcoesDeMencao } from './mencoes';
 import { novoId } from './missao';
@@ -38,6 +38,18 @@ export default function QuadroDaMissao({ d, mudar, apoio, campanha }) {
   const [aberto, setAberto] = useState(null);       // chave do cartão com o resumo aberto
   const [fio, setFio] = useState(null);             // id do fio selecionado
   const mesa = useRef(null);
+  const rolagem = useRef(null);
+  // Quantos cartões cabem lado a lado na parte visível (a grade nova não passa da borda direita)
+  const [colunas, setColunas] = useState(5);
+  useEffect(() => {
+    const el = rolagem.current;
+    if (!el) return undefined;
+    const medir = () => setColunas(Math.max(1, Math.floor((el.clientWidth - 30) / (LARGURA + 40))));
+    medir();
+    const obs = new ResizeObserver(medir);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   const opcoes = useMemo(() => opcoesDeMencao(apoio), [apoio]);
   const porChave = useMemo(() => new Map(opcoes.map((o) => [chaveDeMencao(o.tipo, o.id), o])), [opcoes]);
@@ -58,11 +70,11 @@ export default function QuadroDaMissao({ d, mudar, apoio, campanha }) {
     for (const c of cartoes) {
       const p = quadro.pos[c.chave];
       if (p) { r[c.chave] = p; continue; }
-      r[c.chave] = { x: 30 + (n % 5) * (LARGURA + 40), y: 30 + Math.floor(n / 5) * (ALTURA + 50) };
+      r[c.chave] = { x: 30 + (n % colunas) * (LARGURA + 40), y: 30 + Math.floor(n / colunas) * (ALTURA + 50) };
       n += 1;
     }
     return r;
-  }, [cartoes, quadro.pos]);
+  }, [cartoes, quadro.pos, colunas]);
 
   const onde = (chave) => (arrasto?.chave === chave ? arrasto : lugares[chave]);
   const centro = (chave) => { const p = onde(chave); return p && { x: p.x + LARGURA / 2, y: p.y + ALTURA / 2 }; };
@@ -182,7 +194,7 @@ export default function QuadroDaMissao({ d, mudar, apoio, campanha }) {
         </div>
       )}
 
-      <div className={styles.rolagem}>
+      <div ref={rolagem} className={styles.rolagem}>
         <div ref={mesa} className={styles.mesa} style={{ width: TAMANHO.l, height: TAMANHO.a }} onPointerMove={(e) => { moverArrasto(e); moverFio(e); }}>
           <svg className={styles.fios} width={TAMANHO.l} height={TAMANHO.a} aria-hidden="true">
             {fiosVisiveis.map((f) => {
