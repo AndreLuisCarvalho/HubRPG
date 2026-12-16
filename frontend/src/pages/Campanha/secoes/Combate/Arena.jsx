@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ligarSom, somLigado, tocar } from '../../../../sons/efeitos';
+import { useEfeitosDoCombate } from '../../../../sons/useEfeitosDoCombate';
 import Modal from '../../../../components/Modal/Modal';
 import { definirContagem } from '../../../../sistemas/ordemParanormal/regras';
 import AdicionarParticipantes from './AdicionarParticipantes';
@@ -63,6 +65,7 @@ export default function Arena({
   const [escolhendoFundo, setEscolhendoFundo] = useState(false);
   const [atorId, setAtorId] = useState(null);       // quem está na barra de turno (null = o da vez)
   const [inspecionado, setInspecionado] = useState(null);   // ficha rápida aberta no palco
+  const [som, setSom] = useState(somLigado);                // efeitos sonoros deste aparelho
   const [logAberto, setLogAberto] = useState(false);        // gaveta do registro
   const [alturaPainel, setAlturaPainel] = useState(null);   // celular: altura do painel da carta (arrastada)
   const centroRef = useRef(null);
@@ -224,6 +227,8 @@ export default function Arena({
   const desfechoId = desfecho?.id ?? null;
   const [carimboVisto, setCarimboVisto] = useState(desfechoId);
   const carimbo = andamento && desfechoId && desfechoId !== carimboVisto ? desfecho : null;
+  useEffect(() => { if (carimbo) tocar(carimbo.derrota ? 'derrota' : 'vitoria'); }, [carimbo?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEfeitosDoCombate(dados.log, mestre);
   const caixaAberta = useRef(desfechoId);
   useEffect(() => {
     if (!mestre || !andamento || !desfechoId || caixaAberta.current === desfechoId) return undefined;
@@ -901,6 +906,16 @@ export default function Arena({
             titulo="Como você rola: no app (Virtual) ou na mesa de verdade, tocando cada dado (Físico)"
           />
           {chaveVisao}
+          <button
+            type="button"
+            className={estilo.textual}
+            role="switch"
+            aria-checked={som}
+            onClick={() => { const v = !som; setSom(v); ligarSom(v); if (v) tocar('turno'); }}
+            title="Efeitos sonoros deste aparelho"
+          >
+            Som
+          </button>
           {mestre && (
             <button
               type="button"
