@@ -34,33 +34,59 @@ $ouro: #d9a54a;
 
 .grade {
   display: grid;
-  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
   min-height: 0;
-
-  // Celular: ou a lista, ou a missão aberta
-  @include celular {
-    grid-template-columns: minmax(0, 1fr);
-
-    &[data-aberta] .lista { display: none; }
-    &:not([data-aberta]) .semMissao { display: none; }
-  }
 }
 
 /* ---------- Lista ---------- */
 .lista {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 10px;
-  min-height: 0;
-  overflow-y: auto;
+  min-width: 0;
 
-  ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  @include celular {
+    flex-wrap: wrap;
+    .abas { flex: 1 0 100%; }
+    .nova { flex: 1 0 100%; > input { flex: 1; width: auto; } }
+  }
+
+  // As missões como abas, numa linha que rola de lado se forem muitas
+  .abas {
+    display: flex;
+    flex: 1;
+    gap: 6px;
+    min-width: 0;
+    overflow-x: auto;
+    padding-bottom: 2px;
+
+    button {
+      flex: 0 0 auto;
+      max-width: 220px;
+      min-height: 40px;
+      padding: 0 14px;
+      border: 1px solid var(--borda);
+      border-radius: 4px;
+      background: var(--superficie);
+      color: var(--texto-suave);
+      @include fonte-titulo;
+      font-size: 1rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+
+      &:hover { color: var(--texto); }
+      &[aria-selected='true'] { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 14%, var(--superficie)); color: var(--texto); }
+    }
+  }
 }
 
 .nova {
   display: flex;
-  flex-wrap: wrap;
+  flex: 0 0 auto;
   gap: 6px;
 
   // Começar em branco ou de um modelo: pílulas (sem lista suspensa, que a coluna cortaria)
@@ -87,7 +113,7 @@ $ouro: #d9a54a;
   .dicaModelo { flex: 1 0 100%; font-size: 0.72rem; color: var(--texto-suave); }
 
   > input {
-    flex: 1;
+    width: 150px;
     min-width: 0;
     padding: 8px 10px;
     border: 1px solid var(--borda);
@@ -176,19 +202,6 @@ $ouro: #d9a54a;
   display: flex;
   align-items: flex-start;
   gap: 10px;
-}
-
-.voltar {
-  display: none;
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--borda);
-  border-radius: 3px;
-  background: none;
-  color: var(--texto);
-  cursor: pointer;
-
-  @include celular { display: grid; place-items: center; flex: 0 0 auto; }
 }
 
 .nomes { display: grid; flex: 1; gap: 2px; min-width: 0; }

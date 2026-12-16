@@ -46,7 +46,8 @@ export default function Roteiro({ campanha }) {
   if (erro && !missoes) return <p className="erro">{erro}</p>;
   if (!missoes) return <p className={styles.carregando}>Carregando…</p>;
 
-  const aberta = missoes.find((m) => m.id === Number(busca.get('missao'))) ?? null;
+  // Sem missão escolhida na URL, abre a primeira (as missões ficam em abas no topo)
+  const aberta = missoes.find((m) => m.id === Number(busca.get('missao'))) ?? missoes[0] ?? null;
   const abrir = (id) => setBusca(id ? { missao: String(id) } : {}, { replace: true });
 
   async function criar(e) {
@@ -103,27 +104,22 @@ export default function Roteiro({ campanha }) {
       {erro && <p className="erro">{erro}</p>}
 
       <div className={styles.grade} data-aberta={aberta ? true : undefined}>
-        {/* ---------- Lista: a campanha (fixa no topo) e as missões ---------- */}
-        <aside className={styles.lista} aria-label="Missões">
+        {/* ---------- As missões em abas no topo, e o campo para criar uma nova ---------- */}
+        <div className={styles.lista}>
+          {missoes.length > 0 && (
+            <div className={styles.abas} role="tablist" aria-label="Missões">
+              {missoes.map((m) => (
+                <button key={m.id} type="button" role="tab" aria-selected={aberta?.id === m.id} title={m.nome} onClick={() => abrir(m.id)}>
+                  {m.nome}
+                </button>
+              ))}
+            </div>
+          )}
           <form className={styles.nova} onSubmit={criar}>
-            <input value={nova} onChange={(e) => setNova(e.target.value)} placeholder="Nome da nova missão" maxLength={80} aria-label="Nome da nova missão" />
+            <input value={nova} onChange={(e) => setNova(e.target.value)} placeholder={missoes.length ? 'Nova missão' : 'Nome da primeira missão'} maxLength={80} aria-label="Nome da nova missão" />
             <button type="submit" disabled={!nova.trim()}>+ Missão</button>
           </form>
-          {missoes.length === 0 && <p className={styles.vazio}>Nenhuma missão ainda. Dê um nome para começar.</p>}
-          <ul>
-            {missoes.map((m) => {
-              const d = dadosCompletos(m.dados);
-              return (
-                <li key={m.id}>
-                  <button type="button" className={styles.cartao} aria-current={aberta?.id === m.id || undefined} onClick={() => abrir(m.id)}>
-                    <b>{m.nome}</b>
-                    {d.resumo && <small>{d.resumo}</small>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </aside>
+        </div>
 
         {/* ---------- A campanha ou a missão aberta ---------- */}
         {aberta ? (
@@ -133,14 +129,13 @@ export default function Roteiro({ campanha }) {
             missao={aberta}
             apoio={apoio}
             onSalva={trocar}
-            onFechar={() => abrir(null)}
             onJogar={() => setBusca({ missao: String(aberta.id), mesa: '1' }, { replace: true })}
             onExcluir={() => excluir(aberta)}
             onErro={setErro}
           />
         ) : (
           <div className={styles.semMissao}>
-            <p>Escolha uma missão na lista ou crie uma nova.</p>
+            <p>Nenhuma missão ainda. Dê um nome ali em cima para começar.</p>
           </div>
         )}
       </div>
@@ -150,7 +145,7 @@ export default function Roteiro({ campanha }) {
 
 /* ====================================================================== */
 
-function EditorDaMissao({ campanha, missao, apoio, onSalva, onFechar, onJogar, onExcluir, onErro }) {
+function EditorDaMissao({ campanha, missao, apoio, onSalva, onJogar, onExcluir, onErro }) {
   const [nome, setNome] = useState(missao.nome);
   const [d, setD] = useState(() => dadosCompletos(missao.dados));
   const temporizador = useRef(null);
@@ -184,7 +179,6 @@ function EditorDaMissao({ campanha, missao, apoio, onSalva, onFechar, onJogar, o
   return (
     <div className={styles.editor}>
       <header className={styles.editorTopo}>
-        <button type="button" className={styles.voltar} onClick={onFechar} aria-label="Voltar para a lista">←</button>
         <div className={styles.nomes}>
           <input className={styles.nome} value={nome} onChange={(e) => renomear(e.target.value)} aria-label="Nome da missão" maxLength={80} />
           <div className={styles.resumoLinha}>
