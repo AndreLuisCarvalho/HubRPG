@@ -613,3 +613,12 @@ $ouro: #d9a54a;
 }
 
 .tudoCerto { font-size: 0.85rem; color: #6fcf97; }
+
+.modos {
+  display: inline-flex; gap: 0.25rem; padding: 0.2rem; border-radius: 10px; border: 1px solid var(--borda); align-self: flex-start;
+
+  button {
+    min-height: 40px; padding: 0 1rem; border: 0; border-radius: 8px; background: transparent; color: var(--texto-suave); font: inherit; cursor: pointer;
+    &[aria-checked='true'] { background: color-mix(in srgb, var(--cor) 22%, transparent); color: var(--texto); }
+  }
+}

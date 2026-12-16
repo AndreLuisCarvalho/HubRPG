@@ -11,6 +11,7 @@ import {
 import { ETAPAS_CAMPANHA } from './campanhaRoteiro';
 import RoteiroCampanha from './RoteiroCampanha';
 import ModoMesa from './ModoMesa';
+import TextoDaMissao from './TextoDaMissao';
 import { LISTA_MODELOS, missaoDoModelo } from './modelos';
 import { sortear } from './ideias';
 import styles from './Roteiro.module.scss';
@@ -24,7 +25,7 @@ import { confirmar } from '../../../../components/Confirmar/Confirmar';
 export default function Roteiro({ campanha }) {
   const mestre = campanha.papel === 'mestre';
   const [missoes, setMissoes] = useState(null);
-  const [apoio, setApoio] = useState({ fichas: [], mapas: [], sessoes: [] });
+  const [apoio, setApoio] = useState({ fichas: [], mapas: [], sessoes: [], itens: [], puzzles: [] });
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useSearchParams();
   const [nova, setNova] = useState('');
@@ -38,11 +39,13 @@ export default function Roteiro({ campanha }) {
       api.listarFichas(campanha.id),
       api.listarMapas(campanha.id).catch(() => []),
       api.listarSessoes(campanha.id).catch(() => []),
+      api.listarItens(campanha.id).catch(() => []),
+      api.listarPuzzles(campanha.id).catch(() => []),
     ])
-      .then(([m, fichas, mapas, sessoes]) => {
+      .then(([m, fichas, mapas, sessoes, itens, puzzles]) => {
         if (!efeito.ativo) return;
         setMissoes(m);
-        setApoio({ fichas, mapas, sessoes });
+        setApoio({ fichas, mapas, sessoes, itens, puzzles });
       })
       .catch((e) => efeito.ativo && setErro(e.message));
     return () => { efeito.ativo = false; };
@@ -233,6 +236,7 @@ function EditorDaMissao({ campanha, missao, apoio, etapa, onEtapa, onSalva, onFe
   });
   const renomear = (valor) => { setNome(valor); agendar(valor, d); };
 
+  const [modo, setModo] = useState(() => (dadosCompletos(missao.dados).texto ? 'texto' : 'etapas'));
   const feitas = etapasFeitas(d);
   const faltas = pendencias(d);
   const i = ETAPAS.findIndex((e) => e.id === etapa);
@@ -279,7 +283,17 @@ function EditorDaMissao({ campanha, missao, apoio, etapa, onEtapa, onSalva, onFe
         </div>
       )}
 
+      <div className={styles.modos} role="radiogroup" aria-label="Como editar a missão">
+        <button type="button" role="radio" aria-checked={modo === 'texto'} onClick={() => setModo('texto')}>Texto</button>
+        <button type="button" role="radio" aria-checked={modo === 'etapas'} onClick={() => setModo('etapas')}>Etapas</button>
+      </div>
+
+      {modo === 'texto' && (
+        <TextoDaMissao valor={d.texto} onMudar={(texto) => mudar((x) => ({ ...x, texto }))} apoio={apoio} />
+      )}
+
       {/* Passo a passo */}
+      {modo === 'etapas' && (<>
       <ol className={styles.passos}>
         {ETAPAS.map((e, n) => (
           <li key={e.id}>
@@ -327,6 +341,7 @@ function EditorDaMissao({ campanha, missao, apoio, etapa, onEtapa, onSalva, onFe
           </ul>
         </aside>
       </div>
+      </>)}
     </div>
   );
 }
