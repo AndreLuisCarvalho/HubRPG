@@ -1,17 +1,17 @@
-.quadro { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.quadro { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 .barra {
-  display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
-  > span { font-size: 0.8rem; color: var(--texto-suave); }
-  small { flex: 1 0 100%; font-size: 0.75rem; color: var(--texto-suave); }
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid var(--borda); border-radius: 3px;
+  > span { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-suave); margin-right: 4px; }
+  small { flex: 1 0 100%; margin-top: 2px; font-size: 0.78rem; line-height: 1.45; color: var(--texto-suave); }
   button {
-    min-height: 40px; padding: 0 0.8rem; border-radius: 8px; border: 1px solid var(--borda); background: transparent;
-    color: var(--texto); font: inherit; font-size: 0.85rem; cursor: pointer;
-    &:hover { border-color: var(--cor); }
+    min-height: 40px; padding: 7px 14px; border-radius: 3px; border: 1px dashed var(--borda); background: none;
+    color: var(--texto-suave); font: inherit; font-size: 0.82rem; cursor: pointer;
+    &:hover { color: var(--texto); border-color: var(--cor); }
   }
 }
 
-.rolagem { overflow: auto; height: 62vh; min-height: 320px; border-radius: 10px; border: 1px solid var(--borda); background: rgba(0, 0, 0, 0.25); overscroll-behavior: contain; }
+.rolagem { overflow: auto; height: 62vh; min-height: 320px; border-radius: 3px; border: 1px solid var(--borda); background: rgba(0, 0, 0, 0.25); overscroll-behavior: contain; }
 
 .mesa {
   position: relative; touch-action: pan-x pan-y;
@@ -21,11 +21,15 @@
 .vazio { position: absolute; left: 30px; top: 30px; margin: 0; color: var(--texto-suave); font-size: 0.9rem; max-width: 28rem; }
 
 .fios {
-  position: absolute; inset: 0; pointer-events: none;
-  line { stroke: color-mix(in srgb, var(--texto) 45%, transparent); stroke-width: 2; }
-  g[data-ativo] line:not(.grosso) { stroke: var(--cor); }
-  .grosso { stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: pointer; }
-  .provisorio { stroke: var(--cor); stroke-dasharray: 6 5; }
+  position: absolute; inset: 0; pointer-events: none; overflow: visible;
+  path { fill: none; stroke-linecap: round; }
+  // O barbante: um fio grosso e, por cima, um tracejado mais escuro que dá a torção
+  .corda { stroke: #b99a64; stroke-width: 4; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55)); }
+  .torcido { stroke: #6e552c; stroke-width: 4; stroke-dasharray: 2 5; }
+  g[data-ativo] .corda { stroke: #e0bd74; }
+  g[data-ativo] .torcido { stroke: var(--cor); }
+  .grosso { stroke: transparent; stroke-width: 22; pointer-events: stroke; cursor: pointer; }
+  .provisorio { stroke: #b99a64; stroke-width: 3; stroke-dasharray: 2 6; }
   text { fill: var(--texto); font-size: 12px; paint-order: stroke; stroke: rgba(0, 0, 0, 0.8); stroke-width: 4px; }
 }
 
@@ -57,12 +61,16 @@
 }
 
 .painel {
-  display: flex; align-items: flex-end; gap: 0.6rem; flex-wrap: wrap; padding: 0.7rem; border-radius: 10px; border: 1px solid var(--borda);
-  label { flex: 1 1 14rem; display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8rem; color: var(--texto-suave); }
-  input, textarea { padding: 0.5rem; border-radius: 8px; border: 1px solid var(--borda); background: rgba(0, 0, 0, 0.25); color: var(--texto); font: inherit; min-height: 40px; }
+  display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; padding: 14px; border-radius: 3px; border: 1px solid var(--borda);
+  label { flex: 1 1 14rem; display: flex; flex-direction: column; gap: 5px; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-suave); }
+  input, textarea {
+    padding: 8px 10px; border-radius: 3px; border: 1px solid var(--borda); background: rgba(0, 0, 0, 0.25); color: var(--texto);
+    font: inherit; font-size: 0.88rem; letter-spacing: normal; text-transform: none; line-height: 1.45; min-height: 40px;
+    &:focus { border-color: var(--cor); outline: none; }
+  }
   button {
-    min-height: 40px; padding: 0 0.9rem; border-radius: 8px; border: 1px solid var(--borda); background: transparent; color: var(--texto); font: inherit; font-size: 0.85rem; cursor: pointer;
-    &:hover { border-color: var(--cor); }
+    min-height: 40px; padding: 7px 14px; border-radius: 3px; border: 1px solid var(--borda); background: none; color: var(--texto-suave); font: inherit; font-size: 0.82rem; cursor: pointer;
+    &:hover { color: var(--texto); border-color: var(--cor); }
   }
 }
 
