@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../services/api';
 import { useAoMudar } from '../../services/tempoReal';
 import {
-  entrarNoSpotify, ligarPlayer, nomeDoSpotify, sairDoSpotify, spotifyLigado, temConta, tocarUri,
+  entrarNoSpotify, ligarApp, ligarPlayer, nomeDoSpotify, sairDoSpotify, spotifyLigado, temConta, tocarUri,
 } from '../../musica/spotify';
 import styles from './MusicaAmbiente.module.scss';
 
@@ -15,6 +15,8 @@ import styles from './MusicaAmbiente.module.scss';
  */
 const VAZIO = { uri: null, estado: 'parado', versao: 0, pulo: { n: 0, dir: 'proxima' } };
 const CHAVE_VOLUME = 'hubrpg:musica-volume';
+// Celular e tablet: o player do navegador pesa e muitas vezes nem toca; o melhor é controlar o app do Spotify
+const ehAparelhoMovel = () => navigator.maxTouchPoints > 0 && /Android|iPhone|iPad/i.test(navigator.userAgent);
 
 function Icone({ nome }) {
   const caminhos = {
@@ -78,7 +80,7 @@ export default function MusicaAmbiente({ campanha }) {
         } else if (a.estado === 'pausado') {
           await p.pause();
         } else if (a.uri !== antes.uri || antes.estado === 'parado') {
-          await tocarUri(aparelho.current, a.uri);
+          await tocarUri(aparelho.current === 'app' ? null : aparelho.current, a.uri);
         } else if (a.pulo.n !== antes.pulo) {
           await (a.pulo.dir === 'anterior' ? p.previousTrack() : p.nextTrack());
         } else {
@@ -93,18 +95,27 @@ export default function MusicaAmbiente({ campanha }) {
   }, []);
 
   useEffect(() => { if (ouvindo) aplicar(atual); }, [atual, ouvindo, aplicar]);
-  useEffect(() => { player.current?.setVolume(volume); }, [volume]);
+  useEffect(() => {
+    const espera = setTimeout(() => player.current?.setVolume(volume), 300);   // não manda a cada pixel do controle
+    return () => clearTimeout(espera);
+  }, [volume]);
   // Saiu da campanha: desliga o player deste aparelho
   useEffect(() => () => player.current?.disconnect(), []);
 
-  async function ouvir() {
+  // modo: 'app' (controla o app do Spotify do aparelho) ou 'navegador' (player dentro do site)
+  async function ouvir(modo = ehAparelhoMovel() ? 'app' : 'navegador') {
     if (!temConta()) return entrarNoSpotify();   // volta para cá depois do login
     setLigando(true);
     setErro('');
     try {
-      const { player: p, deviceId } = await ligarPlayer({ volume, aoErro: setErro });
-      player.current = p;
-      aparelho.current = deviceId;
+      if (modo === 'app') {
+        player.current = await ligarApp();
+        aparelho.current = 'app';
+      } else {
+        const { player: p, deviceId } = await ligarPlayer({ volume, aoErro: setErro });
+        player.current = p;
+        aparelho.current = deviceId;
+      }
       aplicado.current = { uri: null, estado: 'parado', pulo: atualRef.current.pulo.n };
       setOuvindo(true);
     } catch (e) {
@@ -208,9 +219,13 @@ export default function MusicaAmbiente({ campanha }) {
               {ouvindo ? (
                 <button type="button" className={styles.link} onClick={pararDeOuvir}>Parar de ouvir neste aparelho</button>
               ) : (
-                <button type="button" className={styles.ouvir} onClick={ouvir} disabled={ligando}>
-                  {ligando ? 'Conectando…' : temConta() ? 'Ouvir neste aparelho' : 'Conectar o Spotify e ouvir'}
-                </button>
+                <>
+                  <button type="button" className={styles.ouvir} onClick={() => ouvir('app')} disabled={ligando}>
+                    {ligando ? 'Conectando…' : temConta() ? 'Ouvir no app do Spotify' : 'Conectar o Spotify e ouvir'}
+                  </button>
+                  {temConta() && <button type="button" onClick={() => ouvir('navegador')} disabled={ligando}>Ouvir pelo navegador</button>}
+                  <p className={styles.aviso}>No app: abra o Spotify neste aparelho e toque qualquer música uma vez. Pelo navegador: só em computador.</p>
+                </>
               )}
               {temConta() && <button type="button" className={styles.link} onClick={desconectar}>Desconectar minha conta do Spotify</button>}
               </>
@@ -249,7 +264,7 @@ export default function MusicaAmbiente({ campanha }) {
           <span className={styles.rotulo}>Música</span>
         </button>
       ) : (
-        <button type="button" className={`${styles.botao} ${styles.convite}`} onClick={ouvir} disabled={ligando}>
+        <button type="button" className={`${styles.botao} ${styles.convite}`} onClick={() => ouvir()} disabled={ligando}>
           <Icone nome="nota" />
           <span className={styles.rotulo}>{ligando ? 'Conectando…' : 'Ouvir a música'}</span>
         </button>

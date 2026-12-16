@@ -130,16 +130,50 @@ export async function ligarPlayer({ volume = 0.6, aoMudar, aoErro }) {
   return { player, deviceId };
 }
 
-/** Manda o aparelho tocar uma playlist/álbum/faixa (spotify:…) */
+/** Manda o aparelho tocar uma playlist/álbum/faixa (spotify:…). Sem deviceId: o aparelho ativo do Spotify. */
 export async function tocarUri(deviceId, uri) {
   const corpo = uri.startsWith('spotify:track:') || uri.startsWith('spotify:episode:') ? { uris: [uri] } : { context_uri: uri };
-  const r = await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(deviceId)}`, {
-    method: 'PUT',
-    headers: { Authorization: `Bearer ${await tokenDeAcesso()}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(corpo),
+  await chamar('PUT', 'play', deviceId, corpo);
+}
+
+const ERROS = {
+  401: 'Entre no Spotify de novo',
+  403: 'Controlar o Spotify exige o Premium',
+  404: 'Abra o app do Spotify neste aparelho e toque qualquer música uma vez',
+};
+/** Um comando do Web API do Spotify para o aparelho (deviceId vazio = o aparelho ativo) */
+async function chamar(metodo, comando, deviceId, corpo, consulta = '') {
+  const q = [deviceId && `device_id=${encodeURIComponent(deviceId)}`, consulta].filter(Boolean).join('&');
+  const r = await fetch(`https://api.spotify.com/v1/me/player/${comando}${q ? `?${q}` : ''}`, {
+    method: metodo,
+    headers: { Authorization: `Bearer ${await tokenDeAcesso()}`, ...(corpo ? { 'Content-Type': 'application/json' } : {}) },
+    body: corpo ? JSON.stringify(corpo) : undefined,
   });
-  if (r.status === 403) throw new Error('Tocar aqui exige o Spotify Premium');
-  if (!r.ok && r.status !== 204) throw new Error('O Spotify não conseguiu tocar isso');
+  if (r.status === 401) sairDoSpotify();
+  if (!r.ok && r.status !== 204) throw new Error(ERROS[r.status] ?? 'O Spotify não conseguiu fazer isso');
+}
+
+/*
+ * Modo "app do Spotify": em vez do player do navegador (que pesa e não funciona em vários celulares/tablets),
+ * o HubRPG controla o app do Spotify que a pessoa já tem aberto no aparelho (Spotify Connect).
+ * Devolve algo com os mesmos comandos do player do navegador.
+ */
+export async function ligarApp() {
+  const token = await tokenDeAcesso();
+  const r = await fetch('https://api.spotify.com/v1/me/player/devices', { headers: { Authorization: `Bearer ${token}` } });
+  if (r.status === 401) sairDoSpotify();
+  if (r.status === 401 || r.status === 403) throw new Error(ERROS[r.status]);
+  const aparelhos = r.ok ? (await r.json()).devices ?? [] : [];
+  if (!aparelhos.length) throw new Error(ERROS[404]);
+  return {
+    pause: () => chamar('PUT', 'pause'),
+    resume: () => chamar('PUT', 'play'),
+    nextTrack: () => chamar('POST', 'next'),
+    previousTrack: () => chamar('POST', 'previous'),
+    // Alguns aparelhos (celulares) não aceitam volume por aqui: o volume é o do próprio aparelho
+    setVolume: (v) => chamar('PUT', 'volume', null, null, `volume_percent=${Math.round(v * 100)}`).catch(() => {}),
+    disconnect: () => {},
+  };
 }
 
 /** O nome da playlist/álbum, para o mestre não precisar digitar (null se não der) */
