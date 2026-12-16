@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { lerFormula, rolarTeste } from '../../../../components/Dados/formula';
 import { baseDe, comAjuste, periciasDe } from './acoesCombate';
 import { pagar, podePagar } from './economia';
-import { DT_CORRER, DT_ISCA, NIVEIS_DE_RUIDO, escondidosDe, mudarRuido, ruidoDe } from './ruido';
+import { DT_CORRER, DT_ISCA, NIVEIS_DE_RUIDO, agentesNoCampo, emEsconderijo, escondidosDe, mudarRuido, ruidoDe } from './ruido';
 import styles from './Furtividade.module.scss';
 
 const formulaDe = (ator, fichas, livro, id) => {
@@ -159,5 +159,65 @@ export function BarraDoAgente({ dados, ator, fichas, livro, aplicar, temPlanta, 
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Mestre: quem cada guarda enxerga agora. Cada par vira uma linha com "Rolar Percepção" (contra a Furtividade de quem
+ * se escondeu, ou 10; +5 em esconderijo). Se o guarda percebeu, o mestre confirma e o alarme soa (ruído 3).
+ */
+export function VigiaDosGuardas({ dados, participantes, fichas, livro, aplicar, caido }) {
+  const [resultados, setResultados] = useState({});
+  const mapa = dados.furtivo?.mapa;
+  if (!mapa || ruidoDe(dados) >= 3) return null;
+  const agentes = participantes.filter((p) => p.lado === 'agentes' && p.pos);
+  const pares = participantes
+    .filter((g) => g.lado === 'ameacas' && g.pos && g.olhar != null && !caido(g))
+    .flatMap((g) => agentesNoCampo(mapa, g, agentes).map((a) => ({ g, a, id: `${g.id}|${a.id}` })));
+  if (!pares.length) return null;
+
+  const limpar = (id) => setResultados(({ [id]: _tirado, ...resto }) => resto);
+
+  function rolar({ g, a, id }) {
+    const defesa = (a.escondido ?? 10) + (emEsconderijo(mapa, a) ? 5 : 0);
+    const teste = sortear(formulaDe(g, fichas, livro, 'percepcao'));
+    const viu = teste.total >= defesa;
+    setResultados((r) => ({ ...r, [id]: { total: teste.total, defesa, viu } }));
+    aplicar({ entradas: [[`${g.ver.nome} olha para ${a.ver.nome} (Percepção ${teste.total} contra ${defesa}): ${viu ? 'percebeu' : 'não percebeu'}.`, null, 'acao', viu ? 'fracasso' : 'sucesso']] });
+  }
+
+  function soarAlarme({ g, a, id }) {
+    limpar(id);
+    aplicar({
+      entradas: [[`${g.ver.nome} viu ${a.ver.nome}! O alarme soa.`, `${g.ver.nome} viu ${a.ver.nome}! O alarme soa.`, 'sistema', 'fracasso']],
+      mudarDados: (d) => mudarRuido(d, 3),
+    });
+  }
+
+  return (
+    <section className={styles.vigia} aria-label="Guardas que enxergam agentes">
+      {pares.map((par) => {
+        const r = resultados[par.id];
+        return (
+          <div key={par.id} className={styles.par}>
+            <span><b>{par.g.ver.nome}</b> enxerga <b>{par.a.ver.nome}</b>{emEsconderijo(mapa, par.a) ? ' (esconderijo, +5)' : ''}</span>
+            {!r && <button type="button" onClick={() => rolar(par)}>Rolar Percepção</button>}
+            {r && !r.viu && (
+              <>
+                <span className={styles.ok}>Percepção {r.total} contra {r.defesa}: não percebeu</span>
+                <button type="button" onClick={() => limpar(par.id)}>Ok</button>
+              </>
+            )}
+            {r?.viu && (
+              <>
+                <span className={styles.visto}>Percepção {r.total} contra {r.defesa}: percebeu!</span>
+                <button type="button" onClick={() => soarAlarme(par)}>Soar alarme</button>
+                <button type="button" onClick={() => limpar(par.id)}>Ignorar</button>
+              </>
+            )}
+          </div>
+        );
+      })}
+    </section>
   );
 }

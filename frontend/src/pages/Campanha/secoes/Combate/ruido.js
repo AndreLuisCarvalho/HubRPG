@@ -94,3 +94,46 @@ export function alcancavel(mapa, de, max, ocupadas = []) {
   for (const o of ocupa) dist.delete(o);
   return dist;
 }
+
+/* ---------- Visão dos guardas ---------- */
+// participante.olhar: 0 leste, 1 sudeste, 2 sul, 3 sudoeste, 4 oeste, 5 noroeste, 6 norte, 7 nordeste (o y cresce para baixo)
+export const DIRECOES = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+export const ALCANCE_DA_VISAO = 6;
+
+/** Sem parede entre as duas casas (as portas deixam ver) */
+function linhaLivre(mapa, a, b) {
+  const passos = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+  for (let i = 1; i < passos; i++) {
+    const x = Math.round(a.x + ((b.x - a.x) * i) / passos);
+    const y = Math.round(a.y + ((b.y - a.y) * i) / passos);
+    if (ehParede(mapa, x, y)) return false;
+  }
+  return true;
+}
+
+/** As casas que um guarda enxerga: cone de 90° para onde olha, até o alcance, sem atravessar parede */
+export function campoDeVisao(mapa, pos, olhar, alcance = ALCANCE_DA_VISAO) {
+  const vistas = new Set();
+  if (!pos || olhar == null || !DIRECOES[olhar]) return vistas;
+  const centro = Math.atan2(DIRECOES[olhar][1], DIRECOES[olhar][0]);
+  for (let dx = -alcance; dx <= alcance; dx++) {
+    for (let dy = -alcance; dy <= alcance; dy++) {
+      const x = pos.x + dx;
+      const y = pos.y + dy;
+      if ((!dx && !dy) || x < 0 || y < 0 || x >= mapa.l || y >= mapa.a) continue;
+      if (Math.hypot(dx, dy) > alcance + 0.01 || ehParede(mapa, x, y)) continue;
+      let dif = Math.abs(Math.atan2(dy, dx) - centro);
+      if (dif > Math.PI) dif = 2 * Math.PI - dif;
+      if (dif <= Math.PI / 4 + 1e-6 && linhaLivre(mapa, pos, { x, y })) vistas.add(chave(x, y));
+    }
+  }
+  return vistas;
+}
+
+/** Agentes (com pos) que estão no campo de visão do guarda */
+export const agentesNoCampo = (mapa, guarda, agentes) => {
+  const campo = campoDeVisao(mapa, guarda.pos, guarda.olhar);
+  return agentes.filter((a) => a.pos && campo.has(chave(a.pos.x, a.pos.y)));
+};
+
+export const emEsconderijo = (mapa, p) => Boolean(p.pos && mapa.esconderijos.includes(chave(p.pos.x, p.pos.y)));

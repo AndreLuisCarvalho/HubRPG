@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { chave, ehParede } from './ruido';
+import { DIRECOES, campoDeVisao, chave, ehParede } from './ruido';
 import styles from './Planta.module.scss';
 
 const CASA = 40;
@@ -16,7 +16,7 @@ const CAMPO = { parede: 'paredes', porta: 'portas', esconderijo: 'esconderijos' 
  * pelas casas em destaque (alcance) quando escolhe Mover.
  * alcance: Map de chave -> passos, ou null. onCelula(x, y): toque numa casa em destaque.
  */
-export default function Planta({ mapa, participantes, mestre, selecionado, alcance, onCelula, onMapa, onMoverFicha, onEscolher }) {
+export default function Planta({ mapa, participantes, mestre, selecionado, alcance, caido = () => false, onCelula, onMapa, onMoverFicha, onGirar, onEscolher }) {
   const svg = useRef(null);
   const [ferramenta, setFerramenta] = useState(null);
   const [pintando, setPintando] = useState(false);
@@ -70,6 +70,9 @@ export default function Planta({ mapa, participantes, mestre, selecionado, alcan
   }
 
   const fichas = participantes.filter((p) => p.pos && (mestre || !p.oculto));
+  // O campo de visão de cada guarda de pé
+  const guardas = !mestre ? [] : fichas.filter((p) => p.lado === 'ameacas' && p.olhar != null && !caido(p));
+  const escolhida = fichas.find((p) => p.id === selecionado);
   const podeArrastar = (p) => (mestre && !ferramenta) || (!mestre && alcance && p.id === selecionado);
 
   return (
@@ -102,6 +105,10 @@ export default function Planta({ mapa, participantes, mestre, selecionado, alcan
         {mapa.esconderijos.map((k) => { const [x, y] = k.split(',').map(Number); return <rect key={k} x={x * CASA + 6} y={y * CASA + 6} width={CASA - 12} height={CASA - 12} className={styles.esconderijo} rx="3" />; })}
         {mapa.portas.map((k) => { const [x, y] = k.split(',').map(Number); return <rect key={k} x={x * CASA + 4} y={y * CASA + 14} width={CASA - 8} height={12} className={styles.porta} />; })}
         {mapa.paredes.map((k) => { const [x, y] = k.split(',').map(Number); return <rect key={k} x={x * CASA} y={y * CASA} width={CASA} height={CASA} className={styles.parede} />; })}
+        {guardas.map((g) => [...campoDeVisao(mapa, g.pos, g.olhar)].map((k) => {
+          const [x, y] = k.split(',').map(Number);
+          return <rect key={`${g.id}-${k}`} x={x * CASA} y={y * CASA} width={CASA} height={CASA} className={styles.cone} />;
+        }))}
         {fichas.map((p) => (
           <g
             key={p.id}
@@ -118,9 +125,22 @@ export default function Planta({ mapa, participantes, mestre, selecionado, alcan
             }}
           >
             <circle r={CASA / 2 - 4} />
+            {mestre && p.lado === 'ameacas' && p.olhar != null && DIRECOES[p.olhar] && (
+              <line className={styles.mira} x2={DIRECOES[p.olhar][0] * (CASA / 2 - 2)} y2={DIRECOES[p.olhar][1] * (CASA / 2 - 2)} />
+            )}
             <text textAnchor="middle" dy=".35em">{(p.ver?.nome ?? '?').charAt(0).toUpperCase()}</text>
             <title>{p.ver?.nome}</title>
           </g>
+        ))}
+        {mestre && !ferramenta && escolhida?.lado === 'ameacas' && DIRECOES.map(([dx, dy], i) => (
+          <polygon
+            key={i}
+            className={styles.seta}
+            data-atual={escolhida.olhar === i || undefined}
+            points="-6,-6 6,0 -6,6"
+            transform={`translate(${escolhida.pos.x * CASA + CASA / 2 + dx * CASA * 0.78} ${escolhida.pos.y * CASA + CASA / 2 + dy * CASA * 0.78}) rotate(${i * 45})`}
+            onPointerDown={(e) => { e.stopPropagation(); onGirar(escolhida.id, i); }}
+          />
         ))}
       </svg>
     </div>

@@ -99,3 +99,9 @@
   label { display: inline-flex; align-items: center; gap: 6px; }
   p { flex-basis: 100%; margin: 0; opacity: 0.7; }
 }
+
+.par { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0; }
+.ok { color: #8ac98f; }
+.visto { color: #ff8b84; font-weight: 700; }
+
+.vigia { padding: 6px 14px; }
