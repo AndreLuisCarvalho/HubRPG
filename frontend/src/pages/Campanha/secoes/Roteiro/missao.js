@@ -2,6 +2,7 @@
  * Roteiro de uma missão (só o mestre): o passo a passo de uma investigação da Ordem.
  * missao.dados = {
  *   resumo, sessoes: [ids],
+ *   texto:      a missão escrita como um texto só, com menções `[[tipo:id]]` (ver mencoes.js)
  *   gancho:     { texto (para ler na mesa), objetivo, notas },
  *   cenas:      [{ id, nome, descricao, mapaId, fichas: [ids] }],
  *   revelacoes: [{ id, texto }]                         o que os agentes precisam descobrir
@@ -44,6 +45,7 @@ export function dadosCompletos(dados = {}) {
   const { confronto: _antigo, ...resto } = dados;
   return {
     resumo: '',
+    texto: '',
     sessoes: [],
     cenas: [],
     revelacoes: [],

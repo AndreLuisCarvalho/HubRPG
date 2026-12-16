@@ -1,0 +1,174 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { chaveDeMencao, opcoesDeMencao, PADRAO_DE_MENCAO, rotuloDoTipo } from './mencoes';
+import styles from './TextoDaMissao.module.scss';
+
+/**
+ * A missão escrita como um texto só. Digite @ para mencionar um mapa, ficha, item ou puzzle: vira uma etiqueta.
+ * O valor guardado é texto puro, com `[[tipo:id]]` no lugar de cada etiqueta (ver mencoes.js).
+ */
+export default function TextoDaMissao({ valor, onMudar, apoio }) {
+  const opcoes = useMemo(() => opcoesDeMencao(apoio), [apoio]);
+  const nomes = useMemo(() => new Map(opcoes.map((o) => [chaveDeMencao(o.tipo, o.id), o])), [opcoes]);
+  const caixa = useRef(null);
+  const ultimo = useRef(valor);
+  const [busca, setBusca] = useState(null);   // { texto, indice, x, y } quando o menu do @ está aberto
+
+  const filtradas = busca
+    ? opcoes.filter((o) => o.nome.toLowerCase().includes(busca.texto.toLowerCase())).slice(0, 8)
+    : [];
+
+  function etiqueta(tipo, id) {
+    const achada = nomes.get(chaveDeMencao(tipo, id));
+    const el = document.createElement('span');
+    el.contentEditable = 'false';
+    el.dataset.tipo = tipo;
+    el.dataset.id = String(id);
+    el.className = styles.etiqueta;
+    if (!achada) el.dataset.sumiu = 'true';
+    const rotulo = document.createElement('small');
+    rotulo.textContent = rotuloDoTipo(tipo);
+    el.append(rotulo, achada?.nome ?? 'removido');
+    return el;
+  }
+
+  // Texto guardado → conteúdo do editor (só quando o valor vem de fora, nunca a cada tecla)
+  function desenhar(texto) {
+    const raiz = caixa.current;
+    raiz.replaceChildren();
+    let fim = 0;
+    for (const m of texto.matchAll(PADRAO_DE_MENCAO)) {
+      if (m.index > fim) raiz.append(document.createTextNode(texto.slice(fim, m.index)));
+      raiz.append(etiqueta(m[1], m[2]));
+      fim = m.index + m[0].length;
+    }
+    if (fim < texto.length) raiz.append(document.createTextNode(texto.slice(fim)));
+  }
+  useEffect(() => { desenhar(valor); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  // Os nomes chegam depois (carregam do servidor): refaz as etiquetas uma vez
+  useEffect(() => { if (caixa.current && ultimo.current === valor) desenhar(valor); }, [nomes]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Editor → texto guardado
+  function ler() {
+    let saida = '';
+    const ande = (no, primeiro) => {
+      for (const filho of no.childNodes) {
+        if (filho.nodeType === Node.TEXT_NODE) saida += filho.textContent;
+        else if (filho.dataset?.tipo) saida += `[[${filho.dataset.tipo}:${filho.dataset.id}]]`;
+        else if (filho.nodeName === 'BR') saida += '\n';
+        else if (filho.nodeName === 'DIV' || filho.nodeName === 'P') {
+          if (saida && !saida.endsWith('\n')) saida += '\n';
+          ande(filho, false);
+        } else ande(filho, false);
+      }
+      return primeiro;
+    };
+    ande(caixa.current, true);
+    return saida.replace(/ /g, ' ');
+  }
+
+  function aoEditar() {
+    const texto = ler();
+    ultimo.current = texto;
+    onMudar(texto);
+    procurarArroba();
+  }
+
+  // Há um "@algo" logo antes do cursor?
+  function procurarArroba() {
+    const sel = window.getSelection();
+    if (!sel?.rangeCount || !sel.isCollapsed || !caixa.current.contains(sel.anchorNode) || sel.anchorNode.nodeType !== Node.TEXT_NODE) {
+      setBusca(null);
+      return;
+    }
+    const antes = sel.anchorNode.textContent.slice(0, sel.anchorOffset);
+    const achou = /(^|\s)@([^\s@]{0,30})$/.exec(antes);
+    if (!achou) { setBusca(null); return; }
+    const r = sel.getRangeAt(0).cloneRange();
+    const alvo = caixa.current.getBoundingClientRect();
+    const ponto = r.getClientRects()[0] ?? alvo;
+    setBusca({ texto: achou[2], indice: 0, x: Math.max(0, Math.min(ponto.left - alvo.left, alvo.width - 240)), y: ponto.bottom - alvo.top + 4 });
+  }
+
+  function escolher(o) {
+    const sel = window.getSelection();
+    const no = sel.anchorNode;
+    if (!o || no?.nodeType !== Node.TEXT_NODE) return;
+    const antes = no.textContent.slice(0, sel.anchorOffset);
+    const achou = /@([^\s@]{0,30})$/.exec(antes);
+    if (!achou) return;
+    const r = document.createRange();
+    r.setStart(no, sel.anchorOffset - achou[0].length);
+    r.setEnd(no, sel.anchorOffset);
+    r.deleteContents();
+    const el = etiqueta(o.tipo, o.id);
+    const espaco = document.createTextNode(' ');
+    r.insertNode(espaco);
+    r.insertNode(el);
+    const depois = document.createRange();
+    depois.setStartAfter(espaco);
+    depois.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(depois);
+    setBusca(null);
+    aoEditar();
+  }
+
+  function aoTeclar(e) {
+    if (!busca) return;
+    if (e.key === 'Escape') { e.preventDefault(); setBusca(null); return; }
+    if (!filtradas.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setBusca({ ...busca, indice: (busca.indice + 1) % filtradas.length }); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setBusca({ ...busca, indice: (busca.indice + filtradas.length - 1) % filtradas.length }); }
+    else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); escolher(filtradas[busca.indice]); }
+    else if (e.key === 'Escape') { e.preventDefault(); setBusca(null); }
+  }
+
+  function colar(e) {
+    e.preventDefault();
+    document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+  }
+
+  function inserirArroba() {
+    caixa.current.focus();
+    document.execCommand('insertText', false, '@');
+  }
+
+  return (
+    <div className={styles.texto}>
+      <div className={styles.barra}>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={inserirArroba}>@ Mencionar</button>
+        <small>Digite @ para ligar um mapa, ficha, item ou puzzle.</small>
+      </div>
+      <div className={styles.janela}>
+        <div
+          ref={caixa}
+          className={styles.editor}
+          contentEditable
+          suppressContentEditableWarning
+          role="textbox"
+          aria-multiline="true"
+          aria-label="Texto da missão"
+          data-vazio={!valor || undefined}
+          data-placeholder="Escreva a missão como quiser: o gancho, as cenas, quem os agentes encontram, o que descobrem…"
+          onInput={aoEditar}
+          onKeyDown={aoTeclar}
+          onKeyUp={(e) => { if (!['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key)) procurarArroba(); }}
+          onClick={procurarArroba}
+          onPaste={colar}
+        />
+        {busca && (
+          <ul className={styles.menu} style={{ left: busca.x, top: busca.y }} role="listbox" aria-label="Mencionar">
+            {filtradas.length === 0 && <li className={styles.nada}>Nada com “{busca.texto}”</li>}
+            {filtradas.map((o, n) => (
+              <li key={chaveDeMencao(o.tipo, o.id)} role="option" aria-selected={n === busca.indice}>
+                <button type="button" onMouseDown={(e) => { e.preventDefault(); escolher(o); }}>
+                  <small>{o.detalhe}</small>{o.nome}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
