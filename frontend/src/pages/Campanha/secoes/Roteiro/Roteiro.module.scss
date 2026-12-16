@@ -622,3 +622,10 @@ $ouro: #d9a54a;
     &[aria-checked='true'] { background: color-mix(in srgb, var(--cor) 22%, transparent); color: var(--texto); }
   }
 }
+
+.converter {
+  display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; padding: 0.7rem 0.9rem; border-radius: 10px;
+  border: 1px dashed var(--borda); font-size: 0.85rem; color: var(--texto-suave);
+  span { flex: 1 1 16rem; }
+  button { min-height: 40px; padding: 0 1rem; border-radius: 8px; border: 1px solid var(--cor); background: transparent; color: var(--texto); font: inherit; cursor: pointer; }
+}
