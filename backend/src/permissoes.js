@@ -112,7 +112,7 @@ const zonasDoJogador = (todas, conhecidas) => {
 };
 
 /** A ronda e o alerta de um guarda são segredo do mestre */
-const semRonda = ({ rota: _r, passo: _p, cacando: _c, ...p }) => p;
+const semRonda = ({ rota: _r, passo: _p, cacando: _c, desconfiado: _d, ...p }) => p;
 
 export async function combatesParaJogador(combates, campanhaId) {
   const fichas = Object.fromEntries((await db.all('SELECT id, dados FROM fichas WHERE campanha_id = ?', Number(campanhaId)))
@@ -149,7 +149,7 @@ export async function combatesParaJogador(combates, campanhaId) {
 const FIXOS_DO_PARTICIPANTE = [
   'oculto', 'lado', 'fichaId', 'copia', 'catalogo', 'grupo', 'numero', 'nome',
   'pvMax', 'peMax', 'sanMax', 'defesa', 'elemento', 'iniciativaFormula',
-  'cacando', 'rota', 'passo',   // furtivo: o estado e a ronda dos guardas são do mestre
+  'cacando', 'rota', 'passo', 'desconfiado',   // furtivo: o estado e a ronda dos guardas são do mestre
 ];
 const NO_TOPO_SO_DO_MESTRE = ['estado', 'inicio', 'dadosFisicos', 'relatorio', 'tipo', 'zonas', 'conhecidas'];
 const LIMITE_LOG = 150;
@@ -223,6 +223,28 @@ function linhaDoJogador(e, rodada) {
   };
 }
 
+/*
+ * Furtivo: o jogador não mexe nos guardas, mas o barulho que ele faz (distrair, atacar) os deixa desconfiados.
+ * Vem numa linha do registro (dados.ruido = { zona, valor }); o servidor confere (uma zona do mapa, ruído de 1 a 3)
+ * e é ele quem marca os guardas que ouviram: os da zona e, com ruído 2 ou mais, os das zonas ligadas.
+ */
+function guardasQueOuviram(participantes, zonas, novas) {
+  if (!zonas.length) return participantes;
+  const ouvem = new Map();   // zona que ouviu -> zona do barulho
+  for (const e of novas) {
+    const r = e.dados?.ruido;
+    const valor = numeroEntre(r?.valor, 1, 3);
+    if (!r || valor === undefined || !zonas.some((z) => z.id === r.zona)) continue;
+    ouvem.set(r.zona, r.zona);
+    if (valor >= 2) {
+      for (const z of zonas) {
+        if (z.id !== r.zona && (z.liga?.includes(r.zona) || zonas.find((o) => o.id === r.zona)?.liga?.includes(z.id))) ouvem.set(z.id, r.zona);
+      }
+    }
+  }
+  return participantes.map((p) => (p.lado === 'ameacas' && p.cacando == null && !p.oculto && ouvem.has(p.zona) ? { ...p, desconfiado: ouvem.get(p.zona) } : p));
+}
+
 export function combateDoJogador(corpo, atual, minhas = new Set()) {
   const antes = lerJson(atual.dados) ?? {};
   const pedido = corpo.dados === undefined ? null : lerJson(corpo.dados);
@@ -252,7 +274,7 @@ export function combateDoJogador(corpo, atual, minhas = new Set()) {
   // Preparando: o resto do combate fica como estava
   if (preparando) return { dados: JSON.stringify({ ...antes, participantes, log }) };
 
-  const dados = { ...pedido, participantes, log, rodada };
+  const dados = { ...pedido, participantes: guardasQueOuviram(participantes, Array.isArray(antes.zonas) ? antes.zonas : [], novas), log, rodada };
   for (const c of NO_TOPO_SO_DO_MESTRE) {
     if (c in antes) dados[c] = antes[c];
     else delete dados[c];

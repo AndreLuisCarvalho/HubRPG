@@ -83,9 +83,10 @@ export default function MapaFurtivo({
       data-caido={p.ver?.recursos?.find((r) => r.id === 'pv')?.atual === 0 || undefined}
       data-escondido={p.escondido != null || undefined}
       data-cacando={(mestre && p.cacando != null) || undefined}
+      data-desconfiado={(mestre && p.cacando == null && p.desconfiado != null) || undefined}
       onClick={(e) => tocarPeca(p, e)}
       aria-label={`${editor ? 'Escolher' : 'Abrir'} ${p.ver.nome}${p.id === vez ? ', na vez' : ''}`}
-      title={`${p.ver.nome}${p.escondido != null ? ' (escondido)' : ''}${mestre && p.cacando != null ? ' (caçando)' : ''}`}
+      title={`${p.ver.nome}${p.escondido != null ? ' (escondido)' : ''}${mestre && p.cacando != null ? ' (caçando)' : ''}${mestre && p.cacando == null && p.desconfiado != null ? ' (desconfiado)' : ''}`}
     >
       {p.ver.imagem ? <img src={p.ver.imagem} alt="" /> : <b>{p.ver.nome.charAt(0)}</b>}
     </button>

@@ -195,3 +195,67 @@ export function guardaViu(dados, guardaId, vistos) {
 export function guardasQueGritam(dados, ehCaido = () => false) {
   return dados.participantes.filter((p) => p.lado === 'ameacas' && p.cacando != null && p.cacando < dados.rodada && !ehCaido(p));
 }
+
+/*
+ * ---------- Etapa 3: ruído e Distrair ----------
+ * Ruído: 0 silêncio, 1 baixo (só a zona), 2 ou 3 (a zona e as vizinhas). Guarda que ouve e não está caçando
+ * fica desconfiado (participante.desconfiado = zona do barulho) e vai investigar.
+ */
+export const RUIDOS = [
+  { valor: 1, rotulo: 'Baixo', dica: 'só a zona' },
+  { valor: 2, rotulo: 'Médio', dica: 'a zona e as vizinhas' },
+  { valor: 3, rotulo: 'Alto', dica: 'tiro: a zona e as vizinhas' },
+];
+
+/** Ruído de uma carta de ataque: arma de fogo 3, o resto 2 */
+export const ruidoDoAtaque = (armaId) => (/pistola|rev[oó]lver|fuzil|espingarda|metralhadora|sniper/i.test(armaId ?? '') ? 3 : 2);
+
+/** Zonas que ouvem um ruído feito em `zonaId` */
+export function zonasQueOuvem(zonas, zonaId, valor) {
+  if (!zonaId || valor < 1) return [];
+  return valor >= 2 ? [zonaId, ...vizinhasDe(zonas, zonaId)] : [zonaId];
+}
+
+/** Faz barulho: guardas (de pé, não caçando) nas zonas que ouvem ficam desconfiados. Devolve { dados, ouviram } */
+export function fazerBarulho(dados, zonaId, valor, ehCaido = () => false) {
+  const ouvem = new Set(zonasQueOuvem(dados.zonas ?? [], zonaId, valor));
+  const ouviram = dados.participantes.filter((p) => p.lado === 'ameacas' && p.cacando == null && ouvem.has(p.zona) && !ehCaido(p));
+  const ids = new Set(ouviram.map((p) => p.id));
+  return {
+    ouviram,
+    dados: { ...dados, participantes: dados.participantes.map((p) => (ids.has(p.id) ? { ...p, desconfiado: zonaId } : p)) },
+  };
+}
+
+/** O guarda chegou ou desistiu: some a desconfiança */
+export function acalmar(dados, id) {
+  return { ...dados, participantes: dados.participantes.map((p) => {
+    if (p.id !== id || p.desconfiado == null) return p;
+    const { desconfiado: _d, ...resto } = p;
+    return resto;
+  }) };
+}
+
+/** Próximo passo no caminho mais curto de `de` até `para` (null se já está lá ou não há caminho) */
+export function passoAte(zonas, de, para) {
+  if (!de || !para || de === para) return null;
+  const veio = { [de]: null };
+  let fila = [de];
+  while (fila.length) {
+    const proxima = [];
+    for (const id of fila) {
+      for (const v of vizinhasDe(zonas, id)) {
+        if (v in veio) continue;
+        veio[v] = id;
+        if (v === para) {
+          let passo = v;
+          while (veio[passo] !== de) passo = veio[passo];
+          return passo;
+        }
+        proxima.push(v);
+      }
+    }
+    fila = proxima;
+  }
+  return null;
+}

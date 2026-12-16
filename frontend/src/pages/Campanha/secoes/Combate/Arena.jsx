@@ -33,7 +33,7 @@ import { montarRelatorio, relatorioPara, textoDaQueda } from './relatorio';
 import { baseDe, carregarLivros, cartasDaMao, miraDaCarta } from './acoesCombate';
 import MapaFurtivo from './MapaFurtivo';
 import AcoesFurtivas from './AcoesFurtivas';
-import { ehFurtivo, guardasQueGritam, moverPara, podeAndar, revelar, zonasDe } from './furtividade';
+import { ehFurtivo, fazerBarulho, guardasQueGritam, moverPara, podeAndar, revelar, ruidoDoAtaque, zonasDe } from './furtividade';
 import { condicaoPorId, venceu } from './condicoes';
 import {
   agentesCaidos, ameacasDerrotadas, comecar, comoCaiu, estadoAproximado, sortearDerrota, sortearVitoria, inserirNaOrdem, mover, mudarPvDaCopia, mudarRecursoDaFicha, novoId,
@@ -750,11 +750,20 @@ export default function Arena({
     if (paga) jogadasPagas.current.add(carta.jogada);
     // O ataque (ou o ritual) aconteceu: a seta da mira sai do campo
     const disparou = (resto.entradas ?? []).some((e) => e && ['ataque', 'ritual'].includes(e[2]));
+    // Atacar faz barulho: vai numa linha do registro para o servidor deixar os guardas desconfiados (jogador não mexe neles)
+    const ruidoDoGolpe = furtivo && disparou && ator?.lado === 'agentes' && ator.zona
+      ? [[`${ator.ver.nome} fez barulho em ${zonasDe(dados).find((z) => z.id === ator.zona)?.nome ?? 'sua zona'}.`, null, 'sistema', null, { ruido: { zona: ator.zona, valor: ruidoDoAtaque(carta?.arma) } }]]
+      : [];
     aplicar({
       ...resto,
+      entradas: [...(resto.entradas ?? []), ...ruidoDoGolpe],
       mudarDados: (d) => {
         let novo = mudarDados(d);
         if (furtivo && ator) novo = revelar(novo, ator.id);   // agir tira do esconderijo
+        // Atacar faz barulho: guardas por perto ficam desconfiados
+        if (furtivo && ator?.lado === 'agentes' && ator.zona && disparou) {
+          novo = fazerBarulho(novo, ator.zona, ruidoDoAtaque(carta?.arma), (p) => vistos.some((x) => x.id === p.id && estaCaido(x))).dados;
+        }
         if (disparou && novo.mira) {
           const { mira: _mira, ...semMira } = novo;
           novo = semMira;

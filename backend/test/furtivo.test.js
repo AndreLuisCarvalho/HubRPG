@@ -125,4 +125,25 @@ describe('combate furtivo: mapa de zonas', () => {
     assert.equal(de('g1').rota, undefined);
     assert.equal(de('g1').cacando, undefined);
   });
+
+  it('o jogador não vê nem muda a desconfiança dos guardas', async () => {
+    const d = await doJogador();
+    const g1 = d.participantes.find((p) => p.id === 'g1');
+    assert.equal(g1.desconfiado, undefined);
+    g1.desconfiado = 'z1';
+    await salvar(jogador.token, d);
+    assert.equal((await doBanco()).participantes.find((p) => p.id === 'g1').desconfiado, undefined);
+  });
+
+  it('o barulho do jogador (linha do registro) deixa os guardas que ouvem desconfiados', async () => {
+    const d = await doJogador();
+    d.log = [...(d.log ?? []), { id: 'ruido1', tipo: 'acao', texto: 'barulho', textoJogadores: 'barulho', dados: { ruido: { zona: 'z2', valor: 2 } } }];
+    await salvar(jogador.token, d);
+    const real = await doBanco();
+    const de = (id) => real.participantes.find((p) => p.id === id);
+    assert.equal(de('g1').desconfiado, 'z2');   // z1 é vizinha de z2
+    assert.equal(de('g2').desconfiado, 'z2');   // z3 também
+    const d2 = await doJogador();
+    assert.equal(d2.participantes.find((p) => p.id === 'g1').desconfiado, undefined);
+  });
 });
