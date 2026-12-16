@@ -277,6 +277,11 @@ async function iniciar() {
     campanha_id INTEGER PRIMARY KEY,
     dados       TEXT NOT NULL DEFAULT '{}'
   )`);
+  // Música ambiente (Spotify): a lista do mestre e o que toca agora, um por campanha
+  await db.run(`CREATE TABLE IF NOT EXISTS musica_campanha (
+    campanha_id INTEGER PRIMARY KEY,
+    dados       TEXT NOT NULL DEFAULT '{}'
+  )`);
   // Roteiro da campanha (o quadro geral do mestre): um por campanha
   await db.run(`CREATE TABLE IF NOT EXISTS roteiros_campanha (
     campanha_id INTEGER PRIMARY KEY,

@@ -264,6 +264,10 @@ export const api = {
   salvarRoteiroDaCampanha: (campanhaId, dados) =>
     requisicao(`/campanhas/${campanhaId}/roteiro`, { method: 'PUT', body: { dados } }),
 
+  // Música ambiente (Spotify): o mestre recebe { lista, atual }; o jogador só { atual }
+  musica: (campanhaId) => requisicao(`/campanhas/${campanhaId}/musica`),
+  salvarMusica: (campanhaId, corpo) => requisicao(`/campanhas/${campanhaId}/musica`, { method: 'PUT', body: corpo }),
+
   // Puzzles: "dados" (o que o mestre monta) e "estado" (a mesa) vêm como objeto.
   // O jogador nunca recebe a resposta: o acerto é conferido no servidor (tentarPuzzle)
   listarPuzzles: (campanhaId) => requisicao(`/campanhas/${campanhaId}/puzzles`),

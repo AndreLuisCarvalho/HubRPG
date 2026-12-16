@@ -13,6 +13,7 @@ import parentesRouter from './routes/parentes.js';
 import fundosCombateRouter from './routes/fundosCombate.js';
 import imagensDadoRouter from './routes/imagensDado.js';
 import roteiroCampanhaRouter from './routes/roteiroCampanha.js';
+import musicaRouter from './routes/musica.js';
 import relatoriosMapaRouter from './routes/relatoriosMapa.js';
 import { combateDoJogador, combatesParaJogador } from './permissoes.js';
 import dadosDaContaRouter from './routes/dadosDaConta.js';
@@ -115,6 +116,7 @@ app.use('/api', dadosDaContaRouter);
 app.use('/api', minhaContaRouter);
 // Antes das campanhas: /campanhas/:id/roteiro (o quadro geral do mestre)
 app.use('/api', roteiroCampanhaRouter);
+app.use('/api', musicaRouter);
 app.use('/api/campanhas', campanhasRouter);
 // Antes das fichas: apagar uma ficha leva as imagens dos dados dela junto
 app.use('/api', imagensDadoRouter);
