@@ -17,6 +17,9 @@ import { nomeDaPericia, semPedido } from './resistenciaDoMestre';
 import EscolherFundoDoCombate from './EscolherFundoDoCombate';
 import { cenarioDe } from './cenarios';
 import { pagar, podePagar, semAcoes } from './economia';
+import { BarraDoAgente, MedidorDeRuido } from './Furtividade';
+import Planta from './Planta';
+import { alcancavel, criarPlanta, ehFurtivo, ligarFurtivo, mudarRuido, ruidoDoAtaque, temSilenciador } from './ruido';
 import { pedidoVivo } from './reacao';
 import OrdemLateral from './OrdemLateral';
 import Palco from './Palco';
@@ -31,9 +34,6 @@ import FiltroTraco from '../../../../sistemas/ordemParanormal/FichaOrdemParanorm
 import { usePresencaNoCampo } from './presencaNoCampo';
 import { montarRelatorio, relatorioPara, textoDaQueda } from './relatorio';
 import { baseDe, carregarLivros, cartasDaMao, miraDaCarta } from './acoesCombate';
-import MapaFurtivo from './MapaFurtivo';
-import AcoesFurtivas from './AcoesFurtivas';
-import { ehFurtivo, fazerBarulho, guardasQueGritam, moverPara, podeAndar, revelar, ruidoDoAtaque, zonasDe } from './furtividade';
 import { condicaoPorId, venceu } from './condicoes';
 import {
   agentesCaidos, ameacasDerrotadas, comecar, comoCaiu, estadoAproximado, sortearDerrota, sortearVitoria, inserirNaOrdem, mover, mudarPvDaCopia, mudarRecursoDaFicha, novoId,
@@ -161,10 +161,6 @@ export default function Arena({
   const visiveis = mestre ? vistos : vistos.filter((p) => !p.oculto);
   const daVez = vistos.find((p) => p.id === dados.vez);
   const aba = carta?.aba ?? null;
-  // Combate furtivo: o campo é o mapa de zonas. Antes da luta o mestre alterna entre o mapa e as cartas (iniciativa)
-  const [verMapa, setVerMapa] = useState(false);
-  const furtivo = ehFurtivo(dados) && !encerrado;
-  const noMapa = furtivo && (estado === 'andamento' || (mestre && verMapa));
 
   // A carta da ação fechou (ou mudou quem age): o que estava em cima do alvo some
   useEffect(() => {
@@ -649,6 +645,37 @@ export default function Arena({
     .map((c) => ({ ...c, semAcao: agindo && naVez && !podePagar(economia, c.custo) }));
   const turnoEsgotado = andamento && naVez && agindo && semAcoes(economia);
 
+  // Furtividade: o ruído chegou a 3 e o mestre abre o combate (o modo se desliga); ou um guarda descobre quem estava escondido
+  const furtivo = ehFurtivo(dados) && !encerrado;
+  // A planta: no lugar das cartas, a menos que haja uma carta em jogo ou o mestre peça as cartas
+  const [cartasNoFurtivo, setCartasNoFurtivo] = useState(false);
+  const [movendo, setMovendo] = useState(null);   // 'cauteloso' | 'correr': o jogador escolhe a casa
+  const [fichaSel, setFichaSel] = useState(null);   // mestre: a ficha que vai mover
+  const moverRef = useRef(null);
+  const mapa = furtivo ? dados.furtivo.mapa : null;
+  const mostrarPlanta = Boolean(mapa && !cartasNoFurtivo && !(aba && agindo));
+  const alcance = mapa && movendo && ator?.pos && naVez
+    ? alcancavel(mapa, ator.pos, movendo === 'correr' ? 6 : 3, participantes.filter((p) => p.id !== ator.id && p.pos).map((p) => p.pos))
+    : null;
+  const mudarMapa = (novo) => salvar({ ...ultimosDados.current, furtivo: { ...ultimosDados.current.furtivo, mapa: novo } });
+  const levarFicha = (id, x, y) => salvar({ ...ultimosDados.current, participantes: ultimosDados.current.participantes.map((p) => (p.id === id ? { ...p, pos: { x, y } } : p)) });
+  function tocarCasa(x, y) {
+    moverRef.current?.({ x, y });
+    setMovendo(null);
+  }
+  function abrirCombateAberto() {
+    salvar(comLog(ligarFurtivo(ultimosDados.current, false), ['O alarme soa! Combate aberto.', 'O alarme soa! Combate aberto.', 'sistema', 'fracasso']));
+  }
+  function descobrir(p) {
+    const atual = ultimosDados.current;
+    const novo = { ...atual, participantes: atual.participantes.map((x) => {
+      if (x.id !== p.id) return x;
+      const { escondido: _escondido, ...semEsconder } = x;
+      return semEsconder;
+    }) };
+    salvar(comLog(novo, [`${p.ver.nome} foi descoberto.`, `${p.ver.nome} foi descoberto!`, 'acao', 'fracasso']));
+  }
+
   // Jogar uma carta da mão (null recolhe). Cada jogada paga o custo uma vez só (atacar e depois
   // rolar o dano é uma ação)
   function jogarCarta(nova) {
@@ -700,33 +727,6 @@ export default function Arena({
     salvar({ ...dados, economia: { ...dados.economia, [id]: !dados.economia?.[id] } });
   };
 
-  // Combate furtivo: andar até uma zona ligada à de quem age (gasta a ação de Movimento)
-  const podeAndarAgora = Boolean(furtivo && andamento && agindo && naVez && ator?.zona && podePagar(dados.economia, 'movimento'));
-  function andarPara(zonaId) {
-    if (!podeAndarAgora || !podeAndar(dados, ator.zona, zonaId)) return;
-    const nome = zonasDe(dados).find((z) => z.id === zonaId)?.nome ?? 'outra zona';
-    aplicar({
-      entradas: [[`${ator.ver.nome} vai para ${nome}.`, ator.lado === 'agentes' && !ator.oculto ? `${ator.ver.nome} vai para ${nome}.` : null, 'acao']],
-      mudarDados: (d) => ({ ...revelar(moverPara(d, ator.id, zonaId), ator.id), economia: pagar(d.economia, 'movimento') }),
-    });
-  }
-
-  // Furtivo: guarda que viu alguém e não foi contido até a rodada seguinte grita, e o combate vira normal
-  // (só a tela do mestre grava isso: o jogador não muda o tipo do combate)
-  const gritam = furtivo && mestre && andamento ? guardasQueGritam({ ...dados, participantes: vistos }, estaCaido) : [];
-  const gritou = gritam.length > 0;
-  const jaGritou = useRef(false);
-  useEffect(() => {
-    if (!gritou || jaGritou.current) return;
-    jaGritou.current = true;
-    const quem = gritam.map((p) => p.ver?.nome ?? 'Um guarda').join(' e ');
-    aplicar({
-      entradas: [[`${quem} grita! O silêncio acabou: o combate vira normal.`, `${quem} grita! O alarme soou e todos vão para cima de vocês.`, 'sistema']],
-      mudarDados: (d) => ({ ...d, tipo: 'normal' }),
-    });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gritou]);
-
   // Tentativas que exigem teste (esconder, fugir...): o mestre julga depois da rolagem
   const pendentes = mestre && andamento ? (dados.log ?? []).filter((e) => e.dados?.pendente) : [];
   function julgar(id, ok) {
@@ -750,19 +750,24 @@ export default function Arena({
     if (paga) jogadasPagas.current.add(carta.jogada);
     // O ataque (ou o ritual) aconteceu: a seta da mira sai do campo
     const disparou = (resto.entradas ?? []).some((e) => e && ['ataque', 'ritual'].includes(e[2]));
-    // Atacar faz barulho: vai numa linha do registro para o servidor deixar os guardas desconfiados (jogador não mexe neles)
-    const ruidoDoGolpe = furtivo && disparou && ator?.lado === 'agentes' && ator.zona
-      ? [[`${ator.ver.nome} fez barulho em ${zonasDe(dados).find((z) => z.id === ator.zona)?.nome ?? 'sua zona'}.`, null, 'sistema', null, { ruido: { zona: ator.zona, valor: ruidoDoAtaque(carta?.arma) } }]]
+    // Furtividade: atacar faz barulho (tiro = alarme) e tira o agente do esconderijo
+    const ruidoAgora = furtivo && disparou && ator?.lado === 'agentes'
+      ? ruidoDoAtaque(carta?.arma, { silenciada: temSilenciador(fichas[ator.fichaId]?.dados?.inventario), escondido: ator.escondido != null })
+      : 0;
+    const barulho = ruidoAgora
+      ? [[`${ator.ver.nome} faz barulho (+${ruidoAgora} ruído).`, `${ator.ver.nome} faz barulho!`, 'sistema', null, { ruido: ruidoAgora }]]
       : [];
     aplicar({
       ...resto,
-      entradas: [...(resto.entradas ?? []), ...ruidoDoGolpe],
+      entradas: [...(resto.entradas ?? []), ...barulho],
       mudarDados: (d) => {
         let novo = mudarDados(d);
-        if (furtivo && ator) novo = revelar(novo, ator.id);   // agir tira do esconderijo
-        // Atacar faz barulho: guardas por perto ficam desconfiados
-        if (furtivo && ator?.lado === 'agentes' && ator.zona && disparou) {
-          novo = fazerBarulho(novo, ator.zona, ruidoDoAtaque(carta?.arma), (p) => vistos.some((x) => x.id === p.id && estaCaido(x))).dados;
+        if (furtivo && disparou && ator?.lado === 'agentes') {
+          novo = { ...mudarRuido(novo, ruidoAgora), participantes: novo.participantes.map((p) => {
+            if (p.id !== ator.id) return p;
+            const { escondido: _escondido, ...semEsconder } = p;
+            return semEsconder;
+          }) };
         }
         if (disparou && novo.mira) {
           const { mira: _mira, ...semMira } = novo;
@@ -836,31 +841,6 @@ export default function Arena({
   });
 
   const inspecao = vistos.find((p) => p.id === inspecionado && (mestre || !p.oculto));
-  const painelInspecao = inspecao && !aba && (
-    <Inspecao
-      key={inspecao.id}
-      p={inspecao}
-      mestre={mestre}
-      preparando={preparando}
-      podeAgir={podeAgirCom(inspecao) && inspecao.id !== ator?.id}
-      onFechar={() => setInspecionado(null)}
-      onAgir={() => agirCom(inspecao)}
-      onAjustar={(recursoId, delta) => aplicar(mudarRecursos(inspecao, { [recursoId]: delta }))}
-      onTirarCondicao={(c) => tirarCondicao(inspecao, c)}
-      onIniciativa={(v) => mudarIniciativa(inspecao, v)}
-      onRolarIniciativa={() => rolarDeNovo(inspecao)}
-      onMover={(passo) => {
-        const i = participantes.findIndex((x) => x.id === inspecao.id);
-        reordenar(i, i + passo);
-      }}
-      onRevelar={() => revelar(inspecao)}
-      onAbrirFicha={() => abrirFicha(inspecao)}
-      defesas={defesasDe(inspecao)}
-      rodada={dados.rodada || 1}
-      onTirar={() => { setInspecionado(null); tirar(inspecao); }}
-    />
-  );
-
   const verRelatorio = encerrado && dados.relatorio && !verPalco;
   const rotuloAcao = carta?.nome;
 
@@ -872,6 +852,7 @@ export default function Arena({
       data-acao={(aba && agindo && !verRelatorio) || undefined}
       // O cenário dá o tom da barra do turno
       data-cenario={cenarioDe(dados.fundo)}
+      data-furtivo={(furtivo && !verRelatorio) || undefined}
     >
       {/* O traço "à mão" das molduras (o mesmo das fichas) */}
       <FiltroTraco />
@@ -924,8 +905,17 @@ export default function Arena({
               <span className={estilo.soLargo}>Registro</span><span aria-hidden="true" className={estilo.soCelular}>☰</span> <b className={estilo.conta}>{contaLog}</b>
             </button>
           )}
-          {mestre && preparando && ehFurtivo(dados) && (
-            <button type="button" className={estilo.textual} onClick={() => setVerMapa((v) => !v)}>{verMapa ? 'Cartas' : 'Mapa'}</button>
+          {mestre && !encerrado && (
+            <button
+              type="button"
+              className={estilo.textual}
+              role="switch"
+              aria-checked={furtivo}
+              onClick={() => salvar(ligarFurtivo(ultimosDados.current, !furtivo))}
+              title="Furtividade: medidor de ruído e ações silenciosas"
+            >
+              Furtividade
+            </button>
           )}
           {mestre && !encerrado && (
             <button type="button" className={estilo.icone} onClick={() => setEscolhendoFundo(true)} title="Fundo do combate" aria-label="Fundo do combate">▨</button>
@@ -945,6 +935,25 @@ export default function Arena({
       </header>
 
       {erro && <p className={`erro ${estilo.erro}`}>{erro}</p>}
+
+      {/* Furtividade: o medidor de ruído (todos veem) e, na vez de um agente, os três botões */}
+      {furtivo && !verRelatorio && (
+        <div className={estilo.faixaFurtiva}>
+          {mestre && !mapa && <button type="button" className={estilo.textual} onClick={() => salvar(criarPlanta(ultimosDados.current))}>Criar planta</button>}
+          {mapa && <button type="button" className={estilo.textual} onClick={() => setCartasNoFurtivo((v) => !v)}>{cartasNoFurtivo ? 'Ver planta' : 'Ver cartas'}</button>}
+          <MedidorDeRuido
+            dados={dados}
+            participantes={mestre ? vistos : visiveis}
+            mestre={mestre}
+            onAjustar={(delta) => salvar(mudarRuido(ultimosDados.current, delta))}
+            onAbrirCombate={abrirCombateAberto}
+            onDescobrir={descobrir}
+          />
+          {andamento && naVez && agindo && ator.lado === 'agentes' && (
+            <BarraDoAgente dados={dados} ator={ator} fichas={fichas} livro={livro} aplicar={aplicar} temPlanta={Boolean(mapa)} movendo={movendo} onMirar={setMovendo} moverRef={moverRef} />
+          )}
+        </div>
+      )}
 
       {/* 2 · Centro: o palco (ou o relatório, depois de encerrar) */}
       <div
@@ -986,50 +995,64 @@ export default function Arena({
               onTirarEspolio={mestre ? (e) => salvar({ ...dados, relatorio: { ...dados.relatorio, espolio: (dados.relatorio.espolio ?? []).filter((x) => x.id !== e.id) } }) : null}
             />
           </div>
+        ) : mostrarPlanta ? (
+          <Planta
+            mapa={mapa}
+            participantes={mestre ? vistos : visiveis}
+            mestre={mestre}
+            selecionado={mestre ? fichaSel : (movendo ? ator?.id : null)}
+            alcance={alcance}
+            onCelula={tocarCasa}
+            onMapa={mudarMapa}
+            onMoverFicha={levarFicha}
+            onEscolher={(p) => mestre && setFichaSel(p.id)}
+          />
         ) : (
-          noMapa ? (
-            <MapaFurtivo
-              zonas={zonasDe(dados)}
-              participantes={visiveis}
-              vez={andamento ? dados.vez : null}
-              mestre={mestre}
-              selecionado={inspecao?.id}
-              ator={ator}
-              podeAndar={podeAndarAgora}
-              andando={podeAndarAgora ? 'Toque numa zona ligada para andar (gasta Movimento).' : null}
-              onAndar={andarPara}
-              onMudar={(mudarDados) => aplicar({ mudarDados })}
-              onEscolher={clicarNoPalco}
-              avisos={<AvisosDoCombate key={mestre ? 'mestre' : 'jogadores'} log={log} mirando={Boolean(mira)} />}
-              inspecao={painelInspecao}
-              acoes={andamento && agindo && naVez && ator ? (
-                <AcoesFurtivas dados={dados} participantes={vistos} ator={ator} mestre={mestre} fichas={fichas} livro={livro} aplicar={aplicar} />
-              ) : null}
-            />
-          ) : (
-            <Palco
-              fundo={dados.fundo}
-              combateId={combate.id}
-              participantes={visiveis}
-              vez={andamento ? dados.vez : null}
-              mestre={mestre}
-              preparando={preparando}
-              mirando={Boolean(mira)}
-              alvos={alvoIds}
-              selecionado={inspecao?.id}
-              golpes={golpes}
-              avisos={<AvisosDoCombate key={mestre ? 'mestre' : 'jogadores'} log={log} mirando={Boolean(mira)} />}
-              ultimoAtaque={ultimoAtaque}
-              rodada={dados.rodada || 1}
-              mira={miraVisivel}
-              resolucoes={resolucoes}
-              remotas={remotas}
-              onResponder={responderNoCampo}
-              onEscolher={clicarNoPalco}
-              onIniciativa={mudarIniciativa}
-              inspecao={painelInspecao}
-            />
-          )
+          <Palco
+            fundo={dados.fundo}
+            combateId={combate.id}
+            participantes={visiveis}
+            vez={andamento ? dados.vez : null}
+            mestre={mestre}
+            preparando={preparando}
+            mirando={Boolean(mira)}
+            alvos={alvoIds}
+            selecionado={inspecao?.id}
+            golpes={golpes}
+            avisos={<AvisosDoCombate key={mestre ? 'mestre' : 'jogadores'} log={log} mirando={Boolean(mira)} />}
+            ultimoAtaque={ultimoAtaque}
+            rodada={dados.rodada || 1}
+            mira={miraVisivel}
+            resolucoes={resolucoes}
+            remotas={remotas}
+            onResponder={responderNoCampo}
+            onEscolher={clicarNoPalco}
+            onIniciativa={mudarIniciativa}
+            inspecao={inspecao && !aba && (
+              <Inspecao
+                key={inspecao.id}
+                p={inspecao}
+                mestre={mestre}
+                preparando={preparando}
+                podeAgir={podeAgirCom(inspecao) && inspecao.id !== ator?.id}
+                onFechar={() => setInspecionado(null)}
+                onAgir={() => agirCom(inspecao)}
+                onAjustar={(recursoId, delta) => aplicar(mudarRecursos(inspecao, { [recursoId]: delta }))}
+                onTirarCondicao={(c) => tirarCondicao(inspecao, c)}
+                onIniciativa={(v) => mudarIniciativa(inspecao, v)}
+                onRolarIniciativa={() => rolarDeNovo(inspecao)}
+                onMover={(passo) => {
+                  const i = participantes.findIndex((x) => x.id === inspecao.id);
+                  reordenar(i, i + passo);
+                }}
+                onRevelar={() => revelar(inspecao)}
+                onAbrirFicha={() => abrirFicha(inspecao)}
+                defesas={defesasDe(inspecao)}
+                rodada={dados.rodada || 1}
+                onTirar={() => { setInspecionado(null); tirar(inspecao); }}
+              />
+            )}
+          />
         )}
 
         {/* Minha ficha: cartão no canto do campo e a gaveta dela */}

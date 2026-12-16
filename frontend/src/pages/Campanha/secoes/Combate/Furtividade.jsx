@@ -1,0 +1,163 @@
+import { useState } from 'react';
+import { lerFormula, rolarTeste } from '../../../../components/Dados/formula';
+import { baseDe, comAjuste, periciasDe } from './acoesCombate';
+import { pagar, podePagar } from './economia';
+import { DT_CORRER, DT_ISCA, NIVEIS_DE_RUIDO, escondidosDe, mudarRuido, ruidoDe } from './ruido';
+import styles from './Furtividade.module.scss';
+
+const formulaDe = (ator, fichas, livro, id) => {
+  const f = periciasDe(baseDe(ator, fichas, livro)).find((x) => x.id === id)?.formula;
+  return lerFormula(f) ? f : '1d20';
+};
+
+const sortear = (formula) => rolarTeste(lerFormula(formula) ?? lerFormula('1d20'));
+
+/** O Medidor de Ruído: todos veem; o mestre ajusta e, no alarme, abre o combate */
+export function MedidorDeRuido({ dados, participantes, mestre, onAjustar, onAbrirCombate, onDescobrir }) {
+  const ruido = ruidoDe(dados);
+  const nivel = NIVEIS_DE_RUIDO[ruido];
+  const escondidos = escondidosDe(participantes);
+  return (
+    <section className={styles.medidor} data-ruido={ruido} aria-label="Medidor de ruído">
+      <div className={styles.titulo}>
+        <b>Ruído</b>
+        <ol className={styles.pontos} role="img" aria-label={`Ruído ${ruido} de 3`}>
+          {[1, 2, 3].map((n) => <li key={n} data-cheio={n <= ruido || undefined} />)}
+        </ol>
+        <span className={styles.nivel}>{nivel.nome}</span>
+        {mestre && (
+          <span className={styles.ajuste}>
+            <button type="button" onClick={() => onAjustar(-1)} disabled={ruido === 0} aria-label="Baixar o ruído">−</button>
+            <button type="button" onClick={() => onAjustar(1)} disabled={ruido === 3} aria-label="Subir o ruído">+</button>
+          </span>
+        )}
+      </div>
+      <p className={styles.efeito}>{nivel.texto}</p>
+      {mestre && ruido === 3 && (
+        <button type="button" className={styles.alarme} onClick={onAbrirCombate}>Iniciar combate aberto</button>
+      )}
+      {escondidos.length > 0 && (
+        <p className={styles.escondidos}>
+          Escondidos:{' '}
+          {escondidos.map((p) => (
+            <span key={p.id} className={styles.ficha}>
+              {p.ver?.nome ?? 'Agente'} · Furtividade {p.escondido}
+              {mestre && <button type="button" onClick={() => onDescobrir(p)} aria-label={`${p.ver?.nome ?? 'Agente'} foi descoberto`} title="Foi descoberto">✕</button>}
+            </span>
+          ))}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Os três botões do agente na vez: Mover, Esconder-se e Ação. Os testes saem na hora (dados virtuais) e o barulho
+ * vai para o medidor numa linha do registro (o servidor confere e soma).
+ */
+export function BarraDoAgente({ dados, ator, fichas, livro, aplicar, temPlanta, movendo, onMirar, moverRef }) {
+  const [menu, setMenu] = useState(null);   // 'mover' | 'acao'
+  const [pericia, setPericia] = useState('pontaria');
+  const economia = dados.economia;
+  const movimento = podePagar(economia, 'movimento');
+  const padrao = podePagar(economia, 'padrao');
+  const publico = !ator.oculto;
+  const nome = ator.ver.nome;
+
+  // Uma ação furtiva: gasta o custo, grava a linha (com o barulho, se houver) e mexe no medidor
+  function fazer({ custo, texto, textoGrupo = texto, carimbo = null, ruido = 0, mudar = (d) => d }) {
+    aplicar({
+      semGasto: true,
+      entradas: [[texto, publico ? textoGrupo : null, 'acao', carimbo, ruido ? { ruido } : null]],
+      mudarDados: (d) => {
+        const novo = ruido ? mudarRuido(mudar(d), ruido) : mudar(d);
+        return custo ? { ...novo, economia: pagar(d.economia, custo) } : novo;
+      },
+    });
+    setMenu(null);
+  }
+
+  // Com a planta: o jogador escolhe o jeito e toca na casa; o destino chega aqui por moverRef
+  const irPara = (destino) => (d) => ({ ...d, participantes: d.participantes.map((p) => (p.id === ator.id ? { ...p, pos: destino } : p)) });
+
+  function passoCauteloso(destino) {
+    fazer({ custo: 'movimento', texto: `${nome} anda com cuidado, sem fazer barulho.`, textoGrupo: `${nome} anda com cuidado.`, ...(destino && { mudar: irPara(destino) }) });
+  }
+
+  function correr(destino) {
+    const teste = sortear(formulaDe(ator, fichas, livro, 'furtividade'));
+    const passou = teste.total >= DT_CORRER;
+    fazer({
+      ...(destino && { mudar: irPara(destino) }),
+      custo: 'movimento',
+      texto: `${nome} corre (Furtividade ${teste.total} contra DT ${DT_CORRER}): ${passou ? 'sem barulho' : 'faz barulho (+1 ruído)'}.`,
+      textoGrupo: passou ? `${nome} corre em silêncio.` : `${nome} corre e faz barulho!`,
+      carimbo: passou ? 'sucesso' : 'fracasso',
+      ruido: passou ? 0 : 1,
+    });
+  }
+
+  function esconderSe() {
+    const teste = sortear(formulaDe(ator, fichas, livro, 'furtividade'));
+    fazer({
+      custo: 'movimento',
+      texto: `${nome} se esconde (Furtividade ${teste.total}).`,
+      textoGrupo: `${nome} se esconde.`,
+      mudar: (d) => ({ ...d, participantes: d.participantes.map((p) => (p.id === ator.id ? { ...p, escondido: teste.total } : p)) }),
+    });
+  }
+
+  function distrair() {
+    const base = formulaDe(ator, fichas, livro, pericia);
+    const teste = sortear(comAjuste(base, 0));
+    const passou = teste.total >= DT_ISCA;
+    fazer({
+      custo: 'padrao',
+      texto: `${nome} joga uma isca sonora (${pericia === 'pontaria' ? 'Pontaria' : 'Enganação'} ${teste.total} contra DT ${DT_ISCA}): ${passou ? 'uma criatura vai até o ponto no próximo turno' : 'falhou e faz barulho (+1 ruído)'}.`,
+      textoGrupo: passou ? `${nome} atrai a atenção de uma criatura.` : `${nome} faz barulho!`,
+      carimbo: passou ? 'sucesso' : 'fracasso',
+      ruido: passou ? 0 : 1,
+    });
+  }
+
+  if (moverRef) moverRef.current = (destino) => (movendo === 'correr' ? correr(destino) : passoCauteloso(destino));
+  const escolherMovimento = (modo) => {
+    if (!temPlanta) return modo === 'correr' ? correr() : passoCauteloso();
+    onMirar(modo);
+    setMenu(null);
+  };
+
+  return (
+    <div className={styles.barra} role="group" aria-label="Furtividade">
+      <span className={styles.vez}>{nome}</span>
+      <button type="button" aria-expanded={menu === 'mover'} onClick={() => { onMirar?.(null); setMenu(menu === 'mover' ? null : 'mover'); }} disabled={!movimento}>Mover</button>
+      <button type="button" onClick={esconderSe} disabled={!movimento}>Esconder-se</button>
+      <button type="button" aria-expanded={menu === 'acao'} onClick={() => setMenu(menu === 'acao' ? null : 'acao')} disabled={!padrao}>Ação</button>
+      {menu === 'mover' && (
+        <div className={styles.menu}>
+          <button type="button" onClick={() => escolherMovimento('cauteloso')}>Passo cauteloso <small>3 casas, sem teste</small></button>
+          <button type="button" onClick={() => escolherMovimento('correr')}>Correr <small>6 casas, Furtividade DT {DT_CORRER}</small></button>
+        </div>
+      )}
+      {movendo && (
+        <div className={styles.menu}>
+          <span>Toque numa casa azul da planta para {movendo === 'correr' ? 'correr' : 'andar com cuidado'}.</span>
+          <button type="button" onClick={() => onMirar(null)}>Cancelar</button>
+        </div>
+      )}
+      {menu === 'acao' && (
+        <div className={styles.menu}>
+          <label>
+            <span>Isca sonora com</span>
+            <select value={pericia} onChange={(e) => setPericia(e.target.value)}>
+              <option value="pontaria">Pontaria</option>
+              <option value="enganacao">Enganação</option>
+            </select>
+          </label>
+          <button type="button" onClick={distrair}>Distrair <small>DT {DT_ISCA}</small></button>
+          <p>Atacar e usar itens: pelas cartas da mão. Um tiro faz alarme (ruído 3).</p>
+        </div>
+      )}
+    </div>
+  );
+}
