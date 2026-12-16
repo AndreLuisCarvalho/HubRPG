@@ -6,6 +6,8 @@ import styles from './TextoDaMissao.module.scss';
  * A missão escrita como um texto só. Digite @ para mencionar um mapa, ficha, item ou puzzle: vira uma etiqueta.
  * O valor guardado é texto puro, com `[[tipo:id]]` no lugar de cada etiqueta (ver mencoes.js).
  */
+const ORDEM_DE_CATEGORIAS = ['Jogador', 'NPC', 'Monstro', 'Mapa', 'Item', 'Puzzle'];
+
 export default function TextoDaMissao({ valor, onMudar, apoio }) {
   const opcoes = useMemo(() => opcoesDeMencao(apoio), [apoio]);
   const nomes = useMemo(() => new Map(opcoes.map((o) => [chaveDeMencao(o.tipo, o.id), o])), [opcoes]);
@@ -13,9 +15,14 @@ export default function TextoDaMissao({ valor, onMudar, apoio }) {
   const ultimo = useRef(valor);
   const [busca, setBusca] = useState(null);   // { texto, indice, x, y } quando o menu do @ está aberto
 
+  // Filtro por tipo no menu do @ (Todos, Jogador, NPC, Monstro, Mapa, Item, Puzzle)
+  const filtro = busca?.filtro ?? '';
+  const categorias = ORDEM_DE_CATEGORIAS.filter((c) => opcoes.some((o) => o.detalhe === c));
   const filtradas = busca
-    ? opcoes.filter((o) => o.nome.toLowerCase().includes(busca.texto.toLowerCase())).slice(0, 8)
+    ? opcoes.filter((o) => (!filtro || o.detalhe === filtro) && o.nome.toLowerCase().includes(busca.texto.toLowerCase()))
     : [];
+  const itemAtivo = useRef(null);
+  useEffect(() => { itemAtivo.current?.scrollIntoView({ block: 'nearest' }); }, [busca?.indice, filtro]);
 
   function etiqueta(tipo, id) {
     const achada = nomes.get(chaveDeMencao(tipo, id));
@@ -86,7 +93,7 @@ export default function TextoDaMissao({ valor, onMudar, apoio }) {
     const r = sel.getRangeAt(0).cloneRange();
     const alvo = caixa.current.getBoundingClientRect();
     const ponto = r.getClientRects()[0] ?? alvo;
-    setBusca({ texto: achou[2], indice: 0, x: Math.max(0, Math.min(ponto.left - alvo.left, alvo.width - 240)), y: ponto.bottom - alvo.top + 4 });
+    setBusca((b) => ({ filtro: b?.filtro ?? '', texto: achou[2], indice: 0, x: Math.max(0, Math.min(ponto.left - alvo.left, alvo.width - 240)), y: ponto.bottom - alvo.top + 4 }));
   }
 
   function escolher(o) {
@@ -157,16 +164,32 @@ export default function TextoDaMissao({ valor, onMudar, apoio }) {
           onPaste={colar}
         />
         {busca && (
-          <ul className={styles.menu} style={{ left: busca.x, top: busca.y }} role="listbox" aria-label="Mencionar">
-            {filtradas.length === 0 && <li className={styles.nada}>Nada com “{busca.texto}”</li>}
-            {filtradas.map((o, n) => (
-              <li key={chaveDeMencao(o.tipo, o.id)} role="option" aria-selected={n === busca.indice}>
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); escolher(o); }}>
-                  <small>{o.detalhe}</small>{o.nome}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className={styles.menu} style={{ left: busca.x, top: busca.y }}>
+            {categorias.length > 1 && (
+              <div className={styles.filtros} role="group" aria-label="Filtrar por tipo">
+                {['', ...categorias].map((c) => (
+                  <button
+                    key={c || 'todos'}
+                    type="button"
+                    aria-pressed={filtro === c}
+                    onMouseDown={(e) => { e.preventDefault(); setBusca((b) => b && { ...b, filtro: c, indice: 0 }); }}
+                  >
+                    {c || 'Todos'}
+                  </button>
+                ))}
+              </div>
+            )}
+            <ul className={styles.itens} role="listbox" aria-label="Mencionar">
+              {filtradas.length === 0 && <li className={styles.nada}>Nada com “{busca.texto}”</li>}
+              {filtradas.map((o, n) => (
+                <li key={chaveDeMencao(o.tipo, o.id)} role="option" aria-selected={n === busca.indice} ref={n === busca.indice ? itemAtivo : undefined}>
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); escolher(o); }}>
+                    <small>{o.detalhe}</small>{o.nome}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
     </div>
