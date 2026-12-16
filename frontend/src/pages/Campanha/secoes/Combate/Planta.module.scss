@@ -62,3 +62,5 @@
 .isca { pointer-events: none; fill: none; stroke: #e8c878; stroke-width: 2; animation: ondaIsca 1.6s ease-out infinite; }
 @keyframes ondaIsca { 0% { opacity: 1; } 100% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .isca { animation: none; } }
+
+.ficha[data-caido] { opacity: 0.55; circle { fill: #2a2a2e; stroke-dasharray: 3 3; } }

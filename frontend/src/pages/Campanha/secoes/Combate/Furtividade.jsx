@@ -3,7 +3,7 @@ import { lerFormula } from '../../../../components/Dados/formula';
 import { baseDe, comAjuste, periciasDe } from './acoesCombate';
 import { DadosDoAtor, useDadosDoAtor } from './DadosFisicos';
 import { pagar, podePagar } from './economia';
-import { DT_CORRER, DT_ISCA, NIVEIS_DE_RUIDO, agentesNoCampo, emEsconderijo, escondidosDe, mudarRuido, ruidoDe } from './ruido';
+import { DT_CORPO, DT_CORRER, DT_ISCA, NIVEIS_DE_RUIDO, agentesNoCampo, alertaDe, emEsconderijo, escondidosDe, mudarRuido, ruidoDe } from './ruido';
 import styles from './Furtividade.module.scss';
 
 const formulaDe = (ator, fichas, livro, id) => {
@@ -15,8 +15,9 @@ const formulaDe = (ator, fichas, livro, id) => {
 const sortear = (dadosDoAtor, formula, titulo) => dadosDoAtor.teste(formula, { titulo });
 
 /** O Medidor de Ruído: todos veem; o mestre ajusta e, no alarme, abre o combate */
-export function MedidorDeRuido({ dados, participantes, mestre, onAjustar, onAbrirCombate, onDescobrir }) {
+export function MedidorDeRuido({ dados, participantes, mestre, onAjustar, onAbrirCombate, onDescobrir, onLimparAlerta }) {
   const ruido = ruidoDe(dados);
+  const alerta = alertaDe(dados);
   const nivel = NIVEIS_DE_RUIDO[ruido];
   const escondidos = escondidosDe(participantes);
   return (
@@ -35,6 +36,12 @@ export function MedidorDeRuido({ dados, participantes, mestre, onAjustar, onAbri
         )}
       </div>
       <p className={styles.efeito}>{nivel.texto}</p>
+      {alerta > 0 && (
+        <p className={styles.escondidos}>
+          Guardas em alerta: +{alerta} em Percepção
+          {mestre && <button type="button" onClick={onLimparAlerta}>Limpar</button>}
+        </p>
+      )}
       {mestre && ruido === 3 && (
         <button type="button" className={styles.alarme} onClick={onAbrirCombate}>Iniciar combate aberto</button>
       )}
@@ -61,7 +68,7 @@ export function BarraDoAgente({ fisico, ...props }) {
   return <DadosDoAtor fisico={fisico}><BarraPorDentro {...props} /></DadosDoAtor>;
 }
 
-function BarraPorDentro({ dados, ator, fichas, livro, aplicar, temPlanta, movendo, onMirar, moverRef }) {
+function BarraPorDentro({ dados, ator, fichas, livro, aplicar, temPlanta, movendo, onMirar, moverRef, corpos = [] }) {
   const dadosDoAtor = useDadosDoAtor();
   const [menu, setMenu] = useState(null);   // 'mover' | 'acao'
   const [pericia, setPericia] = useState('pontaria');
@@ -137,8 +144,23 @@ function BarraPorDentro({ dados, ator, fichas, livro, aplicar, temPlanta, movend
     });
   }
 
+  // Arrasta o corpo (o primeiro que está ao lado) até um esconderijo perto dele
+  function esconderCorpo(destino) {
+    const corpo = corpos[0];
+    if (!corpo || !destino) return;
+    const alvo = corpo.ver?.nome ?? 'o corpo';
+    fazer({
+      custo: 'movimento',
+      texto: `${nome} arrasta o corpo de ${alvo} até um esconderijo.`,
+      textoGrupo: `${nome} esconde um corpo.`,
+      extra: { corpo: { id: corpo.id, x: destino.x, y: destino.y } },
+      mudar: (d) => ({ ...d, participantes: d.participantes.map((p) => (p.id === corpo.id ? { ...p, pos: { x: destino.x, y: destino.y } } : p)) }),
+    });
+  }
+
   if (moverRef) {
     moverRef.current = (destino) => {
+      if (movendo === 'corpo') return esconderCorpo(destino);
       if (movendo === 'isca') return distrair(destino);
       return movendo === 'correr' ? correr(destino) : passoCauteloso(destino);
     };
@@ -164,11 +186,12 @@ function BarraPorDentro({ dados, ator, fichas, livro, aplicar, temPlanta, movend
         <div className={styles.menu}>
           <button type="button" onClick={() => escolherMovimento('cauteloso')}>Passo cauteloso <small>3 casas, sem teste</small></button>
           <button type="button" onClick={() => escolherMovimento('correr')}>Correr <small>6 casas, Furtividade DT {DT_CORRER}</small></button>
+          {temPlanta && corpos.length > 0 && <button type="button" onClick={() => escolherMovimento('corpo')}>Esconder corpo <small>até um esconderijo perto</small></button>}
         </div>
       )}
       {movendo && (
         <div className={styles.menu}>
-          <span>Toque numa casa azul da planta para {movendo === 'isca' ? 'jogar a isca' : movendo === 'correr' ? 'correr' : 'andar com cuidado'}.</span>
+          <span>Toque numa casa azul da planta para {movendo === 'corpo' ? 'esconder o corpo (as casas azuis são esconderijos)' : movendo === 'isca' ? 'jogar a isca' : movendo === 'correr' ? 'correr' : 'andar com cuidado'}.</span>
           <button type="button" onClick={() => onMirar(null)}>Cancelar</button>
         </div>
       )}
@@ -198,31 +221,39 @@ export function VigiaDosGuardas({ fisico, ...props }) {
 }
 
 function VigiaPorDentro({ dados, participantes, fichas, livro, aplicar, caido }) {
+  const alerta = alertaDe(dados);
   const dadosDoAtor = useDadosDoAtor();
   const [resultados, setResultados] = useState({});
   const mapa = dados.furtivo?.mapa;
   if (!mapa || ruidoDe(dados) >= 3) return null;
   const agentes = participantes.filter((p) => p.lado === 'agentes' && p.pos);
+  const corpos = participantes.filter((p) => p.lado === 'ameacas' && p.pos && caido(p) && !emEsconderijo(mapa, p));
   const pares = participantes
     .filter((g) => g.lado === 'ameacas' && g.pos && g.olhar != null && !caido(g))
-    .flatMap((g) => agentesNoCampo(mapa, g, agentes).map((a) => ({ g, a, id: `${g.id}|${a.id}` })));
+    .flatMap((g) => [
+      ...agentesNoCampo(mapa, g, agentes).map((a) => ({ g, a, id: `${g.id}|${a.id}` })),
+      // Corpo à vista (fora de esconderijo) no campo de visão de outro guarda
+      ...agentesNoCampo(mapa, g, corpos).filter((c) => c.id !== g.id).map((c) => ({ g, a: c, corpo: true, id: `${g.id}|${c.id}` })),
+    ]);
   if (!pares.length) return null;
 
   const limpar = (id) => setResultados(({ [id]: _tirado, ...resto }) => resto);
 
-  async function rolar({ g, a, id }) {
-    const defesa = (a.escondido ?? 10) + (emEsconderijo(mapa, a) ? 5 : 0);
+  async function rolar({ g, a, id, corpo }) {
+    const defesa = corpo ? DT_CORPO : (a.escondido ?? 10) + (emEsconderijo(mapa, a) ? 5 : 0);
     const teste = await sortear(dadosDoAtor, formulaDe(g, fichas, livro, 'percepcao'), `Percepção de ${g.ver.nome}`);
     if (!teste) return;
-    const viu = teste.total >= defesa;
-    setResultados((r) => ({ ...r, [id]: { total: teste.total, defesa, viu } }));
-    aplicar({ entradas: [[`${g.ver.nome} olha para ${a.ver.nome} (Percepção ${teste.total} contra ${defesa}): ${viu ? 'percebeu' : 'não percebeu'}.`, null, 'acao', viu ? 'fracasso' : 'sucesso']] });
+    const total = teste.total + alerta;
+    const viu = total >= defesa;
+    setResultados((r) => ({ ...r, [id]: { total, defesa, viu } }));
+    aplicar({ entradas: [[`${g.ver.nome} olha para ${corpo ? `o corpo de ${a.ver.nome}` : a.ver.nome} (Percepção ${total}${alerta ? `, com +${alerta} de alerta` : ''} contra ${defesa}): ${viu ? 'percebeu' : 'não percebeu'}.`, null, 'acao', viu ? 'fracasso' : 'sucesso']] });
   }
 
-  function soarAlarme({ g, a, id }) {
+  function soarAlarme({ g, a, id, corpo }) {
     limpar(id);
+    const texto = corpo ? `${g.ver.nome} achou o corpo de ${a.ver.nome}! O alarme soa.` : `${g.ver.nome} viu ${a.ver.nome}! O alarme soa.`;
     aplicar({
-      entradas: [[`${g.ver.nome} viu ${a.ver.nome}! O alarme soa.`, `${g.ver.nome} viu ${a.ver.nome}! O alarme soa.`, 'sistema', 'fracasso']],
+      entradas: [[texto, texto, 'sistema', 'fracasso']],
       mudarDados: (d) => mudarRuido(d, 3),
     });
   }
@@ -233,7 +264,7 @@ function VigiaPorDentro({ dados, participantes, fichas, livro, aplicar, caido })
         const r = resultados[par.id];
         return (
           <div key={par.id} className={styles.par}>
-            <span><b>{par.g.ver.nome}</b> enxerga <b>{par.a.ver.nome}</b>{emEsconderijo(mapa, par.a) ? ' (esconderijo, +5)' : ''}</span>
+            <span><b>{par.g.ver.nome}</b> enxerga {par.corpo ? 'o corpo de ' : ''}<b>{par.a.ver.nome}</b>{!par.corpo && emEsconderijo(mapa, par.a) ? ' (esconderijo, +5)' : ''}</span>
             {!r && <button type="button" onClick={() => rolar(par)}>Rolar Percepção</button>}
             {r && !r.viu && (
               <>

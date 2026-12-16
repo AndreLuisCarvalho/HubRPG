@@ -123,6 +123,7 @@ export default function Planta({ isca, mapa, participantes, mestre, selecionado,
             data-lado={p.lado}
             data-selecionada={selecionado === p.id || undefined}
             data-escondido={p.escondido != null || undefined}
+            data-caido={caido(p) || undefined}
             onPointerDown={(e) => {
               if (ferramenta) return;
               e.stopPropagation();
@@ -134,7 +135,7 @@ export default function Planta({ isca, mapa, participantes, mestre, selecionado,
             {mestre && p.lado === 'ameacas' && p.olhar != null && DIRECOES[p.olhar] && (
               <line className={styles.mira} x2={DIRECOES[p.olhar][0] * (CASA / 2 - 2)} y2={DIRECOES[p.olhar][1] * (CASA / 2 - 2)} />
             )}
-            <text textAnchor="middle" dy=".35em">{(p.ver?.nome ?? '?').charAt(0).toUpperCase()}</text>
+            <text textAnchor="middle" dy=".35em">{caido(p) ? '×' : (p.ver?.nome ?? '?').charAt(0).toUpperCase()}</text>
             <title>{p.ver?.nome}</title>
           </g>
         ))}

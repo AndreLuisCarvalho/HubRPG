@@ -148,3 +148,39 @@ export function ataqueFurtivo(mapa, atacante, alvo) {
   if (!mapa || !atacante.pos || !alvo.pos || alvo.olhar == null) return false;
   return !campoDeVisao(mapa, alvo.pos, alvo.olhar).has(chave(atacante.pos.x, atacante.pos.y));
 }
+
+/* ---------- Corpos ---------- */
+export const ALERTA_POR_QUEDA = 2;
+export const ALERTA_MAXIMO = 6;
+export const DT_CORPO = 10;
+export const alertaDe = (dados) => Math.min(ALERTA_MAXIMO, Math.max(0, Number(dados?.furtivo?.alerta) || 0));
+const distancia = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+/** Guardas que acabaram de cair: +1 ruído cada, e +2 de Percepção para os outros guardas (até +6), até o mestre limpar */
+export function registrarQuedas(dados, ids) {
+  if (!ehFurtivo(dados) || !ids.length) return dados;
+  const novo = mudarRuido(dados, ids.length);
+  return {
+    ...novo,
+    furtivo: {
+      ...novo.furtivo,
+      caidos: [...new Set([...(dados.furtivo.caidos ?? []), ...ids])],
+      alerta: Math.min(ALERTA_MAXIMO, alertaDe(dados) + ALERTA_POR_QUEDA * ids.length),
+    },
+  };
+}
+
+/** Os corpos (guardas caídos) encostados no agente e que ainda estão à vista (fora de esconderijo) */
+export const corposAoLado = (mapa, agente, corpos) => (
+  agente?.pos ? corpos.filter((c) => c.pos && distancia(agente.pos, c.pos) <= 1 && !emEsconderijo(mapa, c)) : []
+);
+
+/** Esconderijos livres onde dá para arrastar o corpo (até 2 casas dele) */
+export function esconderijosParaCorpo(mapa, corpo, ocupadas) {
+  const alvos = new Map();
+  for (const k of mapa.esconderijos) {
+    const [x, y] = k.split(',').map(Number);
+    if (distancia(corpo.pos, { x, y }) <= 2 && !ocupadas.some((o) => o.x === x && o.y === y)) alvos.set(k, 1);
+  }
+  return alvos;
+}

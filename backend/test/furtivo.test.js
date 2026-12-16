@@ -147,4 +147,28 @@ describe('furtividade: planta em grade', () => {
     await t.api('PUT', `/combates/${combate}`, jogador.token, { dados: JSON.stringify({ ...d, furtivo: { ...d.furtivo, isca: { x: 0, y: 0 } } }) });
     assert.deepEqual((await doBanco()).furtivo.isca, { x: 6, y: 4 });
   });
+
+  it('o agente esconde o corpo de um guarda caído num esconderijo perto, e só nele', async () => {
+    const base = await doBanco();
+    const mapa = { ...base.furtivo.mapa, esconderijos: ['7,4'] };
+    const partic = base.participantes.map((p) => (p.id === 'g1' ? { ...p, pos: { x: 6, y: 3 } } : p));
+    await t.api('PUT', `/combates/${combate}`, mestre.token, { dados: JSON.stringify({ ...base, participantes: partic, furtivo: { ...base.furtivo, mapa, caidos: ['g1'] } }) });
+    const arrastar = async (x, y, id = 'g1') => {
+      const d = await doBanco();
+      const linha = { id: `c${Math.random()}`, tipo: 'acao', texto: 'corpo', dados: { corpo: { id, x, y } } };
+      await t.api('PUT', `/combates/${combate}`, jogador.token, { dados: JSON.stringify({ ...d, log: [...(d.log ?? []), linha] }) });
+      return (await doBanco()).participantes.find((p) => p.id === id).pos;
+    };
+    assert.deepEqual(await arrastar(5, 2), { x: 6, y: 3 });   // não é esconderijo
+    assert.deepEqual(await arrastar(7, 4), { x: 7, y: 4 });
+  });
+
+  it('não esconde quem não caiu', async () => {
+    const d = await doBanco();
+    await t.api('PUT', `/combates/${combate}`, mestre.token, { dados: JSON.stringify({ ...d, furtivo: { ...d.furtivo, caidos: [] }, participantes: d.participantes.map((p) => (p.id === 'g1' ? { ...p, pos: { x: 6, y: 3 } } : p)) }) });
+    const linha = { id: 'x1', tipo: 'acao', texto: 'corpo', dados: { corpo: { id: 'g1', x: 7, y: 4 } } };
+    const atual = await doBanco();
+    await t.api('PUT', `/combates/${combate}`, jogador.token, { dados: JSON.stringify({ ...atual, log: [...(atual.log ?? []), linha] }) });
+    assert.deepEqual((await doBanco()).participantes.find((p) => p.id === 'g1').pos, { x: 6, y: 3 });
+  });
 });

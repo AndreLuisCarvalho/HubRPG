@@ -19,7 +19,7 @@ import { cenarioDe } from './cenarios';
 import { pagar, podePagar, semAcoes } from './economia';
 import { BarraDoAgente, IscaNoMapa, MedidorDeRuido, VigiaDosGuardas } from './Furtividade';
 import Planta from './Planta';
-import { alcancavel, ataqueFurtivo, criarPlanta, ehFurtivo, ligarFurtivo, mudarRuido, ruidoDoAtaque, temSilenciador } from './ruido';
+import { alcancavel, ataqueFurtivo, corposAoLado, criarPlanta, ehFurtivo, esconderijosParaCorpo, ligarFurtivo, mudarRuido, registrarQuedas, ruidoDoAtaque, temSilenciador } from './ruido';
 import { pedidoVivo } from './reacao';
 import OrdemLateral from './OrdemLateral';
 import Palco from './Palco';
@@ -651,7 +651,11 @@ export default function Arena({
   const moverRef = useRef(null);
   const mapa = furtivo ? dados.furtivo.mapa : null;
   const mostrarPlanta = Boolean(mapa && !cartasNoFurtivo && !(aba && agindo));
-  const alcance = mapa && movendo && ator?.pos && naVez
+  const corposDaCena = vistos.filter((p) => p.lado === 'ameacas' && p.pos && estaCaido(p));
+  const corposPerto = mapa && ator?.lado === 'agentes' ? corposAoLado(mapa, ator, corposDaCena) : [];
+  const alcance = mapa && movendo === 'corpo' && corposPerto[0] && naVez
+    ? esconderijosParaCorpo(mapa, corposPerto[0], participantes.filter((p) => p.pos).map((p) => p.pos))
+    : mapa && movendo && ator?.pos && naVez
     ? alcancavel(mapa, ator.pos, movendo === 'correr' || movendo === 'isca' ? 6 : 3, participantes.filter((p) => p.id !== ator.id && p.pos).map((p) => p.pos))
     : null;
   const mudarMapa = (novo) => salvar({ ...ultimosDados.current, furtivo: { ...ultimosDados.current.furtivo, mapa: novo } });
@@ -673,6 +677,23 @@ export default function Arena({
   function abrirCombateAberto() {
     salvar(comLog(ligarFurtivo(ultimosDados.current, false), ['O alarme soa! Combate aberto.', 'O alarme soa! Combate aberto.', 'sistema', 'fracasso']));
   }
+  // Furtividade: guarda que cai faz barulho (+1 ruído) e deixa os outros em alerta. O mestre registra a queda uma vez só
+  const quedasTratadas = useRef(new Set());
+  const jaRegistrados = dados.furtivo?.caidos;
+  const caidosAgora = furtivo && mestre ? vistos.filter((p) => p.lado === 'ameacas' && estaCaido(p)).map((p) => p.id).join(',') : '';
+  useEffect(() => {
+    if (!caidosAgora || !andamento) return;
+    const registro = new Set(jaRegistrados ?? []);
+    const novos = vistos.filter((p) => caidosAgora.split(',').includes(p.id) && !registro.has(p.id) && !quedasTratadas.current.has(p.id));
+    if (!novos.length) return;
+    novos.forEach((p) => quedasTratadas.current.add(p.id));
+    const nomes = novos.map((p) => p.ver.nome).join(' e ');
+    const texto = `${nomes} cai${novos.length > 1 ? 'em' : ''} com barulho (+${novos.length} ruído). Os guardas ficam em alerta (+2 em Percepção).`;
+    salvar(comLog(registrarQuedas(ultimosDados.current, novos.map((p) => p.id)), [texto, `${nomes} cai${novos.length > 1 ? 'em' : ''} com barulho!`, 'sistema', 'fracasso']));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reage só a quem caiu
+  }, [caidosAgora, andamento]);
+  const limparAlerta = () => salvar({ ...ultimosDados.current, furtivo: (({ alerta: _alerta, ...resto }) => resto)(ultimosDados.current.furtivo) });
+
   function descobrir(p) {
     const atual = ultimosDados.current;
     const novo = { ...atual, participantes: atual.participantes.map((x) => {
@@ -955,13 +976,14 @@ export default function Arena({
             onAjustar={(delta) => salvar(mudarRuido(ultimosDados.current, delta))}
             onAbrirCombate={abrirCombateAberto}
             onDescobrir={descobrir}
+            onLimparAlerta={limparAlerta}
           />
           {mestre && mapa && andamento && <IscaNoMapa isca={dados.furtivo?.isca} onLimpar={limparIsca} />}
           {mestre && mapa && andamento && (
             <VigiaDosGuardas fisico={meusDadosFisicos} dados={dados} participantes={vistos} fichas={fichas} livro={livro} aplicar={aplicar} caido={(p) => estaCaido(p)} />
           )}
           {andamento && naVez && agindo && ator.lado === 'agentes' && (
-            <BarraDoAgente fisico={meusDadosFisicos} dados={dados} ator={ator} fichas={fichas} livro={livro} aplicar={aplicar} temPlanta={Boolean(mapa)} movendo={movendo} onMirar={setMovendo} moverRef={moverRef} />
+            <BarraDoAgente fisico={meusDadosFisicos} dados={dados} ator={ator} fichas={fichas} livro={livro} aplicar={aplicar} temPlanta={Boolean(mapa)} movendo={movendo} onMirar={setMovendo} moverRef={moverRef} corpos={corposPerto} />
           )}
         </div>
       )}

@@ -236,6 +236,21 @@ export function combateDoJogador(corpo, atual, minhas = new Set()) {
     // Isca sonora: o agente aponta uma casa livre da planta (a última linha válida vale)
     const mapa = antes.furtivo.mapa;
     const pontos = novas.map((e) => e.dados?.isca).filter((i) => i && mapa);
+    // Esconder corpo: um agente do jogador, encostado no guarda caído, arrasta o corpo até um esconderijo perto dele
+    const caidos = new Set(antes.furtivo.caidos ?? []);
+    for (const c of novas.map((e) => e.dados?.corpo).filter((c) => c && mapa)) {
+      const i = participantes.findIndex((p) => p.id === c.id);
+      const corpo = participantes[i];
+      const x = Number(c.x);
+      const y = Number(c.y);
+      if (i < 0 || !caidos.has(c.id) || corpo.lado !== 'ameacas' || !corpo.pos || !Number.isInteger(x) || !Number.isInteger(y)) continue;
+      const perto = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+      const encostado = participantes.some((a) => a.lado === 'agentes' && minhas.has(a.fichaId) && a.pos && perto(a.pos, corpo.pos) <= 1);
+      if (encostado && perto(corpo.pos, { x, y }) <= 2 && (mapa.esconderijos ?? []).includes(`${x},${y}`)) {
+        participantes[i] = { ...corpo, pos: { x, y } };
+        dados.participantes = participantes;
+      }
+    }
     for (const i of pontos) {
       const x = Number(i.x);
       const y = Number(i.y);
