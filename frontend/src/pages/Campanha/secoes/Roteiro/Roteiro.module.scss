@@ -10,7 +10,7 @@ $ouro: #d9a54a;
   flex: 1;
   min-height: 0;
 
-  @include celular { grid-template-rows: none; flex: none; }
+  // Celular também cabe na tela: só a área do quadro/texto rola por dentro
 }
 
 // Modo mesa: a missão ocupa a altura toda da janela
@@ -26,7 +26,8 @@ $ouro: #d9a54a;
 
 .topo {
   h1 { @include fonte-titulo; font-size: 1.8rem; }
-  p { font-size: 0.88rem; line-height: 1.5; color: var(--texto-suave); }
+  p { font-size: 0.88rem; line-height: 1.5; color: var(--texto-suave); @include celular { display: none; } }
+  h1 { @include celular { font-size: 1.4rem; } }
 }
 
 .carregando, .vazio { color: var(--texto-suave); font-size: 0.85rem; }
@@ -165,9 +166,10 @@ $ouro: #d9a54a;
 .editor {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   min-height: 0;
   min-width: 0;
+  height: 100%;
 }
 
 .editorTopo {

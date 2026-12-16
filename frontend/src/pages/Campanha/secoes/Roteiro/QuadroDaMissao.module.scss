@@ -1,17 +1,18 @@
-.quadro { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.quadro { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; flex: 1; }
 
 .barra {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid var(--borda); border-radius: 3px;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 3px;
   > span { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-suave); margin-right: 4px; }
   small { flex: 1 0 100%; margin-top: 2px; font-size: 0.78rem; line-height: 1.45; color: var(--texto-suave); }
+  @media (max-height: 820px) { small { display: none; } }
   button {
-    min-height: 40px; padding: 7px 14px; border-radius: 3px; border: 1px dashed var(--borda); background: none;
+    min-height: 36px; padding: 5px 12px; border-radius: 3px; border: 1px dashed var(--borda); background: none;
     color: var(--texto-suave); font: inherit; font-size: 0.82rem; cursor: pointer;
     &:hover { color: var(--texto); border-color: var(--cor); }
   }
 }
 
-.rolagem { overflow: auto; height: 62vh; min-height: 320px; border-radius: 3px; border: 1px solid var(--borda); background: rgba(0, 0, 0, 0.25); overscroll-behavior: contain; }
+.rolagem { overflow: auto; flex: 1; min-height: 160px; border-radius: 3px; border: 1px solid var(--borda); background: rgba(0, 0, 0, 0.25); overscroll-behavior: contain; }
 
 .mesa {
   position: relative; touch-action: pan-x pan-y;
@@ -35,7 +36,7 @@
 
 .cartao {
   --tom: #8b8f99;
-  position: absolute; box-sizing: border-box; padding: 0.35rem 1.4rem 0.35rem 0.6rem; border-radius: 8px; cursor: grab; user-select: none; touch-action: none;
+  position: absolute; box-sizing: border-box; padding: 0.35rem 2.1rem 0.35rem 0.6rem; border-radius: 8px; cursor: grab; user-select: none; touch-action: none;
   display: flex; flex-direction: column; justify-content: center; gap: 0.1rem; overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--tom) 70%, transparent); background: color-mix(in srgb, var(--tom) 20%, #14141a);
 
@@ -55,7 +56,7 @@
 }
 
 .ponto {
-  position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; padding: 0; border-radius: 50%;
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; padding: 0; border-radius: 50%;
   border: 2px solid var(--tom); background: #14141a; cursor: crosshair; touch-action: none;
   &:hover { background: var(--tom); }
 }
