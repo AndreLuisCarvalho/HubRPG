@@ -83,6 +83,15 @@ $sangue: #b3261c;
 
 /* ---------- 1 · Topo: título + timeline ---------- */
 .faixaFurtiva { grid-area: faixa; display: grid; gap: 4px; min-width: 0; }
+// Tablet deitado (larga e baixa): medidor e botões numa coluna à esquerda e a planta com a altura toda ao lado
+@media (min-width: 900px) and (min-height: 541px) and (max-height: 780px) {
+  .arena[data-furtivo] {
+    grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'topo topo' 'faixa centro' 'hud hud';
+  }
+  .faixaFurtiva { align-content: start; overflow-y: auto; min-height: 0; }
+}
 
 .topo {
   grid-area: topo;

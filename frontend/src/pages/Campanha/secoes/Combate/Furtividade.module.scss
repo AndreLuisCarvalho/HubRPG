@@ -105,3 +105,13 @@
 .visto { color: #ff8b84; font-weight: 700; }
 
 .vigia { padding: 6px 14px; }
+
+// Tela baixa: o medidor perde o texto de efeito (o nível já diz) e tudo fica mais justo
+@media (max-height: 780px) {
+  .medidor,
+  .barra { margin: 2px 8px; padding: 4px 8px; }
+  .efeito { display: none; }
+  .escondidos { margin-top: 3px; }
+  .vigia { padding: 2px 8px; }
+  .par { padding: 2px 0; }
+}

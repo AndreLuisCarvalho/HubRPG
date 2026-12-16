@@ -137,3 +137,14 @@ export const agentesNoCampo = (mapa, guarda, agentes) => {
 };
 
 export const emEsconderijo = (mapa, p) => Boolean(p.pos && mapa.esconderijos.includes(chave(p.pos.x, p.pos.y)));
+
+/**
+ * Ataque furtivo: um agente escondido, ou fora do campo de visão do guarda, acerta quem não o percebeu (+2d6 de dano).
+ * O mestre tira o "escondido" quando o guarda o descobre.
+ */
+export function ataqueFurtivo(mapa, atacante, alvo) {
+  if (atacante?.lado !== 'agentes' || alvo?.lado !== 'ameacas') return false;
+  if (atacante.escondido != null) return true;
+  if (!mapa || !atacante.pos || !alvo.pos || alvo.olhar == null) return false;
+  return !campoDeVisao(mapa, alvo.pos, alvo.olhar).has(chave(atacante.pos.x, atacante.pos.y));
+}

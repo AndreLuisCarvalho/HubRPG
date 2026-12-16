@@ -17,9 +17,9 @@ import { nomeDaPericia, semPedido } from './resistenciaDoMestre';
 import EscolherFundoDoCombate from './EscolherFundoDoCombate';
 import { cenarioDe } from './cenarios';
 import { pagar, podePagar, semAcoes } from './economia';
-import { BarraDoAgente, MedidorDeRuido, VigiaDosGuardas } from './Furtividade';
+import { BarraDoAgente, IscaNoMapa, MedidorDeRuido, VigiaDosGuardas } from './Furtividade';
 import Planta from './Planta';
-import { alcancavel, criarPlanta, ehFurtivo, ligarFurtivo, mudarRuido, ruidoDoAtaque, temSilenciador } from './ruido';
+import { alcancavel, ataqueFurtivo, criarPlanta, ehFurtivo, ligarFurtivo, mudarRuido, ruidoDoAtaque, temSilenciador } from './ruido';
 import { pedidoVivo } from './reacao';
 import OrdemLateral from './OrdemLateral';
 import Palco from './Palco';
@@ -652,11 +652,20 @@ export default function Arena({
   const mapa = furtivo ? dados.furtivo.mapa : null;
   const mostrarPlanta = Boolean(mapa && !cartasNoFurtivo && !(aba && agindo));
   const alcance = mapa && movendo && ator?.pos && naVez
-    ? alcancavel(mapa, ator.pos, movendo === 'correr' ? 6 : 3, participantes.filter((p) => p.id !== ator.id && p.pos).map((p) => p.pos))
+    ? alcancavel(mapa, ator.pos, movendo === 'correr' || movendo === 'isca' ? 6 : 3, participantes.filter((p) => p.id !== ator.id && p.pos).map((p) => p.pos))
     : null;
   const mudarMapa = (novo) => salvar({ ...ultimosDados.current, furtivo: { ...ultimosDados.current.furtivo, mapa: novo } });
   const girarGuarda = (id, olhar) => salvar({ ...ultimosDados.current, participantes: ultimosDados.current.participantes.map((p) => (p.id === id ? { ...p, olhar } : p)) });
-  const levarFicha = (id, x, y) => salvar({ ...ultimosDados.current, participantes: ultimosDados.current.participantes.map((p) => (p.id === id ? { ...p, pos: { x, y } } : p)) });
+  // O guarda que chega na casa da isca a apaga
+  const levarFicha = (id, x, y) => {
+    const atual = ultimosDados.current;
+    const isca = atual.furtivo?.isca;
+    const chegou = isca && isca.x === x && isca.y === y && participantes.find((p) => p.id === id)?.lado === 'ameacas';
+    const furtivoNovo = chegou ? (({ isca: _isca, ...resto }) => resto)(atual.furtivo) : atual.furtivo;
+    salvar({ ...atual, ...(furtivoNovo && { furtivo: furtivoNovo }), participantes: atual.participantes.map((p) => (p.id === id ? { ...p, pos: { x, y } } : p)) });
+  };
+  const limparIsca = () => salvar({ ...ultimosDados.current, furtivo: (({ isca: _isca, ...resto }) => resto)(ultimosDados.current.furtivo) });
+  const emboscada = (alvo) => furtivo && ataqueFurtivo(mapa, ator, alvo);
   function tocarCasa(x, y) {
     moverRef.current?.({ x, y });
     setMovendo(null);
@@ -947,11 +956,12 @@ export default function Arena({
             onAbrirCombate={abrirCombateAberto}
             onDescobrir={descobrir}
           />
+          {mestre && mapa && andamento && <IscaNoMapa isca={dados.furtivo?.isca} onLimpar={limparIsca} />}
           {mestre && mapa && andamento && (
-            <VigiaDosGuardas dados={dados} participantes={vistos} fichas={fichas} livro={livro} aplicar={aplicar} caido={(p) => estaCaido(p)} />
+            <VigiaDosGuardas fisico={meusDadosFisicos} dados={dados} participantes={vistos} fichas={fichas} livro={livro} aplicar={aplicar} caido={(p) => estaCaido(p)} />
           )}
           {andamento && naVez && agindo && ator.lado === 'agentes' && (
-            <BarraDoAgente dados={dados} ator={ator} fichas={fichas} livro={livro} aplicar={aplicar} temPlanta={Boolean(mapa)} movendo={movendo} onMirar={setMovendo} moverRef={moverRef} />
+            <BarraDoAgente fisico={meusDadosFisicos} dados={dados} ator={ator} fichas={fichas} livro={livro} aplicar={aplicar} temPlanta={Boolean(mapa)} movendo={movendo} onMirar={setMovendo} moverRef={moverRef} />
           )}
         </div>
       )}
@@ -1006,6 +1016,7 @@ export default function Arena({
             onCelula={tocarCasa}
             onMapa={mudarMapa}
             onMoverFicha={levarFicha}
+            isca={dados.furtivo?.isca}
             onGirar={girarGuarda}
             caido={(p) => p.ver != null && p.lado === 'ameacas' && estaCaido(p)}
             onEscolher={(p) => mestre && setFichaSel(p.id)}
@@ -1100,6 +1111,7 @@ export default function Arena({
               escolha={carta.escolha}
               itemUid={carta.item}
               pedidoReacao={dados.pedidoReacao}
+              emboscada={emboscada}
               pedidoResistencia={dados.pedidoResistencia}
               ator={ator}
               mestre={mestre}
