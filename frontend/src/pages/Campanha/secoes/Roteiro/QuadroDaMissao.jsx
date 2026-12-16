@@ -25,6 +25,12 @@ const ROTA = { mapa: 'mapas', item: 'itens', puzzle: 'puzzles' };
 
 const quadroCompleto = (q = {}) => ({ soltos: [], fios: [], pos: {}, ...q });
 
+/** A corda cai um pouco no meio, como um barbante pendurado entre dois pregos */
+const folga = (a, b) => Math.min(70, 14 + Math.hypot(b.x - a.x, b.y - a.y) * 0.12);
+const cordaEntre = (a, b) => `M ${a.x} ${a.y} Q ${(a.x + b.x) / 2} ${(a.y + b.y) / 2 + folga(a, b) * 2} ${b.x} ${b.y}`;
+/** Altura do meio da curva, onde fica o rótulo */
+const pontaDaCorda = (a, b) => (a.y + b.y) / 2 + folga(a, b);
+
 export default function QuadroDaMissao({ d, mudar, apoio, campanha }) {
   const quadro = quadroCompleto(d.quadro);
   const [arrasto, setArrasto] = useState(null);     // { chave, x, y }
@@ -136,56 +142,6 @@ export default function QuadroDaMissao({ d, mudar, apoio, campanha }) {
         <small>Mencione algo no texto com @ e ele aparece aqui. Arraste o ponto de um cartão até outro para ligar.</small>
       </div>
 
-      <div className={styles.rolagem}>
-        <div ref={mesa} className={styles.mesa} style={{ width: TAMANHO.l, height: TAMANHO.a }} onPointerMove={(e) => { moverArrasto(e); moverFio(e); }}>
-          <svg className={styles.fios} width={TAMANHO.l} height={TAMANHO.a} aria-hidden="true">
-            {fiosVisiveis.map((f) => {
-              const a = centro(f.de);
-              const b = centro(f.para);
-              return (
-                <g key={f.id} data-ativo={f.id === fio || undefined}>
-                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
-                  <line className={styles.grosso} x1={a.x} y1={a.y} x2={b.x} y2={b.y} onClick={() => { setFio(f.id); setAberto(null); }} />
-                  {f.rotulo && <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 6} textAnchor="middle">{f.rotulo}</text>}
-                </g>
-              );
-            })}
-            {ligando && <line className={styles.provisorio} x1={centro(ligando.de).x} y1={centro(ligando.de).y} x2={ligando.x} y2={ligando.y} />}
-          </svg>
-
-          {cartoes.length === 0 && <p className={styles.vazio}>Nada aqui ainda. Escreva no Texto e mencione com @, ou crie um cartão acima.</p>}
-
-          {cartoes.map((c) => {
-            const p = onde(c.chave);
-            return (
-              <div
-                key={c.chave}
-                className={styles.cartao}
-                data-tipo={c.tipo}
-                data-cartao={c.chave}
-                data-aberto={c.chave === aberto || undefined}
-                style={{ left: p.x, top: p.y, width: LARGURA, height: ALTURA }}
-                onPointerDown={(e) => comecarArrasto(e, c.chave)}
-                onPointerUp={soltarArrasto}
-                onPointerCancel={soltarArrasto}
-              >
-                <small>{c.detalhe}</small>
-                <b>{c.nome || (c.solto ? 'Sem texto' : '')}</b>
-                <button
-                  type="button"
-                  className={styles.ponto}
-                  aria-label={`Ligar ${c.nome || 'cartão'} a outro cartão`}
-                  onPointerDown={(e) => comecarFio(e, c.chave)}
-                  onPointerMove={moverFio}
-                  onPointerUp={soltarFio}
-                  onPointerCancel={() => setLigando(null)}
-                />
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
       {fioAtual && (
         <div className={styles.painel} role="group" aria-label="Fio selecionado">
           <label>
@@ -225,6 +181,57 @@ export default function QuadroDaMissao({ d, mudar, apoio, campanha }) {
           <button type="button" onClick={() => setAberto(null)}>Fechar</button>
         </div>
       )}
+
+      <div className={styles.rolagem}>
+        <div ref={mesa} className={styles.mesa} style={{ width: TAMANHO.l, height: TAMANHO.a }} onPointerMove={(e) => { moverArrasto(e); moverFio(e); }}>
+          <svg className={styles.fios} width={TAMANHO.l} height={TAMANHO.a} aria-hidden="true">
+            {fiosVisiveis.map((f) => {
+              const a = centro(f.de);
+              const b = centro(f.para);
+              return (
+                <g key={f.id} data-ativo={f.id === fio || undefined}>
+                  <path className={styles.corda} d={cordaEntre(a, b)} />
+                  <path className={styles.torcido} d={cordaEntre(a, b)} />
+                  <path className={styles.grosso} d={cordaEntre(a, b)} onClick={() => { setFio(f.id); setAberto(null); }} />
+                  {f.rotulo && <text x={(a.x + b.x) / 2} y={pontaDaCorda(a, b) - 6} textAnchor="middle">{f.rotulo}</text>}
+                </g>
+              );
+            })}
+            {ligando && <path className={styles.provisorio} d={cordaEntre(centro(ligando.de), ligando)} />}
+          </svg>
+
+          {cartoes.length === 0 && <p className={styles.vazio}>Nada aqui ainda. Escreva no Texto e mencione com @, ou crie um cartão acima.</p>}
+
+          {cartoes.map((c) => {
+            const p = onde(c.chave);
+            return (
+              <div
+                key={c.chave}
+                className={styles.cartao}
+                data-tipo={c.tipo}
+                data-cartao={c.chave}
+                data-aberto={c.chave === aberto || undefined}
+                style={{ left: p.x, top: p.y, width: LARGURA, height: ALTURA }}
+                onPointerDown={(e) => comecarArrasto(e, c.chave)}
+                onPointerUp={soltarArrasto}
+                onPointerCancel={soltarArrasto}
+              >
+                <small>{c.detalhe}</small>
+                <b>{c.nome || (c.solto ? 'Sem texto' : '')}</b>
+                <button
+                  type="button"
+                  className={styles.ponto}
+                  aria-label={`Ligar ${c.nome || 'cartão'} a outro cartão`}
+                  onPointerDown={(e) => comecarFio(e, c.chave)}
+                  onPointerMove={moverFio}
+                  onPointerUp={soltarFio}
+                  onPointerCancel={() => setLigando(null)}
+                />
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
