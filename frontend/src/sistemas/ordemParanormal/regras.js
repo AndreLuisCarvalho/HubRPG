@@ -1,7 +1,7 @@
 // Como o sistema CALCULA. Funções puras: recebem dados, devolvem resultado.
 import {
   CLASSES, CONTAGENS, CUSTO_POR_CIRCULO, ESCUDO, ESTAGIOS, GRAUS, HABILIDADES_SOBREVIVENTE, NEX,
-  NOMES_PROFICIENCIA, ORIGENS, PERICIAS, PROTECOES, RECURSOS, ELEMENTOS, TAMANHOS, TREINAMENTO_ESPECIAL,
+  ORIGENS, PERICIAS, PROTECOES, RECURSOS, ELEMENTOS, TAMANHOS, TREINAMENTO_ESPECIAL,
 } from './modelo';
 import { TRILHAS } from './trilhas';
 import { PODERES } from './poderes';
@@ -464,9 +464,6 @@ export function proficiencias(dados) {
   const extras = dados.proficienciasExtras ?? [];
   return [...new Set([...daClasse.armas, ...daClasse.protecoes, ...extras])];
 }
-
-export const nomesDasProficiencias = (dados) =>
-  proficiencias(dados).map((id) => NOMES_PROFICIENCIA[id]).filter(Boolean);
 
 // Sem proficiência na proteção (escudo conta como pesada): −2d20 em testes de Força e Agilidade
 export function semProficienciaNaProtecao(dados) {

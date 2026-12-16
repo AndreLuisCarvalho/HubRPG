@@ -74,7 +74,7 @@ export default function Lousa({ itens, mural, onCriar, onMover, onLigar, onSolta
   };
 
   /* ---------- Arrastar ---------- */
-  function comecarArrasto(e, item, i) {
+  function comecarArrasto(e, item) {
     if (e.target.closest('button, textarea') || e.button > 0) return;
     const { x, y } = lugares[item.chave];
     const inicio = { px: e.clientX, py: e.clientY, x, y, moveu: false };

@@ -46,9 +46,6 @@ export function estadoDo(arquivo) {
   return senha && !destrancado ? 'trancado' : 'aberto';
 }
 
-// "Hospital  São Lucas" = "hospital sao lucas": sem diferença de maiúscula, acento e espaços
-const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-export const senhaConfere = (digitada, senha) => normalizar(digitada) === normalizar(senha);
 
 /** Agrupa por caso, na ordem em que cada caso apareceu. Sem caso vai por último. */
 export function porCaso(arquivos) {

@@ -5,4 +5,3 @@ const SISTEMAS = {
 };
 
 export const obterSistema = (id) => SISTEMAS[id] ?? null;
-export const listaSistemas = Object.values(SISTEMAS);
