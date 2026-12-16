@@ -4,9 +4,9 @@ $ouro: #d9a54a;
 
 // PC: a página ocupa a altura da janela; a lista e a missão rolam cada uma por dentro
 .pagina {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   flex: 1;
   min-height: 0;
 
@@ -25,9 +25,16 @@ $ouro: #d9a54a;
 }
 
 .topo {
-  h1 { @include fonte-titulo; font-size: 1.8rem; }
-  p { font-size: 0.88rem; line-height: 1.5; color: var(--texto-suave); @include celular { display: none; } }
-  h1 { @include celular { font-size: 1.4rem; } }
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--borda);
+
+  h1 { margin: 0; @include fonte-titulo; font-size: 1.6rem; white-space: nowrap; }
+  h1 { @include celular { font-size: 1.3rem; } }
+  @include celular { flex-wrap: wrap; gap: 8px; }
 }
 
 .carregando, .vazio { color: var(--texto-suave); font-size: 0.85rem; }
@@ -35,8 +42,8 @@ $ouro: #d9a54a;
 .grade {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 10px;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
   min-height: 0;
 }
 
@@ -200,11 +207,12 @@ $ouro: #d9a54a;
 
 .editorTopo {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
-.nomes { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.nomes { display: grid; flex: 1 1 260px; gap: 2px; min-width: 0; }
 
 .nome, .resumo {
   width: 100%;
@@ -630,10 +638,10 @@ $ouro: #d9a54a;
 .tudoCerto { font-size: 0.85rem; color: #6fcf97; }
 
 .modos {
-  display: inline-flex; gap: 0.25rem; padding: 0.2rem; border-radius: 10px; border: 1px solid var(--borda); align-self: flex-start;
+  display: inline-flex; gap: 0.25rem; padding: 0.2rem; border-radius: 10px; border: 1px solid var(--borda);
 
   button {
-    min-height: 40px; padding: 0 1rem; border: 0; border-radius: 8px; background: transparent; color: var(--texto-suave); font: inherit; cursor: pointer;
+    min-height: 36px; padding: 0 1rem; border: 0; border-radius: 8px; background: transparent; color: var(--texto-suave); font: inherit; cursor: pointer;
     &[aria-checked='true'] { background: color-mix(in srgb, var(--cor) 22%, transparent); color: var(--texto); }
   }
 }

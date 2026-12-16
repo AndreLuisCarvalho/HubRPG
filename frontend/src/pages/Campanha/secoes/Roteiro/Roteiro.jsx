@@ -94,17 +94,9 @@ export default function Roteiro({ campanha }) {
 
   return (
     <section className={styles.pagina}>
+      {/* Barra do topo: título, as missões em abas e o campo para criar uma nova */}
       <header className={styles.topo}>
-        <div>
-          <h1>Roteiro</h1>
-          <p>As missões da campanha. Só você (o mestre) vê esta página.</p>
-        </div>
-      </header>
-
-      {erro && <p className="erro">{erro}</p>}
-
-      <div className={styles.grade} data-aberta={aberta ? true : undefined}>
-        {/* ---------- As missões em abas no topo, e o campo para criar uma nova ---------- */}
+        <h1 title="Só você (o mestre) vê esta página">Roteiro</h1>
         <div className={styles.lista}>
           {missoes.length > 0 && (
             <div className={styles.abas} role="tablist" aria-label="Missões">
@@ -120,8 +112,12 @@ export default function Roteiro({ campanha }) {
             <button type="submit" disabled={!nova.trim()}>+ Missão</button>
           </form>
         </div>
+      </header>
 
-        {/* ---------- A campanha ou a missão aberta ---------- */}
+      {erro && <p className="erro">{erro}</p>}
+
+      <div className={styles.grade} data-aberta={aberta ? true : undefined}>
+        {/* ---------- A missão aberta ---------- */}
         {aberta ? (
           <EditorDaMissao
             key={aberta.id}
@@ -193,6 +189,10 @@ function EditorDaMissao({ campanha, missao, apoio, onSalva, onJogar, onExcluir, 
             <Sortear tabela="resumo" atual={d.resumo} onSortear={(v) => mudar((x) => ({ ...x, resumo: v }))} />
           </div>
         </div>
+        <div className={styles.modos} role="radiogroup" aria-label="Como editar a missão">
+          <button type="button" role="radio" aria-checked={modo === 'texto'} onClick={() => setModo('texto')}>Texto</button>
+          <button type="button" role="radio" aria-checked={modo === 'quadro'} onClick={() => setModo('quadro')}>Quadro</button>
+        </div>
         <button type="button" className={styles.jogar} onClick={() => { gravar(); onSalva({ ...missao, nome: nome.trim() || missao.nome, dados: d }); onJogar(); }} title="Abrir o modo mesa para jogar esta missão">▶ Jogar</button>
         <button type="button" className={styles.apagar} onClick={onExcluir}>Apagar</button>
       </header>
@@ -213,11 +213,6 @@ function EditorDaMissao({ campanha, missao, apoio, onSalva, onJogar, onExcluir, 
           ))}
         </div>
       )}
-
-      <div className={styles.modos} role="radiogroup" aria-label="Como editar a missão">
-        <button type="button" role="radio" aria-checked={modo === 'texto'} onClick={() => setModo('texto')}>Texto</button>
-        <button type="button" role="radio" aria-checked={modo === 'quadro'} onClick={() => setModo('quadro')}>Quadro</button>
-      </div>
 
       {modo === 'texto' && (
         <TextoDaMissao valor={d.texto} onMudar={(texto) => mudar((x) => ({ ...x, texto }))} apoio={apoio} />
