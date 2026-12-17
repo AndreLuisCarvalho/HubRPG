@@ -110,4 +110,21 @@ describe('música ambiente', () => {
     assert.match(seis.corpo.erro, /5 fitas/);
     assert.equal((await t.api('PUT', url, mestre.token, { lista: cinco.slice(0, 4) })).status, 200);
   });
+
+  it('tirar da prateleira a fita que toca para o rádio', async () => {
+    const url = `/campanhas/${camp}/musica`;
+    const lista = [
+      { nome: 'A', link: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' },
+      { nome: 'B', link: 'https://www.youtube.com/watch?v=bbbbbbbbbbb' },
+    ];
+    const salva = (await t.api('PUT', url, mestre.token, { lista })).corpo.lista;
+    await t.api('PUT', url, mestre.token, { atual: { uri: salva[0].uri, estado: 'tocando' } });
+    // Tirar outra fita não mexe no que toca
+    let r = (await t.api('PUT', url, mestre.token, { lista: [salva[0]] })).corpo;
+    assert.equal(r.atual.estado, 'tocando');
+    // Tirar a que toca (ou todas) para o rádio
+    r = (await t.api('PUT', url, mestre.token, { lista: [] })).corpo;
+    assert.equal(r.atual.estado, 'parado');
+    assert.equal(r.atual.uri, null);
+  });
 });
