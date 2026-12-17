@@ -93,7 +93,18 @@ export default function TextoDaMissao({ valor, onMudar, apoio }) {
     const r = sel.getRangeAt(0).cloneRange();
     const alvo = caixa.current.getBoundingClientRect();
     const ponto = r.getClientRects()[0] ?? alvo;
-    setBusca((b) => ({ filtro: b?.filtro ?? '', texto: achou[2], indice: 0, x: Math.max(0, Math.min(ponto.left - alvo.left, alvo.width - 240)), y: ponto.bottom - alvo.top + 4 }));
+    // Menu fixo na janela: abre para baixo; se faltar espaço, abre para cima e encolhe a lista para caber
+    const abaixo = window.innerHeight - ponto.bottom - 12;
+    const acima = ponto.top - 12;
+    const paraCima = abaixo < 220 && acima > abaixo;
+    const espaco = paraCima ? acima : abaixo;
+    setBusca((b) => ({
+      filtro: b?.filtro ?? '', texto: achou[2], indice: 0,
+      x: Math.max(8, Math.min(ponto.left, window.innerWidth - 256)),
+      y: paraCima ? window.innerHeight - ponto.top + 4 : ponto.bottom + 4,
+      paraCima,
+      lista: Math.max(100, Math.min(260, espaco - 64)),
+    }));
   }
 
   function escolher(o) {
@@ -164,7 +175,7 @@ export default function TextoDaMissao({ valor, onMudar, apoio }) {
           onPaste={colar}
         />
         {busca && (
-          <div className={styles.menu} style={{ left: busca.x, top: busca.y }}>
+          <div className={styles.menu} style={{ left: busca.x, ...(busca.paraCima ? { bottom: busca.y } : { top: busca.y }) }}>
             {categorias.length > 1 && (
               <div className={styles.filtros} role="group" aria-label="Filtrar por tipo">
                 {['', ...categorias].map((c) => (
@@ -179,7 +190,7 @@ export default function TextoDaMissao({ valor, onMudar, apoio }) {
                 ))}
               </div>
             )}
-            <ul className={styles.itens} role="listbox" aria-label="Mencionar">
+            <ul className={styles.itens} role="listbox" aria-label="Mencionar" style={{ maxHeight: busca.lista }}>
               {filtradas.length === 0 && <li className={styles.nada}>Nada com “{busca.texto}”</li>}
               {filtradas.map((o, n) => (
                 <li key={chaveDeMencao(o.tipo, o.id)} role="option" aria-selected={n === busca.indice} ref={n === busca.indice ? itemAtivo : undefined}>

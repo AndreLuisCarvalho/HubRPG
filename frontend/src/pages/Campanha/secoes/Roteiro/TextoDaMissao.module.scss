@@ -32,7 +32,7 @@
 }
 
 .menu {
-  position: absolute; z-index: 5; margin: 0; padding: 0.25rem; min-width: 240px; max-width: 90%;
+  position: fixed; z-index: 50; margin: 0; padding: 0.25rem; min-width: 240px; max-width: min(90vw, 480px);
   display: flex; flex-direction: column; gap: 0.25rem;
   border-radius: 10px; border: 1px solid var(--borda); background: var(--fundo-painel, #16161a);
 
