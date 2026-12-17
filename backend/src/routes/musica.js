@@ -18,7 +18,7 @@ const router = Router({ caseSensitive: true });
 
 const URI = /^youtube:(playlist|video):[A-Za-z0-9_-]{11,64}$/;
 const ESTADOS = ['tocando', 'pausado', 'parado'];
-const LIMITE_LISTA = 60;
+const LIMITE_FITAS = 5;   // quem já tinha mais guardadas mantém, mas não cresce
 const SERVIDORES = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be', 'www.youtube-nocookie.com']);
 
 /** Aceita um link do YouTube (vídeo ou playlist) ou "youtube:playlist:ID" e devolve o "youtube:…" (ou null) */
@@ -64,7 +64,8 @@ router.put('/campanhas/:id/musica', async (req, res) => {
   const novo = { lista: antes.lista, atual: { ...antes.atual } };
 
   if (req.body?.lista !== undefined) {
-    if (!Array.isArray(req.body.lista) || req.body.lista.length > LIMITE_LISTA) return res.status(400).json({ erro: 'Lista inválida' });
+    if (!Array.isArray(req.body.lista) || req.body.lista.length > 60) return res.status(400).json({ erro: 'Lista inválida' });
+    if (req.body.lista.length > Math.max(LIMITE_FITAS, antes.lista.length)) return res.status(400).json({ erro: `No máximo ${LIMITE_FITAS} fitas. Tire uma para guardar outra` });
     const lista = [];
     for (const item of req.body.lista) {
       const bruto = item?.link ?? item?.uri;

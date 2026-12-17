@@ -96,4 +96,15 @@ describe('música ambiente', () => {
     assert.ok(doJogador.agora > 0);
     assert.equal((await t.api('PUT', url, jogador.token, { atual: { marco: true, posicao: 1 } })).status, 403);
   });
+
+  it('guarda no máximo 5 fitas (quem já tinha mais mantém, sem crescer)', async () => {
+    const url = `/campanhas/${camp}/musica`;
+    const fita = (n) => ({ nome: `Fita ${n}`, link: `https://www.youtube.com/watch?v=${String(n).padStart(11, 'a')}` });
+    const cinco = [1, 2, 3, 4, 5].map(fita);
+    assert.equal((await t.api('PUT', url, mestre.token, { lista: cinco })).status, 200);
+    const seis = (await t.api('PUT', url, mestre.token, { lista: [...cinco, fita(6)] }));
+    assert.equal(seis.status, 400);
+    assert.match(seis.corpo.erro, /5 fitas/);
+    assert.equal((await t.api('PUT', url, mestre.token, { lista: cinco.slice(0, 4) })).status, 200);
+  });
 });
