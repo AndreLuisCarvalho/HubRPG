@@ -12,7 +12,7 @@ import { confirmar } from '../../../../components/Confirmar/Confirmar';
  *  - mestre: os mapas ligados à sessão (ligar/desligar) e "Encerrar mapas";
  *  - todos: os relatórios de mapa guardados nesta sessão (miniatura; tocar abre o relatório).
  */
-export default function MapasDaSessao({ campanhaId, sessao, mestre, mapas, relatorios, agentes, onSessao, onRelatorios, onAbrirMapa }) {
+export default function MapasDaSessao({ campanhaId, sessao, mestre, mapas, relatorios, agentes, onSessao, onRelatorios, onAbrirMapa, onEditarMapa }) {
   const [encerrando, setEncerrando] = useState(false);
   const [aberto, setAberto] = useState(null);   // relatório aberto
   const ligados = mapasDaSessao(sessao);
@@ -43,6 +43,11 @@ export default function MapasDaSessao({ campanhaId, sessao, mestre, mapas, relat
               {onAbrirMapa
                 ? <button type="button" className={styles.abrirMapa} onClick={() => onAbrirMapa(m.id)} title={`Abrir só o mapa ${m.nome}`}>{m.nome}</button>
                 : m.nome}
+              {onEditarMapa && (
+                <button type="button" className={styles.editarMapa} onClick={() => onEditarMapa(m.id)} aria-label={`Editar o mapa ${m.nome}`} title="Editar mapa">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+                </button>
+              )}
               <button type="button" onClick={() => salvarLigados(ligados.filter((id) => id !== m.id))} aria-label={`Tirar ${m.nome} da sessão`} title="Tirar da sessão">✕</button>
             </span>
           ))}

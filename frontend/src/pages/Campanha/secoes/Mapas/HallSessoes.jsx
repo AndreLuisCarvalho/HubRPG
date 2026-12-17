@@ -8,7 +8,7 @@ import styles from './HallSessoes.module.scss';
  * (ligar/tirar, encerrar e os relatórios) e "Abrir mapas"; e os atalhos "Todos os mapas" e
  * "Sem sessão". Escolher abre os mapas filtrados por aquela sessão; o nome de um mapa abre só ele.
  */
-export default function HallSessoes({ campanhaId, sessoes, mapas, relatorios, agentes, onAbrir, onAbrirMapa, onSessao, onRelatorios }) {
+export default function HallSessoes({ campanhaId, sessoes, mapas, relatorios, agentes, onAbrir, onAbrirMapa, onEditarMapa, onSessao, onRelatorios }) {
   const raizes = mapas.filter((m) => !m.dados.paiId);
   const ligados = new Set(sessoes.flatMap(mapasDaSessao));
   const semSessao = raizes.filter((m) => !ligados.has(m.id));
@@ -56,6 +56,7 @@ export default function HallSessoes({ campanhaId, sessoes, mapas, relatorios, ag
                   onSessao={onSessao}
                   onRelatorios={onRelatorios}
                   onAbrirMapa={(id) => onAbrirMapa(String(s.id), id)}
+                  onEditarMapa={onEditarMapa}
                 />
               </li>
             );

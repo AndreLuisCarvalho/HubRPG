@@ -43,6 +43,17 @@
   }
 
   // O nome do mapa abre o mapa (alvo de toque bom no tablet)
+  button.editarMapa {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: var(--texto-suave);
+
+    &:hover { color: var(--cor); }
+  }
+
   button.abrirMapa {
     min-height: 32px;
     padding: 0 6px 0 0;
