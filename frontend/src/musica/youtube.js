@@ -54,8 +54,14 @@ export async function ligarPlayer({ pai, volume = 0.6, aoErro }) {
         onReady: () => { clearTimeout(limite); ok(); },
         onError: (e) => aoErro?.(ERROS[e.data] ?? 'O YouTube não conseguiu tocar isso'),
         onStateChange: (e) => {
-          // Um vídeo solto repete (é música de ambiente); playlist repete sozinha com setLoop
-          if (e.data === YT.PlayerState.ENDED && atualTipo === 'video') { player.seekTo(0); player.playVideo(); }
+          if (e.data !== YT.PlayerState.ENDED) return;
+          // Música de ambiente repete: um vídeo solto volta ao começo; a playlist volta à primeira faixa quando acaba a última.
+          // (Não usamos setLoop: logo depois de loadPlaylist ele recarregava a playlist anterior e a fita nova tocava a antiga.)
+          if (atualTipo === 'video') { player.seekTo(0); player.playVideo(); }
+          else if (atualTipo === 'playlist') {
+            const total = player.getPlaylist?.()?.length ?? 0;
+            if (total > 0 && (player.getPlaylistIndex?.() ?? 0) >= total - 1) player.playVideoAt(0);
+          }
         },
       },
     });
@@ -69,8 +75,9 @@ export async function ligarPlayer({ pai, volume = 0.6, aoErro }) {
       atualTipo = u.tipo;
       const startSeconds = Math.max(0, inicio);
       if (u.tipo === 'playlist') {
+        // Sem parar antes, o YouTube troca o nome da playlist mas continua tocando os vídeos da anterior
+        player.stopVideo?.();
         player.loadPlaylist({ list: u.id, listType: 'playlist', index: indice, startSeconds });
-        player.setLoop(true);
       } else {
         player.loadVideoById({ videoId: u.id, startSeconds });
       }
