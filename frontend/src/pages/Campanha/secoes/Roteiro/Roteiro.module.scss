@@ -212,7 +212,8 @@ $ouro: #d9a54a;
   gap: 10px;
 }
 
-.nomes { display: grid; flex: 1 1 260px; gap: 2px; min-width: 0; }
+.nomes { display: grid; flex: 1 1 260px; gap: 0; min-width: 0; }
+.slotMencao { display: contents; }
 
 .nome, .resumo {
   width: 100%;
@@ -225,7 +226,7 @@ $ouro: #d9a54a;
   &:hover, &:focus { border-color: var(--borda); outline: none; }
 }
 
-.nome { @include fonte-titulo; font-size: 1.5rem; }
+.nome { @include fonte-titulo; font-size: 1.3rem; }
 .resumo { font: inherit; font-size: 0.86rem; color: var(--texto-suave); }
 .resumoLinha { display: flex; align-items: center; gap: 4px; min-width: 0; }
 
