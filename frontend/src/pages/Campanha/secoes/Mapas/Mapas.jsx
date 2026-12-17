@@ -559,6 +559,20 @@ export default function Mapas({ campanha }) {
     if (regiao.mapaId && mapas.some((m) => m.id === regiao.mapaId)) irPara(regiao.mapaId, { tipo: 'entrar' });
   }
 
+  // Lápis do hall: abre o formulário do mapa sem entrar nele (busca a imagem e a POV antes)
+  async function editarMapaDoHall(id) {
+    const mapa = mapas.find((m) => m.id === id);
+    if (!mapa) return;
+    try {
+      const completo = await api.buscarMapa(id);
+      setPesados((p) => ({ ...p, [id]: { imagem: completo.imagem ?? '', nevoa: completo.nevoa ?? '' } }));
+      if (mapa.dados.temPov) carregarPov(id);
+      setJanela({ modo: 'mapa', mapa: { ...mapa, imagem: completo.imagem ?? '' } });
+    } catch (e) {
+      setErro(e.message);
+    }
+  }
+
   async function excluirMapa(mapa) {
     const plantas = mapas.filter((m) => m.dados.paiId === mapa.id);
     const aviso = plantas.length ? ` As plantas dos ${plantas.length} cômodos dele também serão apagadas.` : '';
@@ -1221,6 +1235,7 @@ export default function Mapas({ campanha }) {
           agentes={Object.fromEntries(agentes.map((a) => [a.id, a.nome]))}
           onAbrir={(sel) => setBusca({ sessao: sel })}
           onAbrirMapa={(sel, id) => setBusca({ sessao: sel, mapa: String(id) })}
+          onEditarMapa={editarMapaDoHall}
           onSessao={(sessao) => { trocarSessao(sessao); api.listarMapas(campanha.id).then((m) => setMapas(m.map(comPadroes))).catch(() => {}); }}
           onRelatorios={carregarRelatorios}
         />
