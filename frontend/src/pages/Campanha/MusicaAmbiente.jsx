@@ -183,11 +183,22 @@ export default function MusicaAmbiente({ campanha }) {
   // Saiu da campanha: desliga o player deste aparelho
   useEffect(() => () => player.current?.disconnect(), []);
 
-  // O visor anda enquanto o painel está aberto
+  // Rádio pequeno (no canto): aparece quando o grande está fechado e há música no ar ou o rádio está ligado
+  const mini = !aberto && Boolean(ouvindo || (atual.uri && atual.estado !== 'parado'));
+
+  // O visor anda enquanto o rádio (grande ou pequeno) está na tela
+  const naTela = aberto || mini;
   useEffect(() => {
-    if (!aberto) return undefined;
+    if (!naTela) return undefined;
     const t = setInterval(() => { setRelogio((n) => n + 1); setFaixa(player.current?.titulo() ?? ''); }, 500);
     return () => clearInterval(t);
+  }, [naTela]);
+  // Esc fecha o rádio grande (vira o pequeno)
+  useEffect(() => {
+    if (!aberto) return undefined;
+    const fechar = (e) => { if (e.key === 'Escape') setAberto(false); };
+    window.addEventListener('keydown', fechar);
+    return () => window.removeEventListener('keydown', fechar);
   }, [aberto]);
 
   async function ouvir() {
@@ -276,117 +287,137 @@ export default function MusicaAmbiente({ campanha }) {
     return () => window.removeEventListener(EVENTO_PAINEL, alternar);
   }, []);
 
+  // Botão redondo de energia (liga/desliga o rádio só neste aparelho)
+  const botaoEnergia = (classe) => (
+    <button
+      type="button"
+      className={classe}
+      data-ligado={ouvindo ? true : undefined}
+      onClick={ouvindo ? pararDeOuvir : ouvir}
+      disabled={ligando}
+      aria-pressed={ouvindo}
+      aria-label={ouvindo ? 'Desligar o rádio neste aparelho' : 'Ligar o rádio neste aparelho'}
+      title={ouvindo ? 'Desligar o rádio neste aparelho' : 'Ligar o rádio neste aparelho'}
+    ><Icone nome="ligar" /></button>
+  );
+
   return (
     <div className={styles.caixa}>
       {/* O player do YouTube mora aqui (minúsculo e fora da vista; o som é o que importa) */}
       <div ref={pai} className={styles.playerYoutube} aria-hidden="true" />
       {aberto && (
-        <section className={styles.painel} aria-label="Música ambiente">
-          <header>
-            <b>Rádio da mesa</b>
-            <button type="button" onClick={() => setAberto(false)} aria-label="Fechar"><Icone nome="fechar" /></button>
-          </header>
+        <>
+          <div className={styles.fundo} onClick={() => setAberto(false)} aria-hidden="true" />
+          <section className={styles.painel} aria-label="Rádio da mesa">
+            <div className={styles.radio}>
+              <button type="button" className={styles.fechar} onClick={() => setAberto(false)} aria-label="Guardar o rádio" title="Guardar o rádio no canto"><Icone nome="fechar" /></button>
 
-          {mestre && (
-            <div className={styles.prateleira} aria-label="Fitas da campanha">
-              {Array.from({ length: Math.max(LIMITE_FITAS, lista.length) }, (_, n) => {
-                const i = lista[n];
-                if (!i) {
-                  return (
-                    <button key={`vaga${n}`} type="button" className={styles.vaga} onClick={() => setAdicionando(true)} aria-label="Vaga livre: gravar uma fita" title="Vaga livre: gravar uma fita">+</button>
-                  );
-                }
-                const noDeck = i.uri === atual.uri && atual.estado !== 'parado';
-                return (
-                  <div key={i.id} className={styles.slot} data-no-deck={noDeck ? true : undefined}>
-                    <button type="button" className={styles.pegar} onClick={() => enviar({ atual: { uri: i.uri, nome: i.nome, estado: 'tocando' } })} title={`Tocar para todos: ${i.nome}`} aria-label={`Tocar ${i.nome}`}>
-                      <Fita nome={i.nome} cor={corDaFita(i.id)} emPe />
-                    </button>
-                    <button type="button" className={styles.tirar} onClick={() => enviar({ lista: lista.filter((x) => x.id !== i.id).map((x) => ({ id: x.id, nome: x.nome, uri: x.uri })) })} aria-label={`Tirar ${i.nome}`} title="Tirar da prateleira"><Icone nome="fechar" /></button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-          {mestre && adicionando && !cheia && (
-            <form onSubmit={adicionar} className={styles.novo}>
-              <input autoFocus value={link} onChange={(e) => setLink(e.target.value)} placeholder="Link da playlist ou vídeo do YouTube" inputMode="url" />
-              <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome da fita (opcional)" maxLength={60} />
-              <div className={styles.acoes}>
-                <button type="submit" disabled={!link.trim()}>Gravar fita</button>
-                <button type="button" onClick={() => { setAdicionando(false); setLink(''); setNome(''); }}>Cancelar</button>
-              </div>
-            </form>
-          )}
-
-          <div className={styles.radio}>
-            <div className={styles.visor} data-situacao={situacao}>
-              <span className={styles.situacao}><i data-ligada={noAr ? true : undefined} />{situacao}</span>
-              <b className={styles.estacao}>{estacao}</b>
-              <span className={styles.faixa}>{(ouvindo && atual.uri && faixa) || ' '}</span>
-              <span className={styles.tempo}>{atual.uri ? tempoTexto(esperado(atual)) : '--:--'}</span>
-            </div>
-
-            <div className={styles.deck} data-vazio={atual.uri ? undefined : true}>
-              {atual.uri && atual.estado !== 'parado' ? (
-                <div key={atual.uri} className={styles.compartimento}>
-                  <span className={styles.encaixe}>
-                    <Fita nome={estacao} cor={corDaFita(itemAtual?.id ?? atual.uri)} girando={tocandoAgora} />
-                  </span>
-                  <span className={styles.tampa} aria-hidden="true" />
-                </div>
-              ) : (
-                <span className={styles.semFita}>Sem fita</span>
-              )}
-            </div>
-
-            <div className={styles.mesa}>
-              <div className={styles.alto} aria-hidden="true" />
               {mestre && (
-                <div className={styles.controles}>
-                  <button type="button" onClick={() => pular('anterior')} disabled={!atual.uri} aria-label="Faixa anterior" title="Faixa anterior"><Icone nome="anterior" /></button>
-                  <button
-                    type="button"
-                    className={styles.principal}
-                    onClick={pausarOuRetomar}
-                    disabled={!atual.uri}
-                    aria-label={tocandoAgora ? 'Pausar para todos' : 'Retomar para todos'}
-                    title={tocandoAgora ? 'Pausar para todos' : 'Retomar para todos'}
-                  ><Icone nome={tocandoAgora ? 'pausar' : 'tocar'} /></button>
-                  <button type="button" onClick={() => pular('proxima')} disabled={!atual.uri} aria-label="Próxima faixa" title="Próxima faixa"><Icone nome="proxima" /></button>
-                  <button type="button" onClick={() => enviar({ atual: { uri: null, estado: 'parado' } })} disabled={!atual.uri} aria-label="Silenciar para todos" title="Para a música em todos os aparelhos"><Icone nome="mudo" /></button>
+                <div className={styles.gaveta}>
+                  <div className={styles.prateleira} aria-label="Fitas da campanha">
+                    {Array.from({ length: Math.max(LIMITE_FITAS, lista.length) }, (_, n) => {
+                      const i = lista[n];
+                      if (!i) {
+                        return (
+                          <button key={`vaga${n}`} type="button" className={styles.vaga} onClick={() => setAdicionando(true)} aria-label="Vaga livre: gravar uma fita" title="Vaga livre: gravar uma fita">+</button>
+                        );
+                      }
+                      const noDeck = i.uri === atual.uri && atual.estado !== 'parado';
+                      return (
+                        <div key={i.id} className={styles.slot} data-no-deck={noDeck ? true : undefined}>
+                          <button type="button" className={styles.pegar} onClick={() => enviar({ atual: { uri: i.uri, nome: i.nome, estado: 'tocando' } })} title={`Tocar para todos: ${i.nome}`} aria-label={`Tocar ${i.nome}`}>
+                            <Fita nome={i.nome} cor={corDaFita(i.id)} emPe />
+                          </button>
+                          <button type="button" className={styles.tirar} onClick={() => enviar({ lista: lista.filter((x) => x.id !== i.id).map((x) => ({ id: x.id, nome: x.nome, uri: x.uri })) })} aria-label={`Tirar ${i.nome}`} title="Tirar da prateleira"><Icone nome="fechar" /></button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {adicionando && !cheia && (
+                    <form onSubmit={adicionar} className={styles.novo}>
+                      <input autoFocus value={link} onChange={(e) => setLink(e.target.value)} placeholder="Link da playlist ou vídeo do YouTube" inputMode="url" />
+                      <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome da fita (opcional)" maxLength={60} />
+                      <div className={styles.acoes}>
+                        <button type="submit" disabled={!link.trim()}>Gravar fita</button>
+                        <button type="button" onClick={() => { setAdicionando(false); setLink(''); setNome(''); }}>Cancelar</button>
+                      </div>
+                    </form>
+                  )}
                 </div>
               )}
-              <div className={styles.volume}>
-                <BotaoVolume valor={volume} onMudar={mudarVolume} />
-                <span>Volume</span>
+
+              <div className={styles.visor} data-situacao={situacao}>
+                <span className={styles.situacao}><i data-ligada={noAr ? true : undefined} />{situacao}</span>
+                <b className={styles.estacao}>{estacao}</b>
+                <span className={styles.faixa}>{(ouvindo && atual.uri && faixa) || ' '}</span>
+                <span className={styles.tempo}>{atual.uri ? tempoTexto(esperado(atual)) : '--:--'}</span>
               </div>
+
+              <div className={styles.deck} data-vazio={atual.uri ? undefined : true}>
+                {atual.uri && atual.estado !== 'parado' ? (
+                  <div key={atual.uri} className={styles.compartimento}>
+                    <span className={styles.encaixe}>
+                      <Fita nome={estacao} cor={corDaFita(itemAtual?.id ?? atual.uri)} girando={tocandoAgora} />
+                    </span>
+                    <span className={styles.tampa} aria-hidden="true" />
+                  </div>
+                ) : (
+                  <span className={styles.semFita}>Sem fita</span>
+                )}
+              </div>
+
+              <div className={styles.mesa}>
+                <div className={styles.energia}>
+                  {botaoEnergia(styles.botaoEnergia)}
+                  <span>{ligando ? 'Sintonizando' : ouvindo ? 'Ligado' : 'Ligar'}</span>
+                </div>
+                {mestre ? (
+                  <div className={styles.controles}>
+                    <button type="button" onClick={() => pular('anterior')} disabled={!atual.uri} aria-label="Faixa anterior" title="Faixa anterior"><Icone nome="anterior" /></button>
+                    <button
+                      type="button"
+                      className={styles.principal}
+                      onClick={pausarOuRetomar}
+                      disabled={!atual.uri}
+                      aria-label={tocandoAgora ? 'Pausar para todos' : 'Retomar para todos'}
+                      title={tocandoAgora ? 'Pausar para todos' : 'Retomar para todos'}
+                    ><Icone nome={tocandoAgora ? 'pausar' : 'tocar'} /></button>
+                    <button type="button" onClick={() => pular('proxima')} disabled={!atual.uri} aria-label="Próxima faixa" title="Próxima faixa"><Icone nome="proxima" /></button>
+                    <button type="button" onClick={() => enviar({ atual: { uri: null, estado: 'parado' } })} disabled={!atual.uri} aria-label="Silenciar para todos" title="Para a música em todos os aparelhos"><Icone nome="mudo" /></button>
+                  </div>
+                ) : (
+                  <div className={styles.alto} aria-hidden="true" />
+                )}
+                <div className={styles.volume}>
+                  <BotaoVolume valor={volume} onMudar={mudarVolume} />
+                  <span>Volume</span>
+                </div>
+              </div>
+
+              {!ouvindo && <p className={styles.aviso}>Toca pelo YouTube, sem conta. Pode aparecer um anúncio de vez em quando.</p>}
+              {erro && <p className={styles.erroRadio} role="alert">{erro}</p>}
             </div>
-          </div>
+          </section>
+        </>
+      )}
 
-          {ouvindo ? (
-            <button type="button" className={styles.desligar} onClick={pararDeOuvir}><Icone nome="ligar" /> Desligar neste aparelho</button>
-          ) : (
-            <>
-              <button type="button" className={styles.ouvir} onClick={ouvir} disabled={ligando}>
-                <Icone nome="ligar" /> {ligando ? 'Sintonizando…' : 'Ligar o rádio neste aparelho'}
-              </button>
-              <p className={styles.aviso}>Toca pelo YouTube, sem precisar de conta. Pode aparecer um anúncio de vez em quando.</p>
-            </>
+      {/* Rádio pequeno no canto: mostra o que toca; clicar no visor abre o grande */}
+      {mini && (
+        <div className={styles.mini}>
+          <button type="button" className={styles.miniVisor} data-situacao={situacao} onClick={() => setAberto(true)} title="Abrir o rádio" aria-label={`Abrir o rádio. ${situacao}: ${estacao}`}>
+            <span className={styles.situacao}><i data-ligada={noAr ? true : undefined} />{situacao}</span>
+            <b className={styles.estacao}>{estacao}</b>
+            <span className={styles.tempo}>{atual.uri ? tempoTexto(esperado(atual)) : '--:--'}</span>
+          </button>
+          {mestre && (
+            <button type="button" className={styles.miniBotao} onClick={pausarOuRetomar} disabled={!atual.uri} aria-label={tocandoAgora ? 'Pausar para todos' : 'Retomar para todos'} title={tocandoAgora ? 'Pausar para todos' : 'Retomar para todos'}>
+              <Icone nome={tocandoAgora ? 'pausar' : 'tocar'} />
+            </button>
           )}
-
-          {erro && <p className="erro" role="alert">{erro}</p>}
-        </section>
+          {botaoEnergia(styles.miniBotao)}
+        </div>
       )}
-
-      {/* Jogador: quando o mestre toca algo, um convite para ouvir (o resto fica no menu) */}
-      {!mestre && !ouvindo && !aberto && tocandoAgora && (
-        <button type="button" className={styles.convite} onClick={ouvir} disabled={ligando}>
-          <Icone nome="nota" />
-          <span>{ligando ? 'Sintonizando…' : 'Ouvir a música'}</span>
-        </button>
-      )}
-      {!aberto && erro && !mestre && <p className={styles.erroSolto} role="alert">{erro}</p>}
+      {mini && erro && <p className={styles.erroSolto} role="alert">{erro}</p>}
     </div>
   );
 }

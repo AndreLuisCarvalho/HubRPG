@@ -12,50 +12,22 @@
   pointer-events: none;
 }
 
-.convite {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 14px;
-  border: 1px solid color-mix(in srgb, var(--cor) 60%, transparent);
-  border-radius: 999px;
-  background: var(--cor);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  color: var(--texto);
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 700;
-  cursor: pointer;
-  animation: entrar 0.3s ease-out;
-
-  &:disabled { opacity: 0.6; cursor: default; }
-}
+// Clicar fora do rádio grande o guarda no canto
+.fundo { position: fixed; inset: 0; z-index: 59; }
 
 .painel {
   position: fixed;
   left: calc(clamp(200px, 17vw, 260px) + 12px);
   bottom: 16px;
   z-index: 60;
-  display: grid;
-  gap: 10px;
   width: min(340px, calc(100vw - 32px));
-  max-height: min(78vh, 640px);
+  max-height: calc(100vh - 24px);
   overflow-y: auto;
-  padding: 14px;
-  border: 1px solid color-mix(in srgb, var(--cor) 50%, transparent);
-  border-radius: 14px;
-  background: var(--superficie);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  padding: 10px;
   color: var(--texto);
   font-size: 0.85rem;
+  animation: entrar 0.25s ease-out;
 
-  header { display: flex; align-items: center; justify-content: space-between; }
-  h4 { margin: 4px 0 0; font-size: 0.8rem; color: var(--texto-suave); font-weight: 600; }
   p { margin: 0; }
 
   button {
@@ -77,18 +49,40 @@
   }
 }
 
-.aviso { color: var(--texto-suave); font-size: 0.78rem; }
+.aviso { color: #9b8a6f; font-size: 0.72rem; text-align: center; }
+.erroRadio { color: #ff9a8a; font-size: 0.78rem; text-align: center; }
 
 /* ---------- O aparelho ---------- */
 .radio {
+  position: relative;
   display: grid;
   gap: 8px;
   padding: 10px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 14px;
+  border-radius: 16px;
   background: linear-gradient(180deg, #2b2119, #17110c);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 32px rgba(0, 0, 0, 0.6);
 }
+
+.painel .fechar {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  z-index: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  background: #2b2119;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+
+  svg { width: 12px; height: 12px; }
+}
+
+// A gaveta das fitas, acoplada ao topo do aparelho (só o mestre)
+.gaveta { display: grid; gap: 8px; }
 
 .visor {
   position: relative;
@@ -320,14 +314,14 @@
 
 .mesa {
   display: grid;
-  grid-template-columns: 56px 1fr auto;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 10px;
 }
 
 // A grade do alto-falante
 .alto {
-  height: 52px;
+  height: 44px;
   border-radius: 8px;
   background: radial-gradient(circle, #060403 1.2px, transparent 1.6px) 0 0 / 7px 7px, #3a2d20;
   box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.7);
@@ -351,7 +345,6 @@
 }
 
 .volume {
-  grid-column: 3;
   display: grid;
   justify-items: center;
   gap: 3px;
@@ -392,8 +385,116 @@
   }
 }
 
-.ouvir { background: var(--cor) !important; font-weight: 700; }
-.desligar { color: var(--texto-suave) !important; }
+// Botão redondo de energia (grande e pequeno): a luz acende quando o rádio está ligado neste aparelho
+.energia {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-size: 0.66rem;
+  color: #b8a589;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.painel .botaoEnergia,
+.miniBotao {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #6a5642, #2a2018 70%);
+  box-shadow: 0 3px 0 #0d0905, 0 4px 8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  color: #b8a589;
+  cursor: pointer;
+
+  &[data-ligado] { color: #ffbf47; filter: drop-shadow(0 0 5px rgba(255, 170, 40, 0.8)); }
+  &:disabled { opacity: 0.5; cursor: default; }
+  &:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #0d0905, inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+}
+
+/* ---------- Rádio pequeno (canto) ---------- */
+.mini {
+  position: fixed;
+  left: calc(clamp(200px, 17vw, 260px) + 12px);
+  bottom: 16px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(300px, calc(100vw - 24px));
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #2b2119, #17110c);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.55);
+  animation: entrar 0.3s ease-out;
+
+  .miniBotao { width: 38px; height: 38px; min-width: 38px; flex: none; }
+}
+
+.miniVisor {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'situacao tempo' 'estacao tempo';
+  gap: 0 8px;
+  padding: 5px 9px;
+  border: 2px solid #0b0805;
+  border-radius: 8px;
+  background: radial-gradient(120% 140% at 30% 0%, #3a2a08, #150f03 70%);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.7);
+  color: #ffbf47;
+  font: inherit;
+  text-align: left;
+  text-shadow: 0 0 8px rgba(255, 170, 40, 0.55);
+  cursor: pointer;
+
+  &[data-situacao='Desligado'] { color: #7d6a45; text-shadow: none; }
+  &:hover { filter: brightness(1.15); }
+
+  .situacao {
+    grid-area: situacao;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+
+    i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #5a4a2a;
+
+      &[data-ligada] { background: #ff6a3d; box-shadow: 0 0 8px #ff6a3d; animation: piscar 1.4s ease-in-out infinite; }
+    }
+  }
+
+  .estacao {
+    grid-area: estacao;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.85rem;
+  }
+
+  .tempo {
+    grid-area: tempo;
+    align-self: center;
+    font-size: 1.1rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
 
 /* ---------- Estações (playlists do mestre) ---------- */
 .lista {
@@ -428,8 +529,8 @@
 
 .erroSolto {
   position: fixed;
-  right: 16px;
-  bottom: 64px;
+  left: calc(clamp(200px, 17vw, 260px) + 12px);
+  bottom: 76px;
   z-index: 50;
   max-width: 260px;
   margin: 0;
@@ -456,5 +557,6 @@
 
 // Celular e tablet pequeno: o menu vira a barra do topo, então o painel ocupa a largura
 @media (max-width: 800px) {
-  .painel { left: 16px; right: 16px; width: auto; max-height: 80vh; }
+  .painel { left: 12px; right: 12px; width: auto; max-width: 400px; }
+  .mini, .erroSolto { left: 12px; }
 }
