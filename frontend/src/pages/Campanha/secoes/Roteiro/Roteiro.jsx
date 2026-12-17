@@ -171,6 +171,7 @@ function EditorDaMissao({ campanha, missao, apoio, onSalva, onJogar, onExcluir, 
   const renomear = (valor) => { setNome(valor); agendar(valor, d); };
 
   const [modo, setModo] = useState('texto');
+  const [slotMencao, setSlotMencao] = useState(null);   // onde o botão @ Mencionar entra, na barra de cima
 
   return (
     <div className={styles.editor}>
@@ -189,6 +190,22 @@ function EditorDaMissao({ campanha, missao, apoio, onSalva, onJogar, onExcluir, 
             <Sortear tabela="resumo" atual={d.resumo} onSortear={(v) => mudar((x) => ({ ...x, resumo: v }))} />
           </div>
         </div>
+        {apoio.sessoes.length > 0 && (
+          <div className={styles.sessoes} role="group" aria-label="Jogada nas sessões">
+            <span>Sessões</span>
+            {apoio.sessoes.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                aria-pressed={d.sessoes.includes(s.id)}
+                onClick={() => mudar((x) => ({ ...x, sessoes: x.sessoes.includes(s.id) ? x.sessoes.filter((y) => y !== s.id) : [...x.sessoes, s.id] }))}
+              >
+                {s.numero}{s.titulo ? ` · ${s.titulo}` : ''}
+              </button>
+            ))}
+          </div>
+        )}
+        <span ref={setSlotMencao} className={styles.slotMencao} />
         <div className={styles.modos} role="radiogroup" aria-label="Como editar a missão">
           <button type="button" role="radio" aria-checked={modo === 'texto'} onClick={() => setModo('texto')}>Texto</button>
           <button type="button" role="radio" aria-checked={modo === 'quadro'} onClick={() => setModo('quadro')}>Quadro</button>
@@ -197,25 +214,8 @@ function EditorDaMissao({ campanha, missao, apoio, onSalva, onJogar, onExcluir, 
         <button type="button" className={styles.apagar} onClick={onExcluir}>Apagar</button>
       </header>
 
-      {/* Sessões em que a missão é jogada */}
-      {apoio.sessoes.length > 0 && (
-        <div className={styles.sessoes} role="group" aria-label="Jogada nas sessões">
-          <span>Jogada nas sessões</span>
-          {apoio.sessoes.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              aria-pressed={d.sessoes.includes(s.id)}
-              onClick={() => mudar((x) => ({ ...x, sessoes: x.sessoes.includes(s.id) ? x.sessoes.filter((y) => y !== s.id) : [...x.sessoes, s.id] }))}
-            >
-              {s.numero}{s.titulo ? ` · ${s.titulo}` : ''}
-            </button>
-          ))}
-        </div>
-      )}
-
       {modo === 'texto' && (
-        <TextoDaMissao valor={d.texto} onMudar={(texto) => mudar((x) => ({ ...x, texto }))} apoio={apoio} />
+        <TextoDaMissao slotBotao={slotMencao} valor={d.texto} onMudar={(texto) => mudar((x) => ({ ...x, texto }))} apoio={apoio} />
       )}
 
       {modo === 'quadro' && <QuadroDaMissao d={d} mudar={mudar} apoio={apoio} campanha={campanha} />}

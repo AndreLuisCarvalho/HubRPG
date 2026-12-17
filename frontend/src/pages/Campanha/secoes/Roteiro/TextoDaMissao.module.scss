@@ -1,14 +1,11 @@
 .texto { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; min-height: 0; flex: 1; }
 
-.barra {
-  display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+.barra { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 
-  button {
-    min-height: 40px; padding: 0 0.9rem; border-radius: 8px; cursor: pointer;
-    border: 1px solid var(--borda); background: transparent; color: var(--texto); font: inherit; font-size: 0.85rem;
-    &:hover { border-color: var(--cor); }
-  }
-  small { color: var(--texto-suave); font-size: 0.75rem; }
+.botaoArroba {
+  min-height: 40px; padding: 0 0.9rem; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--borda); background: transparent; color: var(--texto); font: inherit; font-size: 0.85rem;
+  &:hover { border-color: var(--cor); }
 }
 
 .janela { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }

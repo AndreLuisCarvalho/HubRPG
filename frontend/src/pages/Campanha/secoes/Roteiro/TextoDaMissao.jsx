@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { chaveDeMencao, opcoesDeMencao, PADRAO_DE_MENCAO, rotuloDoTipo } from './mencoes';
 import styles from './TextoDaMissao.module.scss';
 
@@ -8,7 +9,7 @@ import styles from './TextoDaMissao.module.scss';
  */
 const ORDEM_DE_CATEGORIAS = ['Jogador', 'NPC', 'Monstro', 'Mapa', 'Item', 'Puzzle'];
 
-export default function TextoDaMissao({ valor, onMudar, apoio }) {
+export default function TextoDaMissao({ valor, onMudar, apoio, slotBotao }) {
   const opcoes = useMemo(() => opcoesDeMencao(apoio), [apoio]);
   const nomes = useMemo(() => new Map(opcoes.map((o) => [chaveDeMencao(o.tipo, o.id), o])), [opcoes]);
   const caixa = useRef(null);
@@ -19,7 +20,9 @@ export default function TextoDaMissao({ valor, onMudar, apoio }) {
   const filtro = busca?.filtro ?? '';
   const categorias = ORDEM_DE_CATEGORIAS.filter((c) => opcoes.some((o) => o.detalhe === c));
   const filtradas = busca
-    ? opcoes.filter((o) => (!filtro || o.detalhe === filtro) && o.nome.toLowerCase().includes(busca.texto.toLowerCase()))
+    ? opcoes
+      .filter((o) => (!filtro || o.detalhe === filtro) && o.nome.toLowerCase().includes(busca.texto.toLowerCase()))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' }))
     : [];
   const itemAtivo = useRef(null);
   useEffect(() => { itemAtivo.current?.scrollIntoView({ block: 'nearest' }); }, [busca?.indice, filtro]);
@@ -151,12 +154,16 @@ export default function TextoDaMissao({ valor, onMudar, apoio }) {
     document.execCommand('insertText', false, '@');
   }
 
+  const dica = 'Digite @ no texto para ligar um mapa, ficha, item ou puzzle.';
+  const botao = (
+    <button type="button" className={styles.botaoArroba} title={dica} onMouseDown={(e) => e.preventDefault()} onClick={inserirArroba}>@ Mencionar</button>
+  );
+  // Na barra de cima da missão (slot) ou, sem slot, no próprio texto
+  const botaoMencionar = slotBotao ? createPortal(botao, slotBotao) : <div className={styles.barra}>{botao}</div>;
+
   return (
     <div className={styles.texto}>
-      <div className={styles.barra}>
-        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={inserirArroba}>@ Mencionar</button>
-        <small>Digite @ para ligar um mapa, ficha, item ou puzzle.</small>
-      </div>
+      {botaoMencionar}
       <div className={styles.janela}>
         <div
           ref={caixa}
