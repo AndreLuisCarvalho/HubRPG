@@ -264,7 +264,7 @@ export const api = {
   salvarRoteiroDaCampanha: (campanhaId, dados) =>
     requisicao(`/campanhas/${campanhaId}/roteiro`, { method: 'PUT', body: { dados } }),
 
-  // Música ambiente (Spotify): o mestre recebe { lista, atual }; o jogador só { atual }
+  // Música ambiente (YouTube): o mestre recebe { lista, atual }; o jogador só { atual }
   musica: (campanhaId) => requisicao(`/campanhas/${campanhaId}/musica`),
   salvarMusica: (campanhaId, corpo) => requisicao(`/campanhas/${campanhaId}/musica`, { method: 'PUT', body: corpo }),
 

@@ -3,25 +3,35 @@ import { db } from '../db.js';
 import { ehMestre } from '../permissoes.js';
 
 /*
- * Música ambiente (Spotify). O app não toca música por conta própria: guarda o que o mestre quer ouvir
- * e cada aparelho com Spotify Premium conectado toca no seu próprio player.
- *  - lista: as playlists que o mestre guardou para a campanha (só ele vê)
+ * Música ambiente (YouTube). O app não toca música por conta própria: guarda o que o mestre quer ouvir
+ * e cada aparelho toca no seu próprio player do YouTube (sem conta, sem cadastro).
+ *  - lista: as playlists/vídeos que o mestre guardou para a campanha (só ele vê)
  *  - atual: o que toca agora para todos { uri, estado: 'tocando' | 'pausado' | 'parado', versao, pulo }
- *    "versao" muda a cada nova música/estado; "pulo" é um contador de próxima/anterior ({ n, dir }).
+ *    "uri" é "youtube:playlist:ID" ou "youtube:video:ID"; "versao" muda a cada nova música/estado;
+ *    "pulo" é um contador de próxima/anterior ({ n, dir }).
  * Um por campanha, em "dados" (JSON). O aviso em tempo real é automático (tabela "musica").
  */
 const router = Router({ caseSensitive: true });
 
-const URI = /^spotify:(playlist|album|track|artist|show|episode):[A-Za-z0-9]{22}$/;
+const URI = /^youtube:(playlist|video):[A-Za-z0-9_-]{11,64}$/;
 const ESTADOS = ['tocando', 'pausado', 'parado'];
 const LIMITE_LISTA = 60;
+const SERVIDORES = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be', 'www.youtube-nocookie.com']);
 
-/** Aceita "https://open.spotify.com/playlist/ID?si=..." ou "spotify:playlist:ID" e devolve o spotify:… (ou null) */
-export function uriDoSpotify(entrada) {
+/** Aceita um link do YouTube (vídeo ou playlist) ou "youtube:playlist:ID" e devolve o "youtube:…" (ou null) */
+export function uriDoYoutube(entrada) {
   const texto = String(entrada ?? '').trim();
   if (URI.test(texto)) return texto;
-  const m = texto.match(/^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album|track|artist|show|episode)\/([A-Za-z0-9]{22})(?:[/?#].*)?$/);
-  return m ? `spotify:${m[1]}:${m[2]}` : null;
+  let url;
+  try { url = new URL(texto); } catch { return null; }
+  if (url.protocol !== 'https:' || !SERVIDORES.has(url.hostname)) return null;
+  const lista = url.searchParams.get('list');
+  const video = url.hostname === 'youtu.be'
+    ? url.pathname.slice(1).split('/')[0]
+    : url.searchParams.get('v') ?? url.pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)/)?.[1];
+  if (lista && /^[A-Za-z0-9_-]{11,64}$/.test(lista)) return `youtube:playlist:${lista}`;
+  if (video && /^[A-Za-z0-9_-]{11}$/.test(video)) return `youtube:video:${video}`;
+  return null;
 }
 
 const VAZIO = { uri: null, estado: 'parado', versao: 0, pulo: { n: 0, dir: 'proxima' } };
@@ -30,7 +40,11 @@ async function ler(campanhaId) {
   const linha = await db.get('SELECT dados FROM musica_campanha WHERE campanha_id = ?', campanhaId);
   let d = {};
   try { d = JSON.parse(linha?.dados || '{}'); } catch { d = {}; }
-  return { lista: Array.isArray(d.lista) ? d.lista : [], atual: { ...VAZIO, ...(d.atual ?? {}) } };
+  // O que foi guardado com o player antigo não toca mais: sai da lista e do "agora"
+  const lista = (Array.isArray(d.lista) ? d.lista : []).filter((i) => URI.test(String(i?.uri ?? '')));
+  const atual = { ...VAZIO, ...(d.atual ?? {}) };
+  if (atual.uri && !URI.test(atual.uri)) { atual.uri = null; atual.estado = 'parado'; }
+  return { lista, atual };
 }
 
 router.get('/campanhas/:id/musica', async (req, res) => {
@@ -49,8 +63,8 @@ router.put('/campanhas/:id/musica', async (req, res) => {
     const lista = [];
     for (const item of req.body.lista) {
       const bruto = item?.link ?? item?.uri;
-      const uri = uriDoSpotify(bruto);
-      if (!uri) return res.status(400).json({ erro: `Link do Spotify inválido: ${String(bruto ?? '').slice(0, 60)}` });
+      const uri = uriDoYoutube(bruto);
+      if (!uri) return res.status(400).json({ erro: `Link do YouTube inválido: ${String(bruto ?? '').slice(0, 60)}` });
       lista.push({
         id: String(item.id ?? '').slice(0, 20) || Math.random().toString(36).slice(2, 10),
         nome: String(item.nome ?? '').trim().slice(0, 60) || 'Sem nome',
@@ -63,8 +77,8 @@ router.put('/campanhas/:id/musica', async (req, res) => {
   const a = req.body?.atual;
   if (a && typeof a === 'object') {
     if (a.uri !== undefined) {
-      const uri = a.uri === null ? null : uriDoSpotify(a.uri);
-      if (a.uri !== null && !uri) return res.status(400).json({ erro: 'Link do Spotify inválido' });
+      const uri = a.uri === null ? null : uriDoYoutube(a.uri);
+      if (a.uri !== null && !uri) return res.status(400).json({ erro: 'Link do YouTube inválido' });
       novo.atual.uri = uri;
     }
     if (a.estado !== undefined) {
