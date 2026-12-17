@@ -34,6 +34,8 @@ export function uriDoYoutube(entrada) {
     : url.searchParams.get('v') ?? url.pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)/)?.[1];
   // "Mix" do YouTube (list=RD…) toca como playlist (o player embutido carrega e passa as faixas); "UL…" não foi
   // testado, então vale só o vídeo dele
+  // "RDMM" é o "Meu Mix" da conta de quem copiou o link: o player embutido não carrega. Usa o Mix do próprio vídeo
+  if (lista === 'RDMM' && video && /^[A-Za-z0-9_-]{11}$/.test(video)) return `youtube:playlist:RD${video}`;
   const ehMixSemSuporte = lista && /^UL/.test(lista);
   if (lista && !ehMixSemSuporte && /^[A-Za-z0-9_-]{11,64}$/.test(lista)) return `youtube:playlist:${lista}`;
   if (video && /^[A-Za-z0-9_-]{11}$/.test(video)) return `youtube:video:${video}`;
