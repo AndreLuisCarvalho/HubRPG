@@ -5,16 +5,23 @@ import { ligarPlayer, nomeDoYoutube } from '../../musica/youtube';
 import styles from './MusicaAmbiente.module.scss';
 
 /*
- * Música ambiente. O mestre escolhe a playlist e controla (tocar, pausar, pular, silenciar para todos);
- * o servidor guarda só o que está tocando ("atual"). Cada pessoa que apertar "Ouvir a música" liga o
- * player do YouTube no navegador dela (sem conta) e ele segue o que o mestre faz. Quem não apertar
- * continua sem a música (e só ouve os efeitos). O volume é de cada aparelho.
- * O botão fica no canto de baixo à direita, em qualquer tela da campanha.
+ * Rádio da mesa. O mestre escolhe a "estação" (playlist) e controla (tocar, pausar, pular, silenciar para todos);
+ * o servidor guarda o que está tocando ("atual") e o minuto em que está. Cada pessoa que ligar o rádio no
+ * próprio aparelho toca no player do YouTube (sem conta) e acompanha o mestre, no mesmo minuto.
+ * Quem não ligar continua sem a música (e só ouve os efeitos). O volume é de cada aparelho.
  */
-const VAZIO = { uri: null, estado: 'parado', versao: 0, pulo: { n: 0, dir: 'proxima' } };
+const VAZIO = { uri: null, nome: '', estado: 'parado', versao: 0, pulo: { n: 0, dir: 'proxima' }, posicao: 0, indice: 0, desde: 0 };
 const CHAVE_VOLUME = 'hubrpg:musica-volume';
+const FOLGA = 4;                 // segundos de diferença aceitos antes de acertar o minuto
+const MARCO = 15000;             // o mestre avisa o minuto a cada 15 s
 export const EVENTO_PAINEL = 'hubrpg-musica-painel';     // o menu pede para abrir/fechar o painel
 export const EVENTO_ESTADO = 'hubrpg-musica-estado';     // o painel avisa o menu: { noAr }
+
+const limitar = (v) => Math.min(1, Math.max(0, v));
+const tempoTexto = (s) => {
+  const t = Math.max(0, Math.floor(s));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+};
 
 function Icone({ nome }) {
   const caminhos = {
@@ -24,14 +31,41 @@ function Icone({ nome }) {
     proxima: <><path d="M5 4v16l11-8z" /><path d="M19 4v16" /></>,
     anterior: <><path d="M19 4v16L8 12z" /><path d="M5 4v16" /></>,
     mudo: <><path d="M4 9v6h4l5 4V5L8 9z" /><path d="M17 9l5 6" /><path d="M22 9l-5 6" /></>,
-    som: <><path d="M4 9v6h4l5 4V5L8 9z" /><path d="M16.5 8.5a5 5 0 0 1 0 7" /></>,
     fechar: <><path d="M6 6l12 12" /><path d="M18 6L6 18" /></>,
     lixo: <><path d="M4 7h16" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M6 7l1 13h10l1-13" /><path d="M9 7V4h6v3" /></>,
+    ligar: <><path d="M12 3v9" /><path d="M6.3 6.3a8 8 0 1 0 11.4 0" /></>,
   };
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {caminhos[nome]}
     </svg>
+  );
+}
+
+/** Botão giratório de volume: arraste para cima/baixo (ou use as setas do teclado) */
+function BotaoVolume({ valor, onMudar }) {
+  const arrasto = useRef(null);
+  return (
+    <div
+      className={styles.botao}
+      role="slider"
+      tabIndex={0}
+      aria-label="Volume deste aparelho"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(valor * 100)}
+      title="Volume deste aparelho (arraste)"
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); arrasto.current = { y: e.clientY, v: valor }; }}
+      onPointerMove={(e) => { if (arrasto.current) onMudar(limitar(arrasto.current.v + (arrasto.current.y - e.clientY) / 110)); }}
+      onPointerUp={() => { arrasto.current = null; }}
+      onPointerCancel={() => { arrasto.current = null; }}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); onMudar(limitar(valor + 0.05)); }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); onMudar(limitar(valor - 0.05)); }
+      }}
+    >
+      <span className={styles.ponteiro} style={{ transform: `rotate(${-135 + valor * 270}deg)` }} />
+    </div>
   );
 }
 
@@ -45,6 +79,9 @@ export default function MusicaAmbiente({ campanha }) {
   const [erro, setErro] = useState('');
   const [nome, setNome] = useState('');
   const [link, setLink] = useState('');
+  const [, setRelogio] = useState(0);   // só faz o visor andar
+  const [faixa, setFaixa] = useState('');
+  const [desvio, setDesvio] = useState(0);   // relógio do servidor menos o deste aparelho (ms)
   const [volume, setVolume] = useState(() => {
     const v = Number(localStorage.getItem(CHAVE_VOLUME));
     return Number.isFinite(v) && v > 0 ? v : 0.6;
@@ -52,19 +89,25 @@ export default function MusicaAmbiente({ campanha }) {
   const player = useRef(null);
   const pai = useRef(null);        // onde o player do YouTube é criado (pequeno, na página)
   const aplicado = useRef(null);   // { uri, estado, pulo }: o que este aparelho já fez
+  const carregado = useRef(null);  // a música que está carregada no player deste aparelho
   const fila = useRef(Promise.resolve());
   const atualRef = useRef(atual);
   useEffect(() => { atualRef.current = atual; });
 
-  const carregar = useCallback(() => {
-    api.musica(campanha.id).then((m) => {
-      setAtual({ ...VAZIO, ...m.atual });
-      if (m.lista) setLista(m.lista);
-    }).catch(() => {});
-  }, [campanha.id]);
+  const aceitar = useCallback((m) => {
+    if (m.agora) setDesvio(m.agora - Date.now());
+    setAtual({ ...VAZIO, ...m.atual });
+    if (m.lista) setLista(m.lista);
+  }, []);
+  const carregar = useCallback(() => { api.musica(campanha.id).then(aceitar).catch(() => {}); }, [campanha.id, aceitar]);
 
   useEffect(carregar, [carregar]);
   useAoMudar(campanha.id, ['musica'], carregar, { esperar: false });
+
+  // O minuto em que a música deveria estar agora (igual para todos)
+  const esperado = useCallback((a) => (
+    a.estado === 'tocando' ? a.posicao + (Date.now() + desvio - a.desde) / 1000 : a.posicao
+  ), [desvio]);
 
   // Faz este aparelho acompanhar o que o mestre quer (uma coisa de cada vez)
   const aplicar = useCallback((a) => {
@@ -72,16 +115,24 @@ export default function MusicaAmbiente({ campanha }) {
       const p = player.current;
       if (!p) return;
       const antes = aplicado.current ?? { uri: null, estado: 'parado', pulo: a.pulo.n };
+      const minuto = esperado(a);
+      const tocarDoMinuto = () => { p.tocar(a.uri, { indice: a.indice, inicio: minuto }); carregado.current = a.uri; };
       try {
         if (!a.uri || a.estado === 'parado') {
           if (antes.estado !== 'parado') await p.pause();
         } else if (a.estado === 'pausado') {
-          await p.pause();
-        } else if (a.uri !== antes.uri || antes.estado === 'parado') {
-          p.tocar(a.uri);
+          if (carregado.current !== a.uri) { tocarDoMinuto(); setTimeout(() => p.pause(), 1500); }
+          else {
+            await p.pause();
+            if (p.indice() === a.indice) p.ir(a.posicao);
+          }
+        } else if (carregado.current !== a.uri || antes.estado === 'parado' || (antes.estado === 'pausado' && p.indice() !== a.indice)) {
+          tocarDoMinuto();
         } else if (a.pulo.n !== antes.pulo) {
           await (a.pulo.dir === 'anterior' ? p.previousTrack() : p.nextTrack());
         } else {
+          // Voltou do pause (ou o mestre mandou o minuto): acerta se estiver fora do minuto de todos
+          if ((antes.estado === 'pausado' || Math.abs(p.tempo() - minuto) > FOLGA) && p.indice() === a.indice) p.ir(minuto);
           await p.resume();
         }
         setErro('');
@@ -90,7 +141,7 @@ export default function MusicaAmbiente({ campanha }) {
       }
       aplicado.current = { uri: a.uri, estado: a.estado, pulo: a.pulo.n };
     });
-  }, []);
+  }, [esperado]);
 
   useEffect(() => { if (ouvindo) aplicar(atual); }, [atual, ouvindo, aplicar]);
   useEffect(() => {
@@ -100,12 +151,20 @@ export default function MusicaAmbiente({ campanha }) {
   // Saiu da campanha: desliga o player deste aparelho
   useEffect(() => () => player.current?.disconnect(), []);
 
+  // O visor anda enquanto o painel está aberto
+  useEffect(() => {
+    if (!aberto) return undefined;
+    const t = setInterval(() => { setRelogio((n) => n + 1); setFaixa(player.current?.titulo() ?? ''); }, 500);
+    return () => clearInterval(t);
+  }, [aberto]);
+
   async function ouvir() {
     setLigando(true);
     setErro('');
     try {
       player.current = await ligarPlayer({ pai: pai.current, volume, aoErro: setErro });
       aplicado.current = { uri: null, estado: 'parado', pulo: atualRef.current.pulo.n };
+      carregado.current = null;
       setOuvindo(true);
     } catch (e) {
       setErro(e.message);
@@ -116,6 +175,7 @@ export default function MusicaAmbiente({ campanha }) {
   function pararDeOuvir() {
     player.current?.disconnect();
     player.current = null;
+    carregado.current = null;
     setOuvindo(false);
   }
 
@@ -123,28 +183,55 @@ export default function MusicaAmbiente({ campanha }) {
   async function enviar(corpo) {
     setErro('');
     try {
-      const r = await api.salvarMusica(campanha.id, corpo);
-      setAtual({ ...VAZIO, ...r.atual });
-      setLista(r.lista);
+      aceitar(await api.salvarMusica(campanha.id, corpo));
     } catch (e) {
       setErro(e.message);
     }
   }
 
+  // O aparelho do mestre sabe o minuto exato: avisa o servidor para os outros acertarem por ele
+  const marco = useCallback(() => {
+    const p = player.current;
+    if (!mestre || !p || !p.tocando()) return;
+    api.salvarMusica(campanha.id, { atual: { marco: true, posicao: p.tempo(), indice: p.indice() } }).catch(() => {});
+  }, [campanha.id, mestre]);
+  const tocandoAgora = Boolean(atual.uri && atual.estado === 'tocando');
+  useEffect(() => {
+    if (!ouvindo || !mestre || !tocandoAgora) return undefined;
+    const t = setInterval(marco, MARCO);
+    return () => clearInterval(t);
+  }, [ouvindo, mestre, tocandoAgora, marco]);
+
+  function pausarOuRetomar() {
+    const p = player.current;
+    if (tocandoAgora) enviar({ atual: { estado: 'pausado', ...(p ? { posicao: p.tempo(), indice: p.indice() } : {}) } });
+    else enviar({ atual: { estado: 'tocando' } });
+  }
+  function pular(dir) {
+    enviar({ atual: { estado: 'tocando', pulo: dir } });
+    setTimeout(marco, 3000);   // depois de trocar de faixa, confirma qual faixa é
+  }
   async function adicionar(e) {
     e.preventDefault();
     if (!link.trim()) return;
     const novo = { id: '', nome: nome.trim(), link: link.trim() };
     // Sem nome: pega o título no próprio YouTube
     if (!novo.nome) novo.nome = (await nomeDoYoutube(novo.link)) ?? '';
-    if (!novo.nome) novo.nome = `Playlist ${lista.length + 1}`;
+    if (!novo.nome) novo.nome = `Estação ${lista.length + 1}`;
     await enviar({ lista: [...lista.map((i) => ({ id: i.id, nome: i.nome, uri: i.uri })), novo] });
     setNome('');
     setLink('');
   }
+  function mudarVolume(v) {
+    setVolume(v);
+    localStorage.setItem(CHAVE_VOLUME, String(v));
+  }
 
-  const tocandoAgora = atual.uri && atual.estado === 'tocando';
   const itemAtual = lista.find((i) => i.uri === atual.uri);
+  const estacao = itemAtual?.nome || atual.nome || (atual.uri ? 'Música' : 'Sem sinal');
+  const indiceEstacao = lista.findIndex((i) => i.uri === atual.uri);
+  const posAgulha = atual.uri ? (lista.length && indiceEstacao >= 0 ? (indiceEstacao + 0.5) / lista.length : 0.5) : 0.03;
+  const situacao = !atual.uri || atual.estado === 'parado' ? 'Desligado' : atual.estado === 'tocando' ? 'Tocando' : 'Pausado';
 
   // O botão Música fica no menu lateral (ele abre este painel); avisa o menu quando há música no ar
   const noAr = Boolean(ouvindo && tocandoAgora);
@@ -164,84 +251,87 @@ export default function MusicaAmbiente({ campanha }) {
       {aberto && (
         <section className={styles.painel} aria-label="Música ambiente">
           <header>
-            <b>Música ambiente</b>
+            <b>Rádio da mesa</b>
             <button type="button" onClick={() => setAberto(false)} aria-label="Fechar"><Icone nome="fechar" /></button>
           </header>
 
-          <>
-              <p className={styles.agora}>
-                {atual.uri ? <>{atual.estado === 'tocando' ? 'Tocando para todos' : 'Pausada'}: <b>{itemAtual?.nome ?? 'música'}</b></> : 'Nada tocando'}
-              </p>
+          <div className={styles.radio}>
+            <div className={styles.visor} data-situacao={situacao}>
+              <span className={styles.situacao}><i data-ligada={noAr ? true : undefined} />{situacao}</span>
+              <b className={styles.estacao}>{estacao}</b>
+              <span className={styles.faixa}>{(ouvindo && atual.uri && faixa) || ' '}</span>
+              <span className={styles.tempo}>{atual.uri ? tempoTexto(esperado(atual)) : '--:--'}</span>
+            </div>
 
+            <div className={styles.dial} aria-hidden="true">
+              <span className={styles.agulha} style={{ left: `${posAgulha * 100}%` }} data-ligada={tocandoAgora ? true : undefined} />
+            </div>
+
+            <div className={styles.mesa}>
+              <div className={styles.alto} aria-hidden="true" />
               {mestre && (
                 <div className={styles.controles}>
-                  <button type="button" onClick={() => enviar({ atual: { estado: 'tocando', pulo: 'anterior' } })} disabled={!atual.uri} aria-label="Faixa anterior" title="Faixa anterior"><Icone nome="anterior" /></button>
+                  <button type="button" onClick={() => pular('anterior')} disabled={!atual.uri} aria-label="Faixa anterior" title="Faixa anterior"><Icone nome="anterior" /></button>
                   <button
                     type="button"
                     className={styles.principal}
-                    onClick={() => enviar({ atual: { estado: tocandoAgora ? 'pausado' : 'tocando' } })}
+                    onClick={pausarOuRetomar}
                     disabled={!atual.uri}
                     aria-label={tocandoAgora ? 'Pausar para todos' : 'Retomar para todos'}
                     title={tocandoAgora ? 'Pausar para todos' : 'Retomar para todos'}
                   ><Icone nome={tocandoAgora ? 'pausar' : 'tocar'} /></button>
-                  <button type="button" onClick={() => enviar({ atual: { estado: 'tocando', pulo: 'proxima' } })} disabled={!atual.uri} aria-label="Próxima faixa" title="Próxima faixa"><Icone nome="proxima" /></button>
-                  <button type="button" className={styles.silenciar} onClick={() => enviar({ atual: { uri: null, estado: 'parado' } })} disabled={!atual.uri} title="Para a música em todos os aparelhos">
-                    <Icone nome="mudo" /> Silenciar para todos
-                  </button>
+                  <button type="button" onClick={() => pular('proxima')} disabled={!atual.uri} aria-label="Próxima faixa" title="Próxima faixa"><Icone nome="proxima" /></button>
+                  <button type="button" onClick={() => enviar({ atual: { uri: null, estado: 'parado' } })} disabled={!atual.uri} aria-label="Silenciar para todos" title="Para a música em todos os aparelhos"><Icone nome="mudo" /></button>
                 </div>
               )}
+              <div className={styles.volume}>
+                <BotaoVolume valor={volume} onMudar={mudarVolume} />
+                <span>Volume</span>
+              </div>
+            </div>
+          </div>
 
-              <label className={styles.volume}>
-                <Icone nome="som" />
-                <span>Volume deste aparelho</span>
-                <input
-                  type="range" min="0" max="1" step="0.05" value={volume}
-                  onChange={(e) => { setVolume(Number(e.target.value)); localStorage.setItem(CHAVE_VOLUME, e.target.value); }}
-                />
-              </label>
+          {ouvindo ? (
+            <button type="button" className={styles.desligar} onClick={pararDeOuvir}><Icone nome="ligar" /> Desligar neste aparelho</button>
+          ) : (
+            <>
+              <button type="button" className={styles.ouvir} onClick={ouvir} disabled={ligando}>
+                <Icone nome="ligar" /> {ligando ? 'Sintonizando…' : 'Ligar o rádio neste aparelho'}
+              </button>
+              <p className={styles.aviso}>Toca pelo YouTube, sem precisar de conta. Pode aparecer um anúncio de vez em quando.</p>
+            </>
+          )}
 
-              {ouvindo ? (
-                <button type="button" className={styles.link} onClick={pararDeOuvir}>Parar de ouvir neste aparelho</button>
-              ) : (
-                <>
-                  <button type="button" className={styles.ouvir} onClick={ouvir} disabled={ligando}>
-                    {ligando ? 'Conectando…' : 'Ouvir a música'}
-                  </button>
-                  <p className={styles.aviso}>Toca pelo YouTube, sem precisar de conta. Pode aparecer um anúncio de vez em quando.</p>
-                </>
-              )}
-
-              {mestre && (
-                <>
-                  <h4>Playlists da campanha</h4>
-                  <ul className={styles.lista}>
-                    {lista.length === 0 && <li className={styles.vazio}>Cole abaixo o link de uma playlist ou vídeo do YouTube.</li>}
-                    {lista.map((i) => (
-                      <li key={i.id} data-ativa={i.uri === atual.uri ? true : undefined}>
-                        <button type="button" onClick={() => enviar({ atual: { uri: i.uri, estado: 'tocando' } })} title="Tocar para todos">
-                          <Icone nome="tocar" /> <span>{i.nome}</span>
-                        </button>
-                        <button type="button" className={styles.lixo} onClick={() => enviar({ lista: lista.filter((x) => x.id !== i.id).map((x) => ({ id: x.id, nome: x.nome, uri: x.uri })) })} aria-label={`Tirar ${i.nome}`} title="Tirar da lista"><Icone nome="lixo" /></button>
-                      </li>
-                    ))}
-                  </ul>
-                  <form onSubmit={adicionar} className={styles.novo}>
-                    <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome (opcional)" maxLength={60} />
-                    <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Link da playlist ou vídeo do YouTube" inputMode="url" />
-                    <button type="submit" disabled={!link.trim()}>Guardar</button>
-                  </form>
-                </>
-              )}
-          </>
+          {mestre && (
+            <>
+              <h4>Estações da campanha</h4>
+              <ul className={styles.lista}>
+                {lista.length === 0 && <li className={styles.vazio}>Cole abaixo o link de uma playlist ou vídeo do YouTube.</li>}
+                {lista.map((i) => (
+                  <li key={i.id} data-ativa={i.uri === atual.uri ? true : undefined}>
+                    <button type="button" onClick={() => enviar({ atual: { uri: i.uri, nome: i.nome, estado: 'tocando' } })} title="Sintonizar para todos">
+                      <Icone nome="tocar" /> <span>{i.nome}</span>
+                    </button>
+                    <button type="button" className={styles.lixo} onClick={() => enviar({ lista: lista.filter((x) => x.id !== i.id).map((x) => ({ id: x.id, nome: x.nome, uri: x.uri })) })} aria-label={`Tirar ${i.nome}`} title="Tirar da lista"><Icone nome="lixo" /></button>
+                  </li>
+                ))}
+              </ul>
+              <form onSubmit={adicionar} className={styles.novo}>
+                <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome da estação (opcional)" maxLength={60} />
+                <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Link da playlist ou vídeo do YouTube" inputMode="url" />
+                <button type="submit" disabled={!link.trim()}>Guardar</button>
+              </form>
+            </>
+          )}
           {erro && <p className="erro" role="alert">{erro}</p>}
         </section>
       )}
 
       {/* Jogador: quando o mestre toca algo, um convite para ouvir (o resto fica no menu) */}
       {!mestre && !ouvindo && !aberto && tocandoAgora && (
-        <button type="button" className={styles.convite} onClick={() => ouvir()} disabled={ligando}>
+        <button type="button" className={styles.convite} onClick={ouvir} disabled={ligando}>
           <Icone nome="nota" />
-          <span>{ligando ? 'Conectando…' : 'Ouvir a música'}</span>
+          <span>{ligando ? 'Sintonizando…' : 'Ouvir a música'}</span>
         </button>
       )}
       {!aberto && erro && !mestre && <p className={styles.erroSolto} role="alert">{erro}</p>}

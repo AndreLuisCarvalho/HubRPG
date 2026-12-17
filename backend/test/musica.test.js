@@ -69,4 +69,31 @@ describe('música ambiente', () => {
     assert.equal(parou.uri, null);
     assert.equal(parou.estado, 'parado');
   });
+
+  it('guarda o minuto: pausa congela, play volta do mesmo ponto, marco acerta sem acordar ninguém', async () => {
+    const url = `/campanhas/${camp}/musica`;
+    const toca = (await t.api('PUT', url, mestre.token, { atual: { uri: `youtube:playlist:${PL}`, nome: 'Terror', estado: 'tocando' } })).corpo;
+    assert.equal(toca.atual.posicao, 0);
+    assert.equal(toca.atual.nome, 'Terror');
+    assert.ok(toca.atual.desde > 0 && toca.agora >= toca.atual.desde);
+
+    const pausa = (await t.api('PUT', url, mestre.token, { atual: { estado: 'pausado', posicao: 130, indice: 2 } })).corpo.atual;
+    assert.equal(pausa.posicao, 130);
+    assert.equal(pausa.indice, 2);
+    const volta = (await t.api('PUT', url, mestre.token, { atual: { estado: 'tocando' } })).corpo.atual;
+    assert.equal(volta.posicao, 130);
+    assert.equal(volta.indice, 2);
+
+    const marco = (await t.api('PUT', url, mestre.token, { atual: { marco: true, posicao: 200, indice: 3 } })).corpo.atual;
+    assert.equal(marco.posicao, 200);
+    assert.equal(marco.versao, volta.versao);
+
+    await t.api('PUT', url, mestre.token, { atual: { estado: 'pausado', posicao: 50 } });
+    const marcoParado = (await t.api('PUT', url, mestre.token, { atual: { marco: true, posicao: 999 } })).corpo.atual;
+    assert.equal(marcoParado.posicao, 50);
+
+    const doJogador = (await t.api('GET', url, jogador.token)).corpo;
+    assert.ok(doJogador.agora > 0);
+    assert.equal((await t.api('PUT', url, jogador.token, { atual: { marco: true, posicao: 1 } })).status, 403);
+  });
 });

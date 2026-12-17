@@ -62,17 +62,24 @@ export async function ligarPlayer({ pai, volume = 0.6, aoErro }) {
   });
   player.setVolume(Math.round(volume * 100));
   return {
-    tocar(uri) {
+    // indice = faixa da playlist; inicio = segundo em que entra (para todos ouvirem no mesmo minuto)
+    tocar(uri, { indice = 0, inicio = 0 } = {}) {
       const u = lerUri(uri);
       if (!u) throw new Error('Link do YouTube inválido');
       atualTipo = u.tipo;
+      const startSeconds = Math.max(0, inicio);
       if (u.tipo === 'playlist') {
-        player.loadPlaylist({ list: u.id, listType: 'playlist', index: 0 });
+        player.loadPlaylist({ list: u.id, listType: 'playlist', index: indice, startSeconds });
         player.setLoop(true);
       } else {
-        player.loadVideoById(u.id);
+        player.loadVideoById({ videoId: u.id, startSeconds });
       }
     },
+    tempo: () => player.getCurrentTime?.() ?? 0,
+    indice: () => (atualTipo === 'playlist' ? player.getPlaylistIndex?.() ?? 0 : 0),
+    titulo: () => player.getVideoData?.()?.title ?? '',
+    ir: (segundos) => player.seekTo(Math.max(0, segundos), true),
+    tocando: () => player.getPlayerState?.() === YT.PlayerState.PLAYING,
     pause: () => player.pauseVideo(),
     resume: () => player.playVideo(),
     nextTrack: () => player.nextVideo(),

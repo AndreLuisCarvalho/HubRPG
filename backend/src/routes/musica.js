@@ -9,6 +9,9 @@ import { ehMestre } from '../permissoes.js';
  *  - atual: o que toca agora para todos { uri, estado: 'tocando' | 'pausado' | 'parado', versao, pulo }
  *    "uri" é "youtube:playlist:ID" ou "youtube:video:ID"; "versao" muda a cada nova música/estado;
  *    "pulo" é um contador de próxima/anterior ({ n, dir }).
+ *    Para todos ouvirem no mesmo minuto: "posicao" (segundos) e "indice" (faixa da playlist) valem no instante
+ *    "desde" (ms do servidor). Tocando, a posição de agora é posicao + (agora - desde). O aparelho do mestre
+ *    informa posicao/indice ao pausar e de tempos em tempos ("marco", sem acordar ninguém).
  * Um por campanha, em "dados" (JSON). O aviso em tempo real é automático (tabela "musica").
  */
 const router = Router({ caseSensitive: true });
@@ -34,7 +37,8 @@ export function uriDoYoutube(entrada) {
   return null;
 }
 
-const VAZIO = { uri: null, estado: 'parado', versao: 0, pulo: { n: 0, dir: 'proxima' } };
+const VAZIO = { uri: null, estado: 'parado', versao: 0, pulo: { n: 0, dir: 'proxima' }, posicao: 0, indice: 0, desde: 0 };
+const numero = (v, max) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Math.min(Math.max(Number(v), 0), max) : null);
 
 async function ler(campanhaId) {
   const linha = await db.get('SELECT dados FROM musica_campanha WHERE campanha_id = ?', campanhaId);
@@ -49,7 +53,8 @@ async function ler(campanhaId) {
 
 router.get('/campanhas/:id/musica', async (req, res) => {
   const { lista, atual } = await ler(Number(req.params.id));
-  res.json(ehMestre(req) ? { lista, atual } : { atual });
+  const corpo = ehMestre(req) ? { lista, atual } : { atual };
+  res.json({ ...corpo, agora: Date.now() });
 });
 
 router.put('/campanhas/:id/musica', async (req, res) => {
@@ -76,17 +81,36 @@ router.put('/campanhas/:id/musica', async (req, res) => {
 
   const a = req.body?.atual;
   if (a && typeof a === 'object') {
+    const agora = Date.now();
+    const ant = antes.atual;
+    // "marco": só atualiza o minuto/faixa de quem está tocando, sem mudar nada para os outros
+    if (a.marco && ant.estado !== 'tocando') return res.json({ ...novo, agora });
+    let pos = ant.estado === 'tocando' ? ant.posicao + (agora - ant.desde) / 1000 : ant.posicao;
+    let ind = ant.indice;
     if (a.uri !== undefined) {
       const uri = a.uri === null ? null : uriDoYoutube(a.uri);
       if (a.uri !== null && !uri) return res.status(400).json({ erro: 'Link do YouTube inválido' });
+      if (uri !== ant.uri || ant.estado === 'parado') { pos = 0; ind = 0; }
       novo.atual.uri = uri;
+      novo.atual.nome = uri ? String(a.nome ?? '').trim().slice(0, 60) : '';
     }
     if (a.estado !== undefined) {
       if (!ESTADOS.includes(a.estado)) return res.status(400).json({ erro: 'Estado inválido' });
       novo.atual.estado = a.estado;
+      if (a.estado === 'parado') { pos = 0; ind = 0; }
     }
-    if (a.pulo === 'proxima' || a.pulo === 'anterior') novo.atual.pulo = { n: (antes.atual.pulo?.n ?? 0) + 1, dir: a.pulo };
-    novo.atual.versao = (antes.atual.versao ?? 0) + 1;
+    if (a.pulo === 'proxima' || a.pulo === 'anterior') {
+      novo.atual.pulo = { n: (ant.pulo?.n ?? 0) + 1, dir: a.pulo };
+      pos = 0;
+      ind = Math.max(0, ind + (a.pulo === 'proxima' ? 1 : -1));
+    }
+    // O aparelho do mestre sabe o minuto exato: ele manda a posição ao pausar e nos marcos
+    const posInformada = numero(a.posicao, 86400);
+    const indInformado = numero(a.indice, 5000);
+    if (posInformada !== null) pos = posInformada;
+    if (indInformado !== null) ind = Math.floor(indInformado);
+    Object.assign(novo.atual, { posicao: pos, indice: ind, desde: agora });
+    if (!a.marco) novo.atual.versao = (ant.versao ?? 0) + 1;
   }
 
   await db.run(
@@ -94,7 +118,7 @@ router.put('/campanhas/:id/musica', async (req, res) => {
      ON CONFLICT(campanha_id) DO UPDATE SET dados = excluded.dados`,
     campanhaId, JSON.stringify(novo),
   );
-  res.json(novo);
+  res.json({ ...novo, agora: Date.now() });
 });
 
 export default router;
