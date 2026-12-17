@@ -119,6 +119,12 @@ router.put('/campanhas/:id/musica', async (req, res) => {
     if (!a.marco) novo.atual.versao = (ant.versao ?? 0) + 1;
   }
 
+  // Tirou da prateleira a fita que estava tocando: o rádio para (não fica tocando uma fita que já não existe)
+  const soLista = req.body?.lista !== undefined && !(a && typeof a === 'object');
+  if (soLista && novo.atual.uri && !novo.lista.some((i) => i.uri === novo.atual.uri)) {
+    Object.assign(novo.atual, { uri: null, nome: '', estado: 'parado', posicao: 0, indice: 0, desde: Date.now(), versao: (antes.atual.versao ?? 0) + 1 });
+  }
+
   await db.run(
     `INSERT INTO musica_campanha (campanha_id, dados) VALUES (?, ?)
      ON CONFLICT(campanha_id) DO UPDATE SET dados = excluded.dados`,
