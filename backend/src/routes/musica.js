@@ -32,7 +32,9 @@ export function uriDoYoutube(entrada) {
   const video = url.hostname === 'youtu.be'
     ? url.pathname.slice(1).split('/')[0]
     : url.searchParams.get('v') ?? url.pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)/)?.[1];
-  if (lista && /^[A-Za-z0-9_-]{11,64}$/.test(lista)) return `youtube:playlist:${lista}`;
+  // "Mix" do YouTube (list=RD…) é gerado na hora e o player embutido não toca: vale só o vídeo dele
+  const ehMix = lista && /^(RD|UL)/.test(lista);
+  if (lista && !ehMix && /^[A-Za-z0-9_-]{11,64}$/.test(lista)) return `youtube:playlist:${lista}`;
   if (video && /^[A-Za-z0-9_-]{11}$/.test(video)) return `youtube:video:${video}`;
   return null;
 }
@@ -45,8 +47,11 @@ async function ler(campanhaId) {
   let d = {};
   try { d = JSON.parse(linha?.dados || '{}'); } catch { d = {}; }
   // O que foi guardado com o player antigo não toca mais: sai da lista e do "agora"
-  const lista = (Array.isArray(d.lista) ? d.lista : []).filter((i) => URI.test(String(i?.uri ?? '')));
+  // Fita guardada como Mix ("RD" + id do vídeo) vira o vídeo, que toca
+  const doMix = (u) => String(u ?? '').replace(/^youtube:playlist:(?:RD|UL)([A-Za-z0-9_-]{11})$/, 'youtube:video:$1');
+  const lista = (Array.isArray(d.lista) ? d.lista : []).map((i) => ({ ...i, uri: doMix(i?.uri) })).filter((i) => URI.test(i.uri));
   const atual = { ...VAZIO, ...(d.atual ?? {}) };
+  if (atual.uri) atual.uri = doMix(atual.uri);
   if (atual.uri && !URI.test(atual.uri)) { atual.uri = null; atual.estado = 'parado'; }
   return { lista, atual };
 }
