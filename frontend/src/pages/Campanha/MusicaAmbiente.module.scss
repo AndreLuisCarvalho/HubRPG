@@ -80,6 +80,7 @@
 
   svg { width: 12px; height: 12px; }
 }
+.painel .virarDisco { right: 22px; }
 
 // A gaveta das fitas, acoplada ao topo do aparelho (só o mestre)
 .gaveta { display: grid; gap: 8px; }
@@ -416,6 +417,84 @@
   &:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #0d0905, inset 0 1px 0 rgba(255, 255, 255, 0.2); }
 }
 
+/* ---------- Disco de vinil (arrastável) ---------- */
+.disco {
+  position: fixed;
+  z-index: 50;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition: left 0.25s ease-out, top 0.25s ease-out;
+  animation: entrar 0.3s ease-out;
+
+  &[data-arrastando] { cursor: grabbing; transition: none; transform: scale(1.08); }
+
+  // Reflexo do vinil (não gira)
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from 20deg, transparent 0 20%, rgba(255, 255, 255, 0.16) 25%, transparent 32% 70%, rgba(255, 255, 255, 0.12) 75%, transparent 82%);
+    pointer-events: none;
+  }
+}
+
+.vinil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid #000;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle at center, #15110d 0 1.5px, #24201a 1.5px 3px);
+  animation: girar 3s linear infinite paused;
+
+  &[data-girando] { animation-play-state: running; }
+
+  .rotulo {
+    position: relative;
+    width: 38%;
+    height: 38%;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+
+    // O furo do meio
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 38%;
+      border-radius: 50%;
+      background: #0b0805;
+    }
+  }
+}
+
+// Aviso de que o rádio está desligado neste aparelho
+.selo {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #2b2119;
+  color: #ffbf47;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+
+  svg { width: 12px; height: 12px; }
+}
+
 /* ---------- Rádio pequeno (canto) ---------- */
 .mini {
   position: fixed;
@@ -559,4 +638,5 @@
 @media (max-width: 800px) {
   .painel { left: 12px; right: 12px; width: auto; max-width: 400px; }
   .mini, .erroSolto { left: 12px; }
+  .mini { bottom: 12px; }
 }

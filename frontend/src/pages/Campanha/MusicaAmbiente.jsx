@@ -12,6 +12,9 @@ import styles from './MusicaAmbiente.module.scss';
  */
 const VAZIO = { uri: null, nome: '', estado: 'parado', versao: 0, pulo: { n: 0, dir: 'proxima' }, posicao: 0, indice: 0, desde: 0 };
 const CHAVE_VOLUME = 'hubrpg:musica-volume';
+const CHAVE_DISCO = 'hubrpg:musica-disco';        // 1 = o rádio guardado vira o disco de vinil
+const CHAVE_POS_DISCO = 'hubrpg:musica-disco-pos';   // { lado: 'esq' | 'dir', topo }
+const TAM_DISCO = 56;
 const FOLGA = 4;                 // segundos de diferença aceitos antes de acertar o minuto
 const MARCO = 15000;             // o mestre avisa o minuto a cada 15 s
 export const EVENTO_PAINEL = 'hubrpg-musica-painel';     // o menu pede para abrir/fechar o painel
@@ -36,6 +39,7 @@ function Icone({ nome }) {
     mudo: <><path d="M4 9v6h4l5 4V5L8 9z" /><path d="M17 9l5 6" /><path d="M22 9l-5 6" /></>,
     fechar: <><path d="M6 6l12 12" /><path d="M18 6L6 18" /></>,
     lixo: <><path d="M4 7h16" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M6 7l1 13h10l1-13" /><path d="M9 7V4h6v3" /></>,
+    disco: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" /></>,
     ligar: <><path d="M12 3v9" /><path d="M6.3 6.3a8 8 0 1 0 11.4 0" /></>,
   };
   return (
@@ -110,6 +114,19 @@ export default function MusicaAmbiente({ campanha }) {
   const [erro, setErro] = useState('');
   const [nome, setNome] = useState('');
   const [link, setLink] = useState('');
+  const [disco, setDisco] = useState(() => {
+    const v = localStorage.getItem(CHAVE_DISCO);
+    return v === null ? window.matchMedia('(max-width: 800px)').matches : v === '1';   // no celular já nasce disco
+  });
+  const [posDisco, setPosDisco] = useState(() => {
+    try {
+      const p = JSON.parse(localStorage.getItem(CHAVE_POS_DISCO));
+      if (p && (p.lado === 'esq' || p.lado === 'dir') && Number.isFinite(p.topo)) return p;
+    } catch { /* sem posição guardada */ }
+    return { lado: 'esq', topo: null };
+  });
+  const [arrastando, setArrastando] = useState(null);   // { x, y } enquanto o disco é arrastado
+  const gesto = useRef(null);
   const [adicionando, setAdicionando] = useState(false);   // o cartãozinho para gravar uma fita
   const [, setRelogio] = useState(0);   // só faz o visor andar
   const [faixa, setFaixa] = useState('');
@@ -266,6 +283,36 @@ export default function MusicaAmbiente({ campanha }) {
     setLink('');
     setAdicionando(false);
   }
+  function guardarComo(comoDisco) {
+    setDisco(comoDisco);
+    localStorage.setItem(CHAVE_DISCO, comoDisco ? '1' : '0');
+    setAberto(false);
+  }
+  // O disco é arrastável (como a bolha do Instagram) e gruda na borda mais próxima; um toque sem arrastar abre o rádio
+  function discoApertou(e) {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const r = e.currentTarget.getBoundingClientRect();
+    gesto.current = { dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moveu: false };
+  }
+  function discoMexeu(e) {
+    const g = gesto.current;
+    if (!g) return;
+    if (!g.moveu && Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < 6) return;
+    g.moveu = true;
+    setArrastando({ x: e.clientX - g.dx, y: e.clientY - g.dy });
+  }
+  function discoSoltou(e) {
+    const g = gesto.current;
+    gesto.current = null;
+    if (!g) return;
+    if (!g.moveu) { setAberto(true); return; }
+    const x = e.clientX - g.dx;
+    const y = e.clientY - g.dy;
+    const p = { lado: x + TAM_DISCO / 2 < window.innerWidth / 2 ? 'esq' : 'dir', topo: Math.round(Math.min(Math.max(8, y), window.innerHeight - TAM_DISCO - 8)) };
+    setPosDisco(p);
+    localStorage.setItem(CHAVE_POS_DISCO, JSON.stringify(p));
+    setArrastando(null);
+  }
   function mudarVolume(v) {
     setVolume(v);
     localStorage.setItem(CHAVE_VOLUME, String(v));
@@ -274,6 +321,7 @@ export default function MusicaAmbiente({ campanha }) {
   const itemAtual = lista.find((i) => i.uri === atual.uri);
   const cheia = lista.length >= LIMITE_FITAS;
   const estacao = itemAtual?.nome || atual.nome || (atual.uri ? 'Música' : 'Sem sinal');
+  const ehPlaylist = Boolean(atual.uri?.startsWith('youtube:playlist:'));   // só playlist tem faixa anterior/próxima
   const situacao = !atual.uri || atual.estado === 'parado' ? 'Desligado' : atual.estado === 'tocando' ? 'Tocando' : 'Pausado';
 
   // O botão Música fica no menu lateral (ele abre este painel); avisa o menu quando há música no ar
@@ -310,7 +358,8 @@ export default function MusicaAmbiente({ campanha }) {
           <div className={styles.fundo} onClick={() => setAberto(false)} aria-hidden="true" />
           <section className={styles.painel} aria-label="Rádio da mesa">
             <div className={styles.radio}>
-              <button type="button" className={styles.fechar} onClick={() => setAberto(false)} aria-label="Guardar o rádio" title="Guardar o rádio no canto"><Icone nome="fechar" /></button>
+              <button type="button" className={styles.fechar} onClick={() => guardarComo(false)} aria-label="Guardar o rádio no canto" title="Guardar o rádio no canto"><Icone nome="fechar" /></button>
+              <button type="button" className={`${styles.fechar} ${styles.virarDisco}`} onClick={() => guardarComo(true)} aria-label="Guardar como disco de vinil" title="Guardar como disco de vinil"><Icone nome="disco" /></button>
 
               {mestre && (
                 <div className={styles.gaveta}>
@@ -349,7 +398,7 @@ export default function MusicaAmbiente({ campanha }) {
               <div className={styles.visor} data-situacao={situacao}>
                 <span className={styles.situacao}><i data-ligada={noAr ? true : undefined} />{situacao}</span>
                 <b className={styles.estacao}>{estacao}</b>
-                <span className={styles.faixa}>{(ouvindo && atual.uri && faixa) || ' '}</span>
+                <span className={styles.faixa}>{(ouvindo && atual.uri && faixa && (ehPlaylist ? `${atual.indice + 1}. ${faixa}` : faixa)) || ' '}</span>
                 <span className={styles.tempo}>{atual.uri ? tempoTexto(esperado(atual)) : '--:--'}</span>
               </div>
 
@@ -373,7 +422,7 @@ export default function MusicaAmbiente({ campanha }) {
                 </div>
                 {mestre ? (
                   <div className={styles.controles}>
-                    <button type="button" onClick={() => pular('anterior')} disabled={!atual.uri} aria-label="Faixa anterior" title="Faixa anterior"><Icone nome="anterior" /></button>
+                    <button type="button" onClick={() => pular('anterior')} disabled={!ehPlaylist} aria-label="Faixa anterior" title={ehPlaylist ? 'Faixa anterior da playlist' : 'Só playlist tem faixas (esta fita é um vídeo)'}><Icone nome="anterior" /></button>
                     <button
                       type="button"
                       className={styles.principal}
@@ -382,7 +431,7 @@ export default function MusicaAmbiente({ campanha }) {
                       aria-label={tocandoAgora ? 'Pausar para todos' : 'Retomar para todos'}
                       title={tocandoAgora ? 'Pausar para todos' : 'Retomar para todos'}
                     ><Icone nome={tocandoAgora ? 'pausar' : 'tocar'} /></button>
-                    <button type="button" onClick={() => pular('proxima')} disabled={!atual.uri} aria-label="Próxima faixa" title="Próxima faixa"><Icone nome="proxima" /></button>
+                    <button type="button" onClick={() => pular('proxima')} disabled={!ehPlaylist} aria-label="Próxima faixa" title={ehPlaylist ? 'Próxima faixa da playlist' : 'Só playlist tem faixas (esta fita é um vídeo)'}><Icone nome="proxima" /></button>
                     <button type="button" onClick={() => enviar({ atual: { uri: null, estado: 'parado' } })} disabled={!atual.uri} aria-label="Silenciar para todos" title="Para a música em todos os aparelhos"><Icone nome="mudo" /></button>
                   </div>
                 ) : (
@@ -402,7 +451,7 @@ export default function MusicaAmbiente({ campanha }) {
       )}
 
       {/* Rádio pequeno no canto: mostra o que toca; clicar no visor abre o grande */}
-      {mini && (
+      {mini && !disco && (
         <div className={styles.mini}>
           <button type="button" className={styles.miniVisor} data-situacao={situacao} onClick={() => setAberto(true)} title="Abrir o rádio" aria-label={`Abrir o rádio. ${situacao}: ${estacao}`}>
             <span className={styles.situacao}><i data-ligada={noAr ? true : undefined} />{situacao}</span>
@@ -414,8 +463,33 @@ export default function MusicaAmbiente({ campanha }) {
               <Icone nome={tocandoAgora ? 'pausar' : 'tocar'} />
             </button>
           )}
+          <button type="button" className={styles.miniBotao} onClick={() => guardarComo(true)} aria-label="Encolher em disco de vinil" title="Encolher em disco de vinil"><Icone nome="disco" /></button>
           {botaoEnergia(styles.miniBotao)}
         </div>
+      )}
+
+      {/* Disco de vinil: gira enquanto toca. Arraste para mudar de lugar; toque para abrir o rádio */}
+      {mini && disco && (
+        <button
+          type="button"
+          className={styles.disco}
+          data-arrastando={arrastando ? true : undefined}
+          style={arrastando
+            ? { left: arrastando.x, top: arrastando.y }
+            : { left: posDisco.lado === 'esq' ? 12 : `calc(100vw - ${TAM_DISCO + 12}px)`, top: posDisco.topo == null ? `calc(100dvh - ${TAM_DISCO + 16}px)` : `min(${posDisco.topo}px, calc(100dvh - ${TAM_DISCO + 8}px))` }}
+          onPointerDown={discoApertou}
+          onPointerMove={discoMexeu}
+          onPointerUp={discoSoltou}
+          onPointerCancel={() => { gesto.current = null; setArrastando(null); }}
+          onClick={(e) => { if (e.detail === 0) setAberto(true); }}
+          title={`${situacao}: ${estacao}. Toque para abrir, arraste para mover`}
+          aria-label={`Abrir o rádio. ${situacao}: ${estacao}`}
+        >
+          <span className={styles.vinil} data-girando={noAr ? true : undefined}>
+            <i className={styles.rotulo} style={{ background: corDaFita(itemAtual?.id ?? atual.uri ?? 'rádio') }} />
+          </span>
+          {!ouvindo && <span className={styles.selo}><Icone nome="ligar" /></span>}
+        </button>
       )}
       {mini && erro && <p className={styles.erroSolto} role="alert">{erro}</p>}
     </div>
