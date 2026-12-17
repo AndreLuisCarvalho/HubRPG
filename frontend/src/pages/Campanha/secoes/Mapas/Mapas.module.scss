@@ -446,6 +446,25 @@
   }
 }
 
+.abasForm {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--borda);
+
+  button {
+    padding: 6px 14px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--texto-suave);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+
+    &[aria-selected='true'] { color: var(--texto); border-bottom-color: var(--cor); }
+  }
+}
+
 .linha {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

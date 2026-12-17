@@ -13,6 +13,7 @@ export default function FormMapa({ inicial, povAtual, onSalvar, onCancelar, onEx
   const [lendo, setLendo] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
+  const [aba, setAba] = useState('mapa');   // 'mapa' | 'descricao'
   const mudar = (campo, valor) => setMapa((m) => ({ ...m, dados: { ...m.dados, [campo]: valor } }));
   const imagem = imagemNova ?? mapa.imagem;
   const [povNova, setPovNova] = useState(undefined);   // undefined = não mexeu na POV
@@ -52,6 +53,26 @@ export default function FormMapa({ inicial, povAtual, onSalvar, onCancelar, onEx
 
   return (
     <form className={styles.formMapa} onSubmit={enviar}>
+      <div className={styles.abasForm} role="tablist" aria-label="Seções do mapa">
+        <button type="button" role="tab" aria-selected={aba === 'mapa'} onClick={() => setAba('mapa')}>Mapa</button>
+        <button type="button" role="tab" aria-selected={aba === 'descricao'} onClick={() => setAba('descricao')}>Descrição</button>
+      </div>
+
+      {aba === 'descricao' && (
+        <label className={styles.campo}>
+          <span>Descrição do mapa</span>
+          <textarea
+            rows={8}
+            value={mapa.dados.descricao ?? ''}
+            onChange={(e) => mudar('descricao', e.target.value)}
+            placeholder="Como é o lugar, o que há nele, o que os agentes podem encontrar…"
+            maxLength={1500}
+          />
+          <small className={styles.ajuda}>Só você vê. Aparece no cartão que abre ao clicar no mapa, no Roteiro.</small>
+        </label>
+      )}
+
+      <div style={aba === 'mapa' ? undefined : { display: 'none' }} className={styles.formMapa}>
       <label className={styles.campo}>
         <span>Nome</span>
         <input value={mapa.nome} onChange={(e) => setMapa({ ...mapa, nome: e.target.value })} placeholder="Ex.: Cidade de Santo Berço" maxLength={60} autoFocus />
@@ -88,6 +109,8 @@ export default function FormMapa({ inicial, povAtual, onSalvar, onCancelar, onEx
         <input type="checkbox" checked={mapa.dados.oculto} onChange={(e) => mudar('oculto', e.target.checked)} />
         Mapa oculto (os jogadores não veem até você mostrar)
       </label>
+
+      </div>
 
       {erro && <p className="erro">{erro}</p>}
 
