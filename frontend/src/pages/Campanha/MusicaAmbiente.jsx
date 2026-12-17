@@ -46,9 +46,9 @@ function Icone({ nome }) {
 }
 
 /** Uma fita cassete: etiqueta com o nome e dois rolos que giram enquanto toca */
-function Fita({ nome, cor, girando }) {
+function Fita({ nome, cor, girando, emPe }) {
   return (
-    <span className={styles.fita} style={{ '--cor-fita': cor }}>
+    <span className={styles.fita} data-em-pe={emPe ? true : undefined} style={{ '--cor-fita': cor }}>
       <span className={styles.etiqueta}>{nome}</span>
       <span className={styles.janela}>
         <i className={styles.rolo} data-girando={girando ? true : undefined} />
@@ -110,7 +110,7 @@ export default function MusicaAmbiente({ campanha }) {
   const [erro, setErro] = useState('');
   const [nome, setNome] = useState('');
   const [link, setLink] = useState('');
-  const campoLink = useRef(null);
+  const [adicionando, setAdicionando] = useState(false);   // o cartãozinho para gravar uma fita
   const [, setRelogio] = useState(0);   // só faz o visor andar
   const [faixa, setFaixa] = useState('');
   const [desvio, setDesvio] = useState(0);   // relógio do servidor menos o deste aparelho (ms)
@@ -253,6 +253,7 @@ export default function MusicaAmbiente({ campanha }) {
     await enviar({ lista: [...lista.map((i) => ({ id: i.id, nome: i.nome, uri: i.uri })), novo] });
     setNome('');
     setLink('');
+    setAdicionando(false);
   }
   function mudarVolume(v) {
     setVolume(v);
@@ -292,20 +293,30 @@ export default function MusicaAmbiente({ campanha }) {
                 const i = lista[n];
                 if (!i) {
                   return (
-                    <button key={`vaga${n}`} type="button" className={styles.vaga} onClick={() => campoLink.current?.focus()} aria-label="Vaga livre: guardar uma fita" title="Vaga livre: guardar uma fita">+</button>
+                    <button key={`vaga${n}`} type="button" className={styles.vaga} onClick={() => setAdicionando(true)} aria-label="Vaga livre: gravar uma fita" title="Vaga livre: gravar uma fita">+</button>
                   );
                 }
                 const noDeck = i.uri === atual.uri && atual.estado !== 'parado';
                 return (
                   <div key={i.id} className={styles.slot} data-no-deck={noDeck ? true : undefined}>
                     <button type="button" className={styles.pegar} onClick={() => enviar({ atual: { uri: i.uri, nome: i.nome, estado: 'tocando' } })} title={`Tocar para todos: ${i.nome}`} aria-label={`Tocar ${i.nome}`}>
-                      <Fita nome={i.nome} cor={corDaFita(i.id)} />
+                      <Fita nome={i.nome} cor={corDaFita(i.id)} emPe />
                     </button>
                     <button type="button" className={styles.tirar} onClick={() => enviar({ lista: lista.filter((x) => x.id !== i.id).map((x) => ({ id: x.id, nome: x.nome, uri: x.uri })) })} aria-label={`Tirar ${i.nome}`} title="Tirar da prateleira"><Icone nome="fechar" /></button>
                   </div>
                 );
               })}
             </div>
+          )}
+          {mestre && adicionando && !cheia && (
+            <form onSubmit={adicionar} className={styles.novo}>
+              <input autoFocus value={link} onChange={(e) => setLink(e.target.value)} placeholder="Link da playlist ou vídeo do YouTube" inputMode="url" />
+              <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome da fita (opcional)" maxLength={60} />
+              <div className={styles.acoes}>
+                <button type="submit" disabled={!link.trim()}>Gravar fita</button>
+                <button type="button" onClick={() => { setAdicionando(false); setLink(''); setNome(''); }}>Cancelar</button>
+              </div>
+            </form>
           )}
 
           <div className={styles.radio}>
@@ -318,9 +329,12 @@ export default function MusicaAmbiente({ campanha }) {
 
             <div className={styles.deck} data-vazio={atual.uri ? undefined : true}>
               {atual.uri && atual.estado !== 'parado' ? (
-                <span key={atual.uri} className={styles.encaixe}>
-                  <Fita nome={estacao} cor={corDaFita(itemAtual?.id ?? atual.uri)} girando={tocandoAgora} />
-                </span>
+                <div key={atual.uri} className={styles.compartimento}>
+                  <span className={styles.encaixe}>
+                    <Fita nome={estacao} cor={corDaFita(itemAtual?.id ?? atual.uri)} girando={tocandoAgora} />
+                  </span>
+                  <span className={styles.tampa} aria-hidden="true" />
+                </div>
               ) : (
                 <span className={styles.semFita}>Sem fita</span>
               )}
@@ -361,20 +375,6 @@ export default function MusicaAmbiente({ campanha }) {
             </>
           )}
 
-          {mestre && (
-            <>
-              {lista.length === 0 && <p className={styles.aviso}>Cole abaixo o link de uma playlist ou vídeo do YouTube para gravar a primeira fita.</p>}
-              {cheia ? (
-                <p className={styles.aviso}>As {LIMITE_FITAS} fitas estão cheias. Tire uma da prateleira para guardar outra.</p>
-              ) : (
-                <form onSubmit={adicionar} className={styles.novo}>
-                  <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome da fita (opcional)" maxLength={60} />
-                  <input ref={campoLink} value={link} onChange={(e) => setLink(e.target.value)} placeholder="Link da playlist ou vídeo do YouTube" inputMode="url" />
-                  <button type="submit" disabled={!link.trim()}>Guardar fita ({lista.length}/{LIMITE_FITAS})</button>
-                </form>
-              )}
-            </>
-          )}
           {erro && <p className="erro" role="alert">{erro}</p>}
         </section>
       )}

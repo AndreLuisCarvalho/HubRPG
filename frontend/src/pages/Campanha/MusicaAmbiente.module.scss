@@ -166,7 +166,19 @@
   box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
 
   .semFita { color: #6b5a3f; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; }
-  .encaixe { display: block; width: 84px; animation: encaixar 0.7s cubic-bezier(0.2, 0.8, 0.25, 1); }
+  .compartimento { position: relative; display: grid; place-items: center; width: 100%; height: 100%; perspective: 300px; }
+  .encaixe { display: block; width: 84px; animation: encaixar 0.6s 0.35s cubic-bezier(0.2, 0.8, 0.25, 1) backwards; }
+
+  // A tampa do toca-fitas: abre para a fita entrar e fecha de novo (vidro fumê em repouso)
+  .tampa {
+    position: absolute;
+    inset: 0;
+    border-radius: 6px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 45%, rgba(0, 0, 0, 0.2));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    transform-origin: top;
+    animation: tampa 1.5s ease-in-out;
+  }
 }
 
 /* ---------- A fita cassete ---------- */
@@ -234,10 +246,30 @@
   }
 }
 
+// Fita em pé (na prateleira): etiqueta em cima com o nome, rolos embaixo
+.fita[data-em-pe] {
+  aspect-ratio: 0.66;
+  padding: 8%;
+
+  .etiqueta {
+    display: -webkit-box;
+    height: 3.6em;
+    padding: 3px 4px;
+    white-space: normal;
+    word-break: break-word;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    font-size: clamp(0.5rem, 1.5vw, 0.6rem);
+  }
+
+  .janela { right: 12%; bottom: 8%; left: 12%; height: 22%; }
+}
+
 /* ---------- Prateleira ---------- */
 .prateleira {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 64px));
+  justify-content: space-between;
   gap: 6px;
   padding: 8px 8px 10px;
   border-radius: 10px;
@@ -276,7 +308,7 @@
 }
 
 .vaga {
-  aspect-ratio: 1.6;
+  aspect-ratio: 0.66;
   min-height: 0;
   padding: 0;
   border: 1px dashed rgba(255, 255, 255, 0.22) !important;
@@ -381,6 +413,8 @@
   display: grid;
   gap: 6px;
 
+  .acoes { display: flex; gap: 6px; button { flex: 1; } }
+
   input {
     min-height: 34px;
     padding: 0 10px;
@@ -409,8 +443,13 @@
 @keyframes entrar { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes girar { to { transform: rotate(360deg); } }
 @keyframes encaixar {
-  0% { transform: translateY(-90%) scale(1.15); opacity: 0; }
-  60% { opacity: 1; }
+  0% { transform: translateY(-95%); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: none; }
+}
+@keyframes tampa {
+  0% { transform: none; background: #14100b; }
+  22%, 62% { transform: rotateX(-88deg); background: #14100b; }
   100% { transform: none; }
 }
 @keyframes piscar { 50% { opacity: 0.35; } }
