@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import CartaoDeMencao from './CartaoDeMencao';
 import { chaveDeMencao, opcoesDeMencao, PADRAO_DE_MENCAO, rotuloDoTipo } from './mencoes';
 import styles from './TextoDaMissao.module.scss';
 
@@ -9,7 +10,7 @@ import styles from './TextoDaMissao.module.scss';
  */
 const ORDEM_DE_CATEGORIAS = ['Jogador', 'NPC', 'Monstro', 'Mapa', 'Item', 'Puzzle'];
 
-export default function TextoDaMissao({ valor, onMudar, apoio, slotBotao }) {
+export default function TextoDaMissao({ valor, onMudar, apoio, slotBotao, endereco }) {
   const opcoes = useMemo(() => opcoesDeMencao(apoio), [apoio]);
   const nomes = useMemo(() => new Map(opcoes.map((o) => [chaveDeMencao(o.tipo, o.id), o])), [opcoes]);
   const caixa = useRef(null);
@@ -24,6 +25,8 @@ export default function TextoDaMissao({ valor, onMudar, apoio, slotBotao }) {
       .filter((o) => (!filtro || o.detalhe === filtro) && o.nome.toLowerCase().includes(busca.texto.toLowerCase()))
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' }))
     : [];
+  const [cartao, setCartao] = useState(null);   // { tipo, id, ancora } ao clicar numa etiqueta
+  const fecharCartao = useCallback(() => setCartao(null), []);
   const itemAtivo = useRef(null);
   useEffect(() => { itemAtivo.current?.scrollIntoView({ block: 'nearest' }); }, [busca?.indice, filtro]);
 
@@ -178,9 +181,19 @@ export default function TextoDaMissao({ valor, onMudar, apoio, slotBotao }) {
           onInput={aoEditar}
           onKeyDown={aoTeclar}
           onKeyUp={(e) => { if (!['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key)) procurarArroba(); }}
-          onClick={procurarArroba}
+          onClick={(e) => {
+            const etiqueta = e.target.closest?.('[data-tipo]');
+            if (etiqueta && !etiqueta.dataset.sumiu) {
+              setBusca(null);
+              setCartao({ tipo: etiqueta.dataset.tipo, id: Number(etiqueta.dataset.id), ancora: etiqueta.getBoundingClientRect() });
+              return;
+            }
+            setCartao(null);
+            procurarArroba();
+          }}
           onPaste={colar}
         />
+        {cartao && <CartaoDeMencao key={`${cartao.tipo}:${cartao.id}`} {...cartao} apoio={apoio} endereco={endereco} onFechar={fecharCartao} />}
         {busca && (
           <div className={styles.menu} style={{ left: busca.x, ...(busca.paraCima ? { bottom: busca.y } : { top: busca.y }) }}>
             {categorias.length > 1 && (

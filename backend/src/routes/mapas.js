@@ -27,6 +27,7 @@ function paraJogador(mapa) {
     return null;
   }
   if (d.oculto) return null;
+  delete d.descricao;   // a descrição do mapa é só do mestre (aparece no Roteiro)
   const limpo = Object.fromEntries(Object.entries(d).map(([chave, valor]) => [
     chave,
     Array.isArray(valor) ? valor.filter((v) => !(v && typeof v === 'object' && (v.oculto || v.oculta))) : valor,

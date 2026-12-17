@@ -215,7 +215,7 @@ function EditorDaMissao({ campanha, missao, apoio, onSalva, onJogar, onExcluir, 
       </header>
 
       {modo === 'texto' && (
-        <TextoDaMissao slotBotao={slotMencao} valor={d.texto} onMudar={(texto) => mudar((x) => ({ ...x, texto }))} apoio={apoio} />
+        <TextoDaMissao slotBotao={slotMencao} endereco={campanha.endereco} valor={d.texto} onMudar={(texto) => mudar((x) => ({ ...x, texto }))} apoio={apoio} />
       )}
 
       {modo === 'quadro' && <QuadroDaMissao d={d} mudar={mudar} apoio={apoio} campanha={campanha} />}
