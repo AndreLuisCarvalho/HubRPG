@@ -67,17 +67,33 @@ export async function ligarPlayer({ pai, volume = 0.6, aoErro }) {
     });
   });
   player.setVolume(Math.round(volume * 100));
+  let tentativa = 0;
+  // Espera a lista do Mix chegar e toca a faixa do link (se outra tocar() chegar nesse meio tempo, desiste)
+  function irParaSemente(semente, minha) {
+    let n = 0;
+    const t = setInterval(() => {
+      if (minha !== tentativa || ++n > 25) { clearInterval(t); return; }
+      const lista = player.getPlaylist?.() ?? [];
+      const i = lista.indexOf(semente);
+      if (i < 0) return;
+      clearInterval(t);
+      if (i > 0 && (player.getPlaylistIndex?.() ?? 0) === 0) player.playVideoAt(i);
+    }, 400);
+  }
   return {
     // indice = faixa da playlist; inicio = segundo em que entra (para todos ouvirem no mesmo minuto)
     tocar(uri, { indice = 0, inicio = 0 } = {}) {
       const u = lerUri(uri);
       if (!u) throw new Error('Link do YouTube inválido');
       atualTipo = u.tipo;
+      tentativa += 1;
       const startSeconds = Math.max(0, inicio);
       if (u.tipo === 'playlist') {
         // Sem parar antes, o YouTube troca o nome da playlist mas continua tocando os vídeos da anterior
         player.stopVideo?.();
         player.loadPlaylist({ list: u.id, listType: 'playlist', index: indice, startSeconds });
+        // Mix do YouTube ("RD" + id): a lista gira em torno do vídeo do link, mas começa em outra faixa. Vai para o vídeo do link
+        if (u.id.startsWith('RD') && indice === 0) irParaSemente(u.id.slice(2), tentativa);
       } else {
         player.loadVideoById({ videoId: u.id, startSeconds });
       }
