@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { IconeFisico, IconeVirtual } from '../../../components/Dados/IconesDosDados';
 import { useModoDosDados } from '../../../components/Dados/modoDosDados';
-import { spotifyLigado } from '../../../musica/spotify';
 import { EVENTO_ESTADO, EVENTO_PAINEL } from '../MusicaAmbiente';
 import styles from './MenuCampanha.module.scss';
 
@@ -75,7 +74,6 @@ export default function MenuCampanha({ campanha }) {
     window.addEventListener(EVENTO_ESTADO, ouvir);
     return () => window.removeEventListener(EVENTO_ESTADO, ouvir);
   }, []);
-  const temMusica = mestre || spotifyLigado;
 
   function alternarRecolhido() {
     const novo = !recolhidoSalvo;
@@ -179,7 +177,7 @@ export default function MenuCampanha({ campanha }) {
             ))}
 
             {/* Música: no fim da Mesa; abre o painel (não é uma página) */}
-            {grupo.titulo === 'Mesa' && temMusica && (
+            {grupo.titulo === 'Mesa' && (
               <button
                 type="button"
                 className={styles.item}

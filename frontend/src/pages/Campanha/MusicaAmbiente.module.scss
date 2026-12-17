@@ -67,6 +67,17 @@
   }
 }
 
+// O player do YouTube precisa existir na página; fica pequeno e fora da vista
+.playerYoutube {
+  position: fixed;
+  left: -9999px;
+  bottom: 0;
+  width: 200px;
+  height: 200px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .aviso, .agora { color: var(--texto-suave); }
 .agora b { color: var(--texto); }
 
