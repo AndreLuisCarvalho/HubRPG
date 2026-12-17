@@ -55,8 +55,23 @@ function BotaoVolume({ valor, onMudar }) {
       aria-valuemax={100}
       aria-valuenow={Math.round(valor * 100)}
       title="Volume deste aparelho (arraste)"
-      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); arrasto.current = { y: e.clientY, v: valor }; }}
-      onPointerMove={(e) => { if (arrasto.current) onMudar(limitar(arrasto.current.v + (arrasto.current.y - e.clientY) / 110)); }}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const r = e.currentTarget.getBoundingClientRect();
+        arrasto.current = { cx: r.left + r.width / 2, cy: r.top + r.height / 2, ang: Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)), v: valor };
+      }}
+      onPointerMove={(e) => {
+        const a = arrasto.current;
+        if (!a) return;
+        // Gira como um botão de verdade: sentido horário aumenta, anti-horário diminui
+        const ang = Math.atan2(e.clientY - a.cy, e.clientX - a.cx);
+        let d = ang - a.ang;
+        if (d > Math.PI) d -= 2 * Math.PI;
+        if (d < -Math.PI) d += 2 * Math.PI;
+        a.ang = ang;
+        a.v = limitar(a.v + d / (1.5 * Math.PI));   // 270° = do mínimo ao máximo
+        onMudar(a.v);
+      }}
       onPointerUp={() => { arrasto.current = null; }}
       onPointerCancel={() => { arrasto.current = null; }}
       onKeyDown={(e) => {
