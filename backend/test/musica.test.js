@@ -32,6 +32,8 @@ describe('música ambiente', () => {
     assert.equal(uriDoYoutube(`youtube:playlist:${PL}`), `youtube:playlist:${PL}`);
     // Mix do YouTube (list=RD…) toca como playlist (passa de faixa); UL… vale só o vídeo
     assert.equal(uriDoYoutube('https://www.youtube.com/watch?v=6b02hELah9Y&list=RD6b02hELah9Y&start_radio=1'), 'youtube:playlist:RD6b02hELah9Y');
+    // "Meu Mix" (list=RDMM) é da conta de quem copiou o link: usa o Mix do vídeo
+    assert.equal(uriDoYoutube('https://www.youtube.com/watch?v=h00s9EltccA&list=RDMM&start_radio=1&rv=6b02hELah9Y'), 'youtube:playlist:RDh00s9EltccA');
     assert.equal(uriDoYoutube('https://www.youtube.com/watch?v=6b02hELah9Y&list=UL6b02hELah9Y'), 'youtube:video:6b02hELah9Y');
     assert.equal(uriDoYoutube('https://www.youtube.com/playlist?list=UL6b02hELah9Y'), null);
     assert.equal(uriDoYoutube(`https://evil.test/watch?v=${VID}`), null);

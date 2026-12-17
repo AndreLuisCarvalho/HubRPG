@@ -443,6 +443,9 @@ export default function MusicaAmbiente({ campanha }) {
                 </div>
               </div>
 
+              {mestre && atual.uri && !ehPlaylist && (
+                <p className={styles.aviso}>Esta fita é de um vídeo só, então não tem faixa seguinte. Para passar de música, grave um link de playlist ou de Mix (com <b>list=</b> no endereço).</p>
+              )}
               {!ouvindo && <p className={styles.aviso}>Toca pelo YouTube, sem conta. Pode aparecer um anúncio de vez em quando.</p>}
               {erro && <p className={styles.erroRadio} role="alert">{erro}</p>}
             </div>
