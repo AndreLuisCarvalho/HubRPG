@@ -30,9 +30,10 @@ describe('música ambiente', () => {
     assert.equal(uriDoYoutube(`https://youtu.be/${VID}?t=10`), `youtube:video:${VID}`);
     assert.equal(uriDoYoutube(`https://music.youtube.com/watch?v=${VID}`), `youtube:video:${VID}`);
     assert.equal(uriDoYoutube(`youtube:playlist:${PL}`), `youtube:playlist:${PL}`);
-    // Mix do YouTube (list=RD…) toca só o vídeo
-    assert.equal(uriDoYoutube('https://www.youtube.com/watch?v=6b02hELah9Y&list=RD6b02hELah9Y&index=1'), 'youtube:video:6b02hELah9Y');
-    assert.equal(uriDoYoutube('https://www.youtube.com/playlist?list=RD6b02hELah9Y'), null);
+    // Mix do YouTube (list=RD…) toca como playlist (passa de faixa); UL… vale só o vídeo
+    assert.equal(uriDoYoutube('https://www.youtube.com/watch?v=6b02hELah9Y&list=RD6b02hELah9Y&start_radio=1'), 'youtube:playlist:RD6b02hELah9Y');
+    assert.equal(uriDoYoutube('https://www.youtube.com/watch?v=6b02hELah9Y&list=UL6b02hELah9Y'), 'youtube:video:6b02hELah9Y');
+    assert.equal(uriDoYoutube('https://www.youtube.com/playlist?list=UL6b02hELah9Y'), null);
     assert.equal(uriDoYoutube(`https://evil.test/watch?v=${VID}`), null);
     assert.equal(uriDoYoutube('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'), null);
     assert.equal(uriDoYoutube('javascript:alert(1)'), null);
