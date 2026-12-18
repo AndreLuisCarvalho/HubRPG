@@ -83,7 +83,7 @@ export function ehDono(usuario) {
   return Boolean(dono) && usuario.email?.toLowerCase() === dono;
 }
 
-export const CAMPOS_DA_CONTA = `id, email, nome, foto, teste, bloqueado, google_sub, nome_proprio, foto_propria,
+export const CAMPOS_DA_CONTA = `id, email, nome, foto, teste, bloqueado, aprovado, google_sub, nome_proprio, foto_propria,
   CASE WHEN senha <> '' THEN 1 ELSE 0 END AS tem_senha, preferencias, sessao_versao`;
 const lerJson = (t) => {
   try { const v = JSON.parse(t || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
@@ -93,7 +93,7 @@ const lerJson = (t) => {
  * comGoogle / comSenha (como a conta entra) e as preferências.
  */
 export const paraOSite = ({
-  bloqueado: _b, google_sub: sub, tem_senha: temSenha, nome_proprio: nomeProprio, foto_propria: fotoPropria, preferencias,
+  bloqueado: _b, aprovado: _a, google_sub: sub, tem_senha: temSenha, nome_proprio: nomeProprio, foto_propria: fotoPropria, preferencias,
   sessao_versao: _versao, ...u
 }) => ({
   ...u,
@@ -112,7 +112,7 @@ export async function identificar(req, res, next) {
   const conta = dados && await db.get(`SELECT ${CAMPOS_DA_CONTA} FROM usuarios WHERE id = ?`, dados.u);
   // Token de uma sessão derrubada (senha trocada, "sair de todos"): não vale mais
   const versao = Number(conta?.sessao_versao ?? 0);
-  if (conta && !conta.bloqueado && versao === Number(dados.v ?? 0)) {
+  if (conta && !conta.bloqueado && conta.aprovado !== 0 && versao === Number(dados.v ?? 0)) {
     req.usuario = paraOSite(conta);
     // Perto de vencer: o site recebe um token novo e quem joga toda semana não precisa entrar de novo
     if (dados.exp - Date.now() < RENOVAR) res.set('X-Token-Novo', criarToken(conta.id, versao));
@@ -147,12 +147,12 @@ export function normalizarCodigo(texto) {
  * que ainda não têm mestre (as que já existiam antes do login). Contas de teste nunca pegam essas.
  */
 export async function entrarComo({ googleSub, email, nome, foto, teste = false, senha = '' }) {
-  let existente = await db.get('SELECT id, bloqueado FROM usuarios WHERE google_sub = ?', googleSub);
+  let existente = await db.get('SELECT id, bloqueado, aprovado FROM usuarios WHERE google_sub = ?', googleSub);
   // Google com o e-mail de uma conta de e-mail e senha: a conta passa a ser deste Google (o e-mail
   // agora está verificado) e a senha antiga sai (quem cadastrou um e-mail que não era dele perde o acesso)
   if (!existente && !teste && email) {
     const deSenha = await db.get(
-      "SELECT id, bloqueado FROM usuarios WHERE google_sub LIKE 'email:%' AND LOWER(email) = LOWER(?)", email,
+      "SELECT id, bloqueado, aprovado FROM usuarios WHERE google_sub LIKE 'email:%' AND LOWER(email) = LOWER(?)", email,
     );
     if (deSenha) {
       // A versão sobe junto: quem já estava logado com a senha antiga cai na hora
@@ -169,6 +169,7 @@ export async function entrarComo({ googleSub, email, nome, foto, teste = false, 
       erro.status = 403;
       throw erro;
     }
+    if (existente.aprovado === 0) throw contaAguardando();
     // Nome e foto do Google: guardados sempre; só aparecem se a pessoa não escolheu os dela
     await db.run(
       `UPDATE usuarios SET email = ?, google_nome = ?, google_foto = ?,
@@ -187,9 +188,11 @@ export async function entrarComo({ googleSub, email, nome, foto, teste = false, 
     erro.status = 403;
     throw erro;
   }
+  // Conta nova espera o dono aprovar; entram direto: o dono, a primeira conta e as de teste
+  const entraDireto = teste || total === 0 || ehDono({ email, google_sub: googleSub });
   const { lastInsertRowid: id } = await db.run(
-    'INSERT INTO usuarios (google_sub, email, nome, foto, teste, google_nome, google_foto, senha) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    googleSub, email, nome, foto, teste ? 1 : 0, teste ? '' : nome, teste ? '' : foto, senha ? hashDaSenha(senha) : '',
+    'INSERT INTO usuarios (google_sub, email, nome, foto, teste, google_nome, google_foto, senha, aprovado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    googleSub, email, nome, foto, teste ? 1 : 0, teste ? '' : nome, teste ? '' : foto, senha ? hashDaSenha(senha) : '', entraDireto ? 1 : 0,
   );
   if (!teste && total === 0) {
     await db.run(
@@ -199,7 +202,14 @@ export async function entrarComo({ googleSub, email, nome, foto, teste = false, 
       id,
     );
   }
+  if (!entraDireto) throw contaAguardando();
   return id;
+}
+
+function contaAguardando() {
+  const erro = new Error('Sua conta foi criada e está aguardando a aprovação do dono do site. Tente entrar de novo mais tarde.');
+  erro.status = 403;
+  return erro;
 }
 
 export const LIMITE = LIMITE_CONTAS;
@@ -208,8 +218,8 @@ export async function vagasUsadas() {
   return usadas;
 }
 
-// Dono: quantas pessoas pediram senha nova (o número no botão Contas)
-export const pedidosDeSenha = async () => (await db.get('SELECT COUNT(*) AS n FROM usuarios WHERE pedido_senha IS NOT NULL')).n;
+// Dono: quantas pessoas pedem sua atenção em Contas (senha nova ou conta nova esperando aprovação)
+export const pedidosDeSenha = async () => (await db.get('SELECT COUNT(*) AS n FROM usuarios WHERE pedido_senha IS NOT NULL OR aprovado = 0')).n;
 
 async function respostaDeLogin(id) {
   await marcarAcesso(id);
@@ -354,11 +364,12 @@ rotasDeLogin.post('/auth/entrar', async (req, res) => {
   // Vale para qualquer e-mail, com ou sem conta (a resposta não entrega quem tem)
   const chave = `login:${e.slice(0, 160)}`;
   if (await passouDoLimite(chave)) return res.status(429).json({ erro: MUITAS_TENTATIVAS });
-  const conta = e && await db.get("SELECT id, senha, bloqueado FROM usuarios WHERE teste = 0 AND LOWER(email) = ? AND senha <> ''", e);
+  const conta = e && await db.get("SELECT id, senha, bloqueado, aprovado FROM usuarios WHERE teste = 0 AND LOWER(email) = ? AND senha <> ''", e);
   // A mesma resposta para e-mail sem conta e senha errada (não entrega quem tem conta)
   if (!conta || !senhaConfere(senha, conta.senha)) return res.status(401).json({ erro: 'E-mail ou senha errados' });
   await limparTentativas(chave);
   if (conta.bloqueado) return res.status(403).json({ erro: 'Esta conta foi bloqueada. Fale com o dono do site.' });
+  if (conta.aprovado === 0) return res.status(403).json({ erro: contaAguardando().message });
   // Lembrou a senha: o pedido de senha nova (se havia) sai da lista do dono
   await db.run('UPDATE usuarios SET pedido_senha = NULL WHERE id = ?', conta.id);
   res.json(await respostaDeLogin(conta.id));

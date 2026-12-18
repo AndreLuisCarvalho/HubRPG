@@ -64,12 +64,12 @@ function quando(texto, comHora = false) {
     : { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-/** Tela de Contas (só o dono do site): vagas, quem tem conta, bloquear e tirar de campanha */
+/** Tela de Contas (só o dono do site): vagas, aprovar contas novas, remover e tirar de campanha */
 export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendido, abaInicial = 'contas', onCentralMudou }) {
   const [aba, setAba] = useState(abaInicial);   // 'contas' | 'campanhas' | 'central'
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
-  const [confirmando, setConfirmando] = useState(null);   // id da conta a bloquear
+  const [confirmando, setConfirmando] = useState(null);   // id da conta a remover
   const [provisoria, setProvisoria] = useState(null);     // { id, senha } gerada agora (só aparece uma vez)
   const [ocupado, setOcupado] = useState(false);
 
@@ -112,6 +112,7 @@ export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendi
             <b>{c.nome}</b>
             {voce && <span className={styles.selo}>Você</span>}
             {c.bloqueado ? <span className={`${styles.selo} ${styles.seloBloq}`}>Bloqueada</span> : null}
+            {c.aprovado === 0 && <span className={`${styles.selo} ${styles.seloBloq}`}>Aguardando aprovação</span>}
           </p>
           {c.email && <p className={styles.email}>{c.email}{c.entra && <span> · entra com {c.entra}</span>}</p>}
           {c.pedido_senha && provisoria?.id !== c.id && (
@@ -169,11 +170,11 @@ export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendi
           {confirmando === c.id && (
             <div className={styles.confirmar}>
               <p>
-                Bloquear {c.nome}? A conta sai de todas as campanhas, os agentes dela ficam com o mestre e a vaga fica livre.
+                Remover {c.nome}? A conta é apagada de vez, junto com os agentes dela, e a vaga fica livre. Se voltar, será uma conta nova e vai esperar a sua aprovação.
               </p>
               <div>
-                <button type="button" className={styles.perigo} disabled={ocupado} onClick={() => executar(() => api.bloquearConta(c.id))}>
-                  Bloquear
+                <button type="button" className={styles.perigo} disabled={ocupado} onClick={() => executar(() => api.removerConta(c.id))}>
+                  Remover
                 </button>
                 <button type="button" disabled={ocupado} onClick={() => setConfirmando(null)}>Cancelar</button>
               </div>
@@ -181,6 +182,11 @@ export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendi
           )}
         </div>
 
+        {!voce && confirmando !== c.id && c.aprovado === 0 && (
+          <button type="button" className={styles.acao} disabled={ocupado} onClick={() => executar(async () => { await api.aprovarConta(c.id); onPedidoAtendido?.(); })}>
+            Aprovar
+          </button>
+        )}
         {!voce && confirmando !== c.id && (
           c.bloqueado ? (
             <button
@@ -194,7 +200,7 @@ export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendi
             </button>
           ) : (
             <button type="button" className={styles.acao} disabled={ocupado} onClick={() => setConfirmando(c.id)}>
-              Bloquear
+              Remover
             </button>
           )
         )}

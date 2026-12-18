@@ -4,6 +4,10 @@ $perigo: #ff6b6b;
   display: grid;
   gap: 16px;
   margin-top: 8px;
+  // A janela cabe na tela: a lista de contas rola por dentro
+  max-height: calc(100dvh - 170px);
+  overflow-y: auto;
+  padding-right: 6px;
 }
 
 .aviso { color: var(--texto-suave); margin-top: 8px; }

@@ -11,10 +11,14 @@ before(async () => {
 });
 after(() => t.fechar());
 
-const cadastrar = async (email, nome = 'Conta') => t.api('POST', '/auth/cadastro', null, {
-  nome, email, senha: '12345678', ...(await t.desafio()),
-});
 const entrar = async (email, senha) => t.api('POST', '/auth/entrar', null, { email, senha, ...(await t.desafio()) });
+// Conta nova espera o dono aprovar: aqui o dono aprova na hora e a conta entra
+const cadastrar = async (email, nome = 'Conta') => {
+  const r = await t.api('POST', '/auth/cadastro', null, { nome, email, senha: '12345678', ...(await t.desafio()) });
+  assert.equal(r.status, 403);
+  await t.db.run('UPDATE usuarios SET aprovado = 1 WHERE LOWER(email) = ?', email.toLowerCase());
+  return entrar(email, '12345678');
+};
 const eu = (token) => t.api('GET', '/auth/eu', token);
 
 describe('sessão', () => {

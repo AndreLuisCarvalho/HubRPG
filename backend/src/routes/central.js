@@ -65,11 +65,13 @@ const diasDesde = (iso) => (iso ? Math.floor((Date.now() - new Date(iso).getTime
 async function resumo() {
   const { n: erros } = await db.get('SELECT COUNT(*) AS n FROM erros_site WHERE resolvido = 0');
   const { n: pedidos } = await db.get('SELECT COUNT(*) AS n FROM usuarios WHERE pedido_senha IS NOT NULL');
+  const { n: pendentes } = await db.get('SELECT COUNT(*) AS n FROM usuarios WHERE aprovado = 0');
   const em = await backupEm();
   const dias = diasDesde(em);
   return {
     erros,
     pedidos,
+    pendentes,
     backup: { em, dias, atrasado: dias === null || dias >= DIAS_BACKUP },
   };
 }
@@ -77,7 +79,7 @@ async function resumo() {
 // Leve: o aviso ao abrir o site
 router.get('/contas/central/resumo', async (req, res) => {
   const r = await resumo();
-  res.json({ ...r, total: r.erros + r.pedidos + (r.backup.atrasado ? 1 : 0) });
+  res.json({ ...r, total: r.erros + r.pedidos + r.pendentes + (r.backup.atrasado ? 1 : 0) });
 });
 
 async function tamanhoDoBanco() {
@@ -107,7 +109,7 @@ router.get('/contas/central', async (req, res) => {
     ...base,
     errosLista: erros,
     resolvidos,
-    seguranca: { pedidos: base.pedidos, bloqueadas, travados, semDono: !process.env.DONO_EMAIL?.trim() },
+    seguranca: { pedidos: base.pedidos, pendentes: base.pendentes, bloqueadas, travados, semDono: !process.env.DONO_EMAIL?.trim() },
     armazenamento: { ...banco, limiteMb, alerta: banco.total / 1_048_576 >= limiteMb * 0.8 },
     diasBackup: DIAS_BACKUP,
   });

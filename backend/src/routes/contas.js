@@ -15,10 +15,10 @@ router.use('/contas', exigirDono);
 
 router.get('/contas', async (req, res) => {
   const contas = await db.all(`
-    SELECT id, nome, email, foto, teste, bloqueado, criado_em, ultimo_acesso, google_sub, pedido_senha,
+    SELECT id, nome, email, foto, teste, bloqueado, aprovado, criado_em, ultimo_acesso, google_sub, pedido_senha,
       CASE WHEN senha <> '' THEN 1 ELSE 0 END AS tem_senha
     FROM usuarios
-    ORDER BY teste, pedido_senha IS NULL, bloqueado, nome
+    ORDER BY teste, aprovado, pedido_senha IS NULL, bloqueado, nome
   `);
   const participacoes = await db.all(`
     SELECT m.usuario_id, m.papel, c.id, c.nome
@@ -64,6 +64,41 @@ router.post('/contas/:id/bloquear', async (req, res) => {
   await db.lote([
     ['DELETE FROM membros WHERE usuario_id = ?', conta.id],
     ['UPDATE usuarios SET bloqueado = 1 WHERE id = ?', conta.id],
+  ]);
+  res.status(204).end();
+});
+
+// Aprovar uma conta nova: ela passa a poder entrar
+router.post('/contas/:id/aprovar', async (req, res) => {
+  const conta = await buscarConta(req, res);
+  if (!conta) return;
+  await db.run('UPDATE usuarios SET aprovado = 1 WHERE id = ?', conta.id);
+  res.status(204).end();
+});
+
+// Remover: apaga a conta, os agentes que eram dela e tudo que prendia a ela. Libera a vaga; se a pessoa
+// voltar, é uma conta nova e espera aprovação. Quem é mestre de campanha não sai antes de apagá-las.
+router.delete('/contas/:id', async (req, res) => {
+  const conta = await buscarConta(req, res);
+  if (!conta) return;
+  if (conta.id === req.usuario.id || ehDono(conta)) return res.status(400).json({ erro: 'Você não pode remover a própria conta' });
+  const mestreDe = await db.all(`
+    SELECT c.nome FROM membros m JOIN campanhas c ON c.id = m.campanha_id
+    WHERE m.usuario_id = ? AND m.papel = 'mestre'
+  `, conta.id);
+  if (mestreDe.length) {
+    return res.status(400).json({
+      erro: `${conta.nome} é mestre de ${mestreDe.map((c) => c.nome).join(', ')}. Apague essas campanhas antes de remover.`,
+    });
+  }
+  const donas = 'SELECT id FROM fichas WHERE dono_id = ?';
+  await db.lote([
+    [`DELETE FROM imagens_dado WHERE ficha_id IN (${donas}) OR usuario_id = ?`, conta.id, conta.id],
+    [`DELETE FROM parentes WHERE ficha_id IN (${donas})`, conta.id],
+    ['DELETE FROM fichas WHERE dono_id = ?', conta.id],
+    ['DELETE FROM pistas_do_grupo WHERE usuario_id = ?', conta.id],
+    ['DELETE FROM membros WHERE usuario_id = ?', conta.id],
+    ['DELETE FROM usuarios WHERE id = ?', conta.id],
   ]);
   res.status(204).end();
 });

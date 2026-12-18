@@ -72,6 +72,7 @@ export default function Central({ onMudou }) {
       <section>
         <h3>Segurança</h3>
         <ul className={styles.fatos}>
+          <li data-alerta={seg.pendentes > 0 || undefined}><b>{seg.pendentes}</b> conta{seg.pendentes === 1 ? '' : 's'} nova{seg.pendentes === 1 ? '' : 's'} esperando aprovação (aba Contas)</li>
           <li data-alerta={seg.pedidos > 0 || undefined}><b>{seg.pedidos}</b> pedido{seg.pedidos === 1 ? '' : 's'} de senha esperando (aba Contas)</li>
           <li data-alerta={seg.travados > 0 || undefined}><b>{seg.travados}</b> login{seg.travados === 1 ? '' : 's'} travado{seg.travados === 1 ? '' : 's'} por senha errada (15 min)</li>
           <li><b>{seg.bloqueadas}</b> conta{seg.bloqueadas === 1 ? '' : 's'} bloqueada{seg.bloqueadas === 1 ? '' : 's'}</li>
