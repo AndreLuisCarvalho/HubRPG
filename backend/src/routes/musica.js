@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db.js';
 import { ehMestre } from '../permissoes.js';
+import { publicar } from '../tempoReal.js';
 
 /*
  * Música ambiente (YouTube). O app não toca música por conta própria: guarda o que o mestre quer ouvir
@@ -12,12 +13,18 @@ import { ehMestre } from '../permissoes.js';
  *    Para todos ouvirem no mesmo minuto: "posicao" (segundos) e "indice" (faixa da playlist) valem no instante
  *    "desde" (ms do servidor). Tocando, a posição de agora é posicao + (agora - desde). O aparelho do mestre
  *    informa posicao/indice ao pausar e de tempos em tempos ("marco", sem acordar ninguém).
+ *    Presença: "visto" (ms) é a última vez que um aparelho com a aba na tela avisou que está aqui. Tocando sem
+ *    ninguém na tela há AUSENCIA_MS, a música pausa para todos (no ponto em que estava quando o último saiu).
+ *    Não há relógio no servidor: quem confere é o primeiro que perguntar (GET) ou o aparelho que ficou em segundo
+ *    plano e avisa que passou o tempo (POST .../ausencia). Assim não custa nada enquanto ninguém usa.
  * Um por campanha, em "dados" (JSON). O aviso em tempo real é automático (tabela "musica").
  */
 const router = Router({ caseSensitive: true });
 
 const URI = /^youtube:(playlist|video):[A-Za-z0-9_-]{11,64}$/;
 const ESTADOS = ['tocando', 'pausado', 'parado'];
+const AUSENCIA_MS = 15 * 60 * 1000;   // sem ninguém na tela por tanto tempo, a música pausa
+const PRESENCA_MIN_MS = 2 * 60 * 1000;   // aviso de presença mais novo que isso nem grava (poupa o banco)
 const LIMITE_FITAS = 5;   // quem já tinha mais guardadas mantém, mas não cresce
 const SERVIDORES = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be', 'www.youtube-nocookie.com']);
 
@@ -46,8 +53,33 @@ export function uriDoYoutube(entrada) {
   return null;
 }
 
-const VAZIO = { uri: null, estado: 'parado', versao: 0, pulo: { n: 0, dir: 'proxima' }, posicao: 0, indice: 0, desde: 0 };
+const VAZIO = { uri: null, estado: 'parado', versao: 0, pulo: { n: 0, dir: 'proxima' }, posicao: 0, indice: 0, desde: 0, visto: 0 };
 const numero = (v, max) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Math.min(Math.max(Number(v), 0), max) : null);
+
+async function gravar(campanhaId, dados) {
+  await db.run(
+    `INSERT INTO musica_campanha (campanha_id, dados) VALUES (?, ?)
+     ON CONFLICT(campanha_id) DO UPDATE SET dados = excluded.dados`,
+    campanhaId, JSON.stringify(dados),
+  );
+}
+
+/** Tocando e sem ninguém na tela há AUSENCIA_MS? Pausa para todos no ponto em que estava quando o último saiu */
+async function pausarSeAusente(campanhaId, dados, agora = Date.now()) {
+  const a = dados.atual;
+  const visto = a.visto || a.desde;
+  if (!a.uri || a.estado !== 'tocando' || agora - visto < AUSENCIA_MS) return false;
+  dados.atual = {
+    ...a,
+    estado: 'pausado',
+    posicao: a.posicao + Math.max(0, visto - a.desde) / 1000,
+    desde: agora,
+    versao: (a.versao ?? 0) + 1,
+  };
+  await gravar(campanhaId, dados);
+  publicar(campanhaId, { tabela: 'musica', id: null, acao: 'mudou', origem: null });
+  return true;
+}
 
 async function ler(campanhaId) {
   const linha = await db.get('SELECT dados FROM musica_campanha WHERE campanha_id = ?', campanhaId);
@@ -61,9 +93,30 @@ async function ler(campanhaId) {
 }
 
 router.get('/campanhas/:id/musica', async (req, res) => {
-  const { lista, atual } = await ler(Number(req.params.id));
+  const dados = await ler(Number(req.params.id));
+  await pausarSeAusente(Number(req.params.id), dados);
+  const { lista, atual } = dados;
   const corpo = ehMestre(req) ? { lista, atual } : { atual };
   res.json({ ...corpo, agora: Date.now() });
+});
+
+// Aparelho com a aba na tela avisando "estou aqui" (qualquer conta da campanha; só serve com música tocando)
+router.post('/campanhas/:id/musica/presenca', async (req, res) => {
+  const campanhaId = Number(req.params.id);
+  const dados = await ler(campanhaId);
+  const agora = Date.now();
+  if (dados.atual.uri && dados.atual.estado === 'tocando' && agora - (dados.atual.visto || 0) >= PRESENCA_MIN_MS) {
+    dados.atual.visto = agora;
+    await gravar(campanhaId, dados);
+  }
+  res.json({ ok: true });
+});
+
+// Aparelho que ficou em segundo plano com a música tocando avisa que passou o tempo: confere e pausa se ninguém voltou
+router.post('/campanhas/:id/musica/ausencia', async (req, res) => {
+  const campanhaId = Number(req.params.id);
+  const dados = await ler(campanhaId);
+  res.json({ pausou: await pausarSeAusente(campanhaId, dados) });
 });
 
 router.put('/campanhas/:id/musica', async (req, res) => {
@@ -122,6 +175,8 @@ router.put('/campanhas/:id/musica', async (req, res) => {
     Object.assign(novo.atual, { posicao: pos, indice: ind, desde: agora });
     if (!a.marco) novo.atual.versao = (ant.versao ?? 0) + 1;
   }
+  // O mestre mexeu na música agora: está aqui (o "marco" automático não conta, vem até de aba em segundo plano)
+  if (!(a && typeof a === 'object' && a.marco)) novo.atual.visto = Date.now();
 
   // Tirou da prateleira a fita que estava tocando: o rádio para (não fica tocando uma fita que já não existe)
   const soLista = req.body?.lista !== undefined && !(a && typeof a === 'object');
@@ -129,11 +184,7 @@ router.put('/campanhas/:id/musica', async (req, res) => {
     Object.assign(novo.atual, { uri: null, nome: '', estado: 'parado', posicao: 0, indice: 0, desde: Date.now(), versao: (antes.atual.versao ?? 0) + 1 });
   }
 
-  await db.run(
-    `INSERT INTO musica_campanha (campanha_id, dados) VALUES (?, ?)
-     ON CONFLICT(campanha_id) DO UPDATE SET dados = excluded.dados`,
-    campanhaId, JSON.stringify(novo),
-  );
+  await gravar(campanhaId, novo);
   res.json({ ...novo, agora: Date.now() });
 });
 
