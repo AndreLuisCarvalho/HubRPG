@@ -131,4 +131,47 @@ describe('música ambiente', () => {
     assert.equal(r.atual.estado, 'parado');
     assert.equal(r.atual.uri, null);
   });
+
+  it('sem ninguém na tela por 15 min a música pausa para todos; presença mantém', async () => {
+    const url = `/campanhas/${camp}/musica`;
+    const salva = (await t.api('PUT', url, mestre.token, { lista: [{ nome: 'A', link: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' }] })).corpo.lista;
+    const toca = (await t.api('PUT', url, mestre.token, { atual: { uri: salva[0].uri, estado: 'tocando' } })).corpo.atual;
+    assert.ok(toca.visto > 0);
+    // Faz de conta que o mestre saiu há 20 min: visto e desde ficaram para trás, com a música no segundo 100 ao sair
+    const velho = async (minutos, posicao = 100) => {
+      const antes = Date.now() - minutos * 60000;
+      const linha = await t.db.get('SELECT dados FROM musica_campanha WHERE campanha_id = ?', camp);
+      const d = JSON.parse(linha.dados);
+      Object.assign(d.atual, { estado: 'tocando', posicao, desde: antes, visto: antes });
+      await t.db.run('UPDATE musica_campanha SET dados = ? WHERE campanha_id = ?', JSON.stringify(d), camp);
+    };
+
+    // Há 10 min: ainda toca
+    await velho(10);
+    assert.equal((await t.api('POST', `${url}/ausencia`, jogador.token, {})).corpo.pausou, false);
+    assert.equal((await t.api('GET', url, jogador.token)).corpo.atual.estado, 'tocando');
+
+    // Alguém na tela avisa presença: o relógio recomeça e a música segue
+    assert.equal((await t.api('POST', `${url}/presenca`, jogador.token, {})).status, 200);
+    assert.equal((await t.api('POST', `${url}/presenca`, estranho.token, {})).status, 403);
+    assert.equal((await t.api('POST', `${url}/ausencia`, jogador.token, {})).corpo.pausou, false);
+
+    // Há 20 min sem ninguém: pausa, no ponto em que estava quando o último saiu
+    await velho(20);
+    const r = await t.api('POST', `${url}/ausencia`, jogador.token, {});
+    assert.equal(r.corpo.pausou, true);
+    const pausada = (await t.api('GET', url, jogador.token)).corpo.atual;
+    assert.equal(pausada.estado, 'pausado');
+    assert.equal(pausada.posicao, 100);
+    assert.ok(pausada.versao > toca.versao);
+
+    // Quem voltar acha pausada; o mestre retoma do mesmo ponto
+    const volta = (await t.api('PUT', url, mestre.token, { atual: { estado: 'tocando' } })).corpo.atual;
+    assert.equal(volta.posicao, 100);
+    assert.equal(volta.estado, 'tocando');
+
+    // O primeiro a abrir a campanha depois de muito tempo também acha pausada (sem ninguém precisar avisar)
+    await velho(30);
+    assert.equal((await t.api('GET', url, jogador.token)).corpo.atual.estado, 'pausado');
+  });
 });

@@ -267,6 +267,9 @@ export const api = {
   // Música ambiente (YouTube): o mestre recebe { lista, atual }; o jogador só { atual }
   musica: (campanhaId) => requisicao(`/campanhas/${campanhaId}/musica`),
   salvarMusica: (campanhaId, corpo) => requisicao(`/campanhas/${campanhaId}/musica`, { method: 'PUT', body: corpo }),
+  // Presença: "estou aqui" (aba na tela) e "fiquei em segundo plano e passou o tempo" (o servidor confere e pausa)
+  musicaPresenca: (campanhaId) => requisicao(`/campanhas/${campanhaId}/musica/presenca`, { method: 'POST', body: {} }),
+  musicaAusencia: (campanhaId) => requisicao(`/campanhas/${campanhaId}/musica/ausencia`, { method: 'POST', body: {} }),
 
   // Puzzles: "dados" (o que o mestre monta) e "estado" (a mesa) vêm como objeto.
   // O jogador nunca recebe a resposta: o acerto é conferido no servidor (tentarPuzzle)

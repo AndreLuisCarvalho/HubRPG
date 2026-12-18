@@ -17,6 +17,8 @@ const CHAVE_POS_DISCO = 'hubrpg:musica-disco-pos';   // { lado: 'esq' | 'dir', t
 const TAM_DISCO = 56;
 const FOLGA = 4;                 // segundos de diferença aceitos antes de acertar o minuto
 const MARCO = 15000;             // o mestre avisa o minuto a cada 15 s
+const PRESENCA = 5 * 60 * 1000;  // com a aba na tela e música tocando, avisa "estou aqui" a cada 5 min
+const AUSENCIA = 15 * 60 * 1000 + 30000;   // em segundo plano por tanto tempo: pede ao servidor para conferir e pausar
 export const EVENTO_PAINEL = 'hubrpg-musica-painel';     // o menu pede para abrir/fechar o painel
 export const EVENTO_ESTADO = 'hubrpg-musica-estado';     // o painel avisa o menu: { noAr }
 
@@ -261,6 +263,29 @@ export default function MusicaAmbiente({ campanha }) {
     const t = setInterval(marco, MARCO);
     return () => clearInterval(t);
   }, [ouvindo, mestre, tocandoAgora, marco]);
+
+  // Presença: sem ninguém com a aba na tela por 15 min, o servidor pausa a música para todos.
+  // Só gasta algo com música tocando: aba na tela avisa a cada 5 min; aba que foi para segundo plano (som ainda
+  // saindo) agenda um único pedido para daqui a 15 min, e o servidor confere se alguém voltou antes de pausar
+  useEffect(() => {
+    if (!tocandoAgora) return undefined;
+    let avisar = null;
+    let ausencia = null;
+    const parar = () => { clearInterval(avisar); clearTimeout(ausencia); avisar = null; ausencia = null; };
+    const conferir = () => {
+      parar();
+      if (document.visibilityState === 'visible') {
+        const aqui = () => { api.musicaPresenca(campanha.id).catch(() => {}); };
+        aqui();
+        avisar = setInterval(aqui, PRESENCA);
+      } else if (ouvindo) {
+        ausencia = setTimeout(() => { api.musicaAusencia(campanha.id).catch(() => {}); }, AUSENCIA);
+      }
+    };
+    conferir();
+    document.addEventListener('visibilitychange', conferir);
+    return () => { parar(); document.removeEventListener('visibilitychange', conferir); };
+  }, [tocandoAgora, ouvindo, campanha.id]);
 
   function pausarOuRetomar() {
     const p = player.current;
