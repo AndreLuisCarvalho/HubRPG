@@ -36,6 +36,7 @@ export default function Itens({ campanha }) {
   const [lequeAberto, setLequeAberto] = useState(null);   // id do leque aberto em arco
   const [missoes, setMissoes] = useState([]);   // para nomear as cenas (só o mestre)
   const [sessoes, setSessoes] = useState([]);
+  const [mapas, setMapas] = useState([]);   // para o "onde foi achado" (só o mestre)
   const [agentes, setAgentes] = useState([]);
   const [erro, setErro] = useState('');
   const [tipo, setTipo] = useState('todos');
@@ -55,14 +56,16 @@ export default function Itens({ campanha }) {
       api.listarFichas(campanha.id, 'jogador').catch(() => []),
       api.listarLeques(campanha.id).catch(() => []),
       mestre ? api.listarMissoes(campanha.id).catch(() => []) : Promise.resolve([]),
+      mestre ? api.listarMapas(campanha.id).catch(() => []) : Promise.resolve([]),
     ])
-      .then(([i, s, f, l, m]) => {
+      .then(([i, s, f, l, m, mp]) => {
         if (!efeito.ativo) return;
         setItens(i);
         setSessoes(s);
         setAgentes(f);
         setLeques(l);
         setMissoes(m);
+        setMapas(mp);
         // ?leque=3 (vindo de uma cena do Roteiro): abre esse leque
         const lequePedido = Number(new URLSearchParams(window.location.search).get('leque'));
         if (lequePedido && l.some((x) => x.id === lequePedido)) {
@@ -443,6 +446,7 @@ export default function Itens({ campanha }) {
             key={janela.item.id ?? janela.item.dados.origem ?? 'novo'}
             inicial={janela.item}
             sessoes={sessoes}
+            mapas={mapas}
             onCancelar={fechar}
             onSalvar={async (item) => setJanela({ modo: 'ver', item: await salvar(item) })}
           />
@@ -490,7 +494,7 @@ function DetalheItem({ item, sessoes, agentes, mestre, onLiberar, onEntregar, on
           </div>
           <div>
             <dt>Achado em</dt>
-            <dd>{sessao ? `Sessão ${sessao.numero}${sessao.titulo ? ` · ${sessao.titulo}` : ''}` : '—'}</dd>
+            <dd>{[dados.mapaNome, sessao && `Sessão ${sessao.numero}${sessao.titulo ? ` · ${sessao.titulo}` : ''}`].filter(Boolean).join(' · ') || '—'}</dd>
           </div>
         </dl>
 

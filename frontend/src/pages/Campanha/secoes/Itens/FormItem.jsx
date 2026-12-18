@@ -5,6 +5,7 @@ import { reduzirImagem } from '../../../../services/imagem';
 import EditorDano from '../../../../sistemas/ordemParanormal/FichaOrdemParanormal/partes/EditorDano/EditorDano';
 import { ELEMENTOS } from '../../../../sistemas/ordemParanormal/modelo';
 import { TIPOS_DE_ITEM } from '../../../../sistemas/ordemParanormal/itensCampanha';
+import { mapasDaSessao } from '../Sessoes/EncerrarMapas';
 import CartaItem from './CartaItem';
 import styles from './Itens.module.scss';
 
@@ -19,8 +20,8 @@ const OPCOES_ELEMENTO = [
  * Criar / editar um item do catálogo. A carta ao lado mostra como fica enquanto você escreve.
  * sessoes: para o "onde foi achado".
  */
-export default function FormItem({ inicial, sessoes = [], onSalvar, onCancelar }) {
-  const [item, setItem] = useState(inicial);
+export default function FormItem({ inicial, sessoes = [], mapas = [], onSalvar, onCancelar }) {
+  const [item, setItem] = useState(() => migrarParaMapa(inicial, sessoes, mapas));
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const { dados } = item;
@@ -42,13 +43,24 @@ export default function FormItem({ inicial, sessoes = [], onSalvar, onCancelar }
     ELEMENTOS[paranormal.elemento]?.nome, paranormal.amaldicoado && 'amaldiçoado', paranormal.custo && `custo: ${paranormal.custo}`,
   ].filter(Boolean).join(' · ') || 'Item comum';
   const resumoMais = [
-    sessao ? `Sessão ${sessao.numero}` : 'Achado: não registrado', dados.notaMestre?.trim() && 'com nota do mestre',
+    dados.mapaNome || (sessao ? `Sessão ${sessao.numero}` : 'Achado: não registrado'), dados.notaMestre?.trim() && 'com nota do mestre',
   ].filter(Boolean).join(' · ');
 
-  const opcoesSessao = [
+  const sessaoDoMapa = (id) => sessoes.find((s) => mapasDaSessao(s).includes(id));
+  const opcoesMapa = [
     { valor: '', rotulo: 'Não registrar' },
-    ...sessoes.map((s) => ({ valor: String(s.id), rotulo: `Sessão ${s.numero}`, detalhe: s.titulo })),
+    ...mapas.map((m) => {
+      const s = sessaoDoMapa(m.id);
+      return { valor: String(m.id), rotulo: m.nome, detalhe: s ? `Sessão ${s.numero}` : undefined };
+    }),
   ];
+  function escolherMapa(v) {
+    const mapa = mapas.find((m) => String(m.id) === v);
+    setItem((i) => ({
+      ...i,
+      dados: { ...i.dados, mapaId: mapa?.id ?? null, mapaNome: mapa?.nome ?? '', sessaoId: mapa ? (sessaoDoMapa(mapa.id)?.id ?? null) : null },
+    }));
+  }
 
   async function escolherImagem(e) {
     const arquivo = e.target.files?.[0];
@@ -174,10 +186,10 @@ export default function FormItem({ inicial, sessoes = [], onSalvar, onCancelar }
           <div className={styles.campo}>
             <span>Onde foi achado</span>
             <Seletor
-              rotulo="Sessão em que foi achado"
-              valor={dados.sessaoId ? String(dados.sessaoId) : ''}
-              opcoes={opcoesSessao}
-              onMudar={(v) => mudar('sessaoId', v ? Number(v) : null)}
+              rotulo="Mapa em que foi achado"
+              valor={dados.mapaId ? String(dados.mapaId) : ''}
+              opcoes={opcoesMapa}
+              onMudar={escolherMapa}
             />
           </div>
           <label className={styles.campo}>
@@ -200,6 +212,15 @@ export default function FormItem({ inicial, sessoes = [], onSalvar, onCancelar }
       </div>
     </form>
   );
+}
+
+/** Item antigo com só a sessão: se ela tem um único mapa, passa a apontar para ele (vale ao salvar) */
+function migrarParaMapa(item, sessoes, mapas) {
+  const d = item.dados ?? {};
+  if (d.mapaId || !d.sessaoId) return item;
+  const ids = mapasDaSessao(sessoes.find((s) => s.id === d.sessaoId));
+  const mapa = ids.length === 1 ? mapas.find((m) => m.id === ids[0]) : null;
+  return mapa ? { ...item, dados: { ...d, mapaId: mapa.id, mapaNome: mapa.nome } } : item;
 }
 
 /** Uma parte do formulário que abre e fecha; fechada, mostra o resumo do que já foi preenchido */
