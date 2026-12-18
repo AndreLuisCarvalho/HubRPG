@@ -3,7 +3,7 @@ import { ehImagemSegura, ERRO_IMAGEM } from '../imagens.js';
 import { db } from '../db.js';
 import { ehMestre, soMestre } from '../permissoes.js';
 import { publicar } from '../tempoReal.js';
-import { precisaQueimar, queimarNevoa } from '../nevoaQueimada.js';
+import { larguraDaImagem, precisaQueimar, queimarNevoa, revelarComLuzes } from '../nevoaQueimada.js';
 
 /*
  * Mapas da campanha (aba Mapas). "dados" é o JSON leve (pinos, tokens, rotas, opções); "imagem" é a
@@ -91,6 +91,37 @@ async function imagemDosJogadores(mapa) {
   return nova;
 }
 
+/*
+ * Luz dos agentes limpa a névoa (opção do mapa: dados.luzLimpaNevoa). Cada agente com a luz ligada
+ * abre um círculo do tamanho do alcance dela onde está; o que foi aberto fica aberto, para todos.
+ * fichaIds: só esses agentes (o que acabou de andar); sem lista, todos os que têm luz.
+ */
+async function luzLimpaNevoa(req, mapaId, fichaIds = null) {
+  const mapa = await buscar(mapaId);
+  if (!mapa?.imagem || mapa.nevoa === 'limpa') return;
+  let dados;
+  try { dados = JSON.parse(mapa.dados || '{}'); } catch { return; }
+  if (!dados.usarNevoa || !dados.luzLimpaNevoa) return;
+
+  const largura = await larguraDaImagem(mapa.imagem);
+  if (!largura) return;
+  const { escala } = dados;
+  const luzes = (dados.tokens ?? [])
+    .filter((t) => t.luz?.ligada && (!fichaIds || fichaIds.includes(t.fichaId)))
+    .map((t) => ({
+      x: t.x,
+      y: t.y,
+      // Alcance em unidades do mapa → fração da largura (sem escala, o alcance é % da largura)
+      r: escala?.px && escala.valor ? ((t.luz.raio * escala.px) / escala.valor) / largura : t.luz.raio / 100,
+    }));
+
+  const nova = await revelarComLuzes(mapa.imagem, mapa.nevoa, luzes);
+  if (!nova) return;
+  await db.run('UPDATE mapas SET nevoa = ?, imagem_jogadores = ? WHERE id = ?', nova, await queimarNevoa(mapa.imagem, nova), mapa.id);
+  // A imagem e a névoa mudaram: o aviso não é "leve" (as telas baixam de novo)
+  await publicar(mapa.campanha_id, { tabela: 'mapas', id: mapa.id, acao: 'mudou' });
+}
+
 router.get('/mapas/:id', async (req, res) => {
   const encontrado = await buscar(req.params.id);
   const mapa = encontrado && (ehMestre(req) ? encontrado : paraJogador(encontrado));
@@ -128,6 +159,11 @@ router.put('/mapas/:id', soMestre, async (req, res) => {
     await db.run('UPDATE mapas SET imagem_jogadores = ? WHERE id = ?', copia, atual.id);
     // A tela dos jogadores precisa baixar a imagem de novo (o aviso deixa de ser "leve")
     if (nevoaLigada) res.locals.mapaPesado = true;
+  }
+  // Ligou a opção ou mexeu na luz/posição dos agentes: a luz abre a névoa onde estão
+  const luzDosAgentes = (d) => JSON.stringify((d.tokens ?? []).map((t) => [t.fichaId, t.x, t.y, t.luz?.ligada, t.luz?.raio]));
+  if (novos.luzLimpaNevoa && (!antes.luzLimpaNevoa || luzDosAgentes(novos) !== luzDosAgentes(antes))) {
+    await luzLimpaNevoa(req, atual.id);
   }
   // Devolve sem imagem e névoa (quem mandou já tem; evita trafegar MBs a cada pino)
   const { imagem: _imagem, nevoa: _nevoa, ...resto } = await buscar(atual.id);
@@ -224,6 +260,7 @@ router.put('/mapas/:id/token/:fichaId', async (req, res) => {
   atuais.tokens = (atuais.tokens ?? []).map((t) => (t.fichaId === fichaId ? { ...t, x, y } : t));
   await db.run('UPDATE mapas SET dados = ? WHERE id = ?', JSON.stringify(atuais), mapa.id);
   await publicar(mapa.campanha_id, { tabela: 'mapas', id: mapa.id, acao: 'mudou', leve: true, origem: req.get('x-origem') ?? null });
+  await luzLimpaNevoa(req, mapa.id, [fichaId]);
   res.json({ fichaId, x, y });
 });
 
@@ -299,6 +336,7 @@ router.post('/mapas/:id/pedidos/:fichaId/permitir', soMestre, async (req, res) =
     d.tokens = (d.tokens ?? []).map((t) => (t.fichaId === fichaId ? { ...t, x: pedido.x, y: pedido.y } : t));
     d.pedidos = (d.pedidos ?? []).filter((p) => p.fichaId !== fichaId);
   });
+  await luzLimpaNevoa(req, lido.mapa.id, [fichaId]);
   res.json({ fichaId, x: pedido.x, y: pedido.y });
 });
 
