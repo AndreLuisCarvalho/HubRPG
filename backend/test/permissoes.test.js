@@ -96,6 +96,22 @@ describe('segredos do mestre', () => {
     await t.db.run('DELETE FROM fichas WHERE id IN (?, ?, ?)', ficha, outra, npc);   // libera o agente da conta para os outros testes
   });
 
+  it('o jogador renomeia o próprio agente (e o mestre também), mas não o monstro da luta', async () => {
+    const meu = (await t.api('POST', `/campanhas/${camp}/fichas`, jogador.token, { nome: 'Agente', tipo: 'jogador', dados: {} })).corpo.id;
+    const r = await t.api('PUT', `/fichas/${meu}`, jogador.token, { nome: '  Novo Nome  ' });
+    assert.equal(r.status, 200);
+    assert.equal(r.corpo.nome, 'Novo Nome');
+    assert.equal((await t.api('PUT', `/fichas/${meu}`, dono.token, { nome: 'Do Mestre' })).corpo.nome, 'Do Mestre');
+    assert.equal((await t.api('PUT', `/fichas/${meu}`, jogador.token, { nome: '   ' })).status, 400);
+    assert.equal((await t.api('PUT', `/fichas/${meu}`, jogador.token, { nome: 5 })).status, 400);
+    assert.equal((await t.api('PUT', `/fichas/${meu}`, estranho.token, { nome: 'X' })).status, 403);
+
+    const monstro = (await t.api('GET', `/campanhas/${camp}/fichas`, dono.token)).corpo.find((f) => f.tipo === 'monstro');
+    const luta = await t.api('PUT', `/fichas/${monstro.id}`, jogador.token, { nome: 'Rebatizado', dados: {} });
+    assert.notEqual(luta.corpo.nome, 'Rebatizado');
+    await t.db.run('DELETE FROM fichas WHERE id = ?', meu);   // cada conta tem um agente só: libera para os outros testes
+  });
+
   it('sessão chega ao jogador sem as anotações do mestre', async () => {
     await t.api('POST', `/campanhas/${camp}/sessoes`, dono.token, { titulo: 'Um', notas_mestre: 'SEGREDO' });
     const { status, corpo } = await t.api('GET', `/campanhas/${camp}/sessoes`, jogador.token);

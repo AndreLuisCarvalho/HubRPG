@@ -148,7 +148,26 @@ export default function Agente({ ficha, onAlterarDados, onAlterarFicha, mestre =
           inicial={ficha.nome.charAt(0)}
           onEscolher={(imagem) => onAlterarFicha?.({ imagem })}
         />
-        <h1 className={styles.nome} title={ficha.nome}>{ficha.nome}</h1>
+        {onAlterarFicha ? (
+          <h1 className={styles.nome} title="Clique no nome para renomear">
+            {/* key: se o nome mudar de fora (outro aparelho), o campo recomeça com o novo */}
+            <input
+              key={ficha.nome}
+              className={styles.campoNome}
+              defaultValue={ficha.nome}
+              maxLength={80}
+              aria-label="Nome do agente"
+              onKeyDown={sairNoEnter}
+              onBlur={(e) => {
+                const nome = e.target.value.trim();
+                if (!nome) e.target.value = ficha.nome;
+                else if (nome !== ficha.nome) onAlterarFicha({ nome });
+              }}
+            />
+          </h1>
+        ) : (
+          <h1 className={styles.nome} title={ficha.nome}>{ficha.nome}</h1>
+        )}
 
         <div className={styles.tags}>
           {/* Com trilha escolhida, a classe também fica fixa (a trilha pertence à classe) */}
