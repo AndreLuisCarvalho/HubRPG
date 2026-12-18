@@ -128,6 +128,7 @@ export const api = {
   // Fundo da campanha no menu: { fundo } (data URL; '' = sem fundo). Para trocar: atualizarCampanha(id, { mapa })
   fundoDaCampanha: (id) => requisicao(`/campanhas/${id}/fundo`),
   listarMembros: (id) => requisicao(`/campanhas/${id}/membros`),
+  salvarDescricao: (id, descricao) => requisicao(`/campanhas/${id}/membros/eu`, { method: 'PUT', body: { descricao } }),
   tirarMembro: (id, usuarioId) => requisicao(`/campanhas/${id}/membros/${usuarioId}`, { method: 'DELETE' }),
   // Tempo real: { ligado, canal, token } (ligado = false quando o servidor não tem o Ably configurado)
   tokenTempoReal: (id) => requisicao(`/campanhas/${id}/tempo-real`),

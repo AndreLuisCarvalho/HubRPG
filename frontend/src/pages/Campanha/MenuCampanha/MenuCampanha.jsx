@@ -51,6 +51,7 @@ const GRUPOS = [
       { caminho: 'itens', rotulo: 'Itens', icone: '⚔' },
       { caminho: 'livro', rotulo: 'Livro do sistema', icone: '❖' },
       { caminho: 'dados', rotulo: 'Dados', icone: '⚄' },
+      { caminho: 'perfis', rotulo: 'Perfis', icone: '◉' },
     ],
   },
 ];

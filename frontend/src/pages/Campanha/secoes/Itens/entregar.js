@@ -25,3 +25,18 @@ export async function entregarItem(item, fichaId) {
   await api.atualizarFicha(ficha.id, { dados: mudancas });
   return api.atualizarItem(item.id, { ...item, dados: { ...item.dados, dono } });
 }
+
+/**
+ * Uma cópia do item no inventário de cada agente, sem mexer no dono do catálogo: serve para dar o
+ * mesmo item (um gorro) a vários agentes sem criar itens novos. Devolve quantos receberam.
+ */
+export async function copiarParaAgentes(item, fichaIds) {
+  let entregues = 0;
+  for (const id of fichaIds) {
+    const ficha = await api.buscarFicha(id);
+    const { mudancas } = comOItem(ficha.dados, item, ficha);
+    await api.atualizarFicha(ficha.id, { dados: mudancas });
+    entregues += 1;
+  }
+  return entregues;
+}

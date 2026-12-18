@@ -1,0 +1,117 @@
+@use '../../../../styles/mixins' as *;
+
+.perfis {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+
+  @include celular { flex: none; }
+}
+
+.titulo {
+  @include fonte-titulo;
+  font-size: 1.8rem;
+}
+
+.aviso { color: var(--texto-suave); }
+
+// A página não rola; só a grade rola por dentro
+.grade {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+  align-content: start;
+
+  @include celular { flex: none; overflow: visible; }
+}
+
+.cartao {
+  display: flex;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--borda);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--cor) 6%, transparent);
+
+  &[data-eu] { border-color: var(--cor); }
+}
+
+.foto {
+  flex: none;
+  width: 84px;
+  height: 84px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--cor) 25%, transparent);
+  font-size: 2rem;
+
+  img { width: 100%; height: 100%; object-fit: cover; }
+}
+
+.texto {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.nome {
+  @include fonte-ficha;
+  font-size: 1.05rem;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-bottom: 1px solid var(--borda);
+  padding: 2px 0;
+  width: 100%;
+}
+
+b.nome { border-bottom: 0; }
+
+.papel {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+}
+
+.descricao {
+  font-size: 0.88rem;
+  line-height: 1.45;
+  margin: 0;
+  color: var(--texto-suave);
+}
+
+textarea.descricao {
+  resize: none;
+  padding: 6px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+}
+
+.acoes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8rem;
+
+  button {
+    padding: 6px 16px;
+    border: 1px solid var(--cor);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--cor) 25%, transparent);
+    color: inherit;
+    cursor: pointer;
+  }
+}
