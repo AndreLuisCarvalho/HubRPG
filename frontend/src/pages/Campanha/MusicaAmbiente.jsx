@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../services/api';
 import { useAoMudar } from '../../services/tempoReal';
 import { ligarPlayer, nomeDoYoutube } from '../../musica/youtube';
+import { useAmbiente } from '../../musica/ambiente';
+import LinhaAmbiente from '../../components/FitaAmbiente/LinhaAmbiente';
 import styles from './MusicaAmbiente.module.scss';
 
 /*
@@ -108,6 +110,7 @@ function BotaoVolume({ valor, onMudar }) {
 
 export default function MusicaAmbiente({ campanha }) {
   const mestre = campanha.papel === 'mestre';
+  const ambiente = useAmbiente();   // a fita da música ambiente do site (tocada pelo motor em App)
   const [atual, setAtual] = useState(VAZIO);
   const [lista, setLista] = useState([]);
   const [aberto, setAberto] = useState(false);
@@ -203,7 +206,7 @@ export default function MusicaAmbiente({ campanha }) {
   useEffect(() => () => player.current?.disconnect(), []);
 
   // Rádio pequeno (no canto): aparece quando o grande está fechado e há música no ar ou o rádio está ligado
-  const mini = !aberto && Boolean(ouvindo || (atual.uri && atual.estado !== 'parado'));
+  const mini = !aberto && Boolean(ouvindo || (atual.uri && atual.estado !== 'parado') || ambiente.tocando);
 
   // O visor anda enquanto o rádio (grande ou pequeno) está na tela
   const naTela = aberto || mini;
@@ -347,6 +350,7 @@ export default function MusicaAmbiente({ campanha }) {
   const cheia = lista.length >= LIMITE_FITAS;
   const estacao = itemAtual?.nome || atual.nome || (atual.uri ? 'Música' : 'Sem sinal');
   const ehPlaylist = Boolean(atual.uri?.startsWith('youtube:playlist:'));   // só playlist tem faixa anterior/próxima
+  const soAmbiente = ambiente.tocando && !(atual.uri && atual.estado !== 'parado');   // só a fita ambiente no ar
   const situacao = !atual.uri || atual.estado === 'parado' ? 'Desligado' : atual.estado === 'tocando' ? 'Tocando' : 'Pausado';
 
   // O botão Música fica no menu lateral (ele abre este painel); avisa o menu quando há música no ar
@@ -420,6 +424,8 @@ export default function MusicaAmbiente({ campanha }) {
                 </div>
               )}
 
+              <LinhaAmbiente />
+
               <div className={styles.visor} data-situacao={situacao}>
                 <span className={styles.situacao}><i data-ligada={noAr ? true : undefined} />{situacao}</span>
                 <b className={styles.estacao}>{estacao}</b>
@@ -482,8 +488,8 @@ export default function MusicaAmbiente({ campanha }) {
       {mini && !disco && (
         <div className={styles.mini}>
           <button type="button" className={styles.miniVisor} data-situacao={situacao} onClick={() => setAberto(true)} title="Abrir o rádio" aria-label={`Abrir o rádio. ${situacao}: ${estacao}`}>
-            <span className={styles.situacao}><i data-ligada={noAr ? true : undefined} />{situacao}</span>
-            <b className={styles.estacao}>{estacao}</b>
+            <span className={styles.situacao}><i data-ligada={noAr ? true : undefined} />{soAmbiente ? 'Ambiente' : situacao}</span>
+            <b className={styles.estacao}>{soAmbiente ? ambiente.fita?.nome : estacao}</b>
             <span className={styles.tempo}>{atual.uri ? tempoTexto(esperado(atual)) : '--:--'}</span>
           </button>
           {mestre && (
@@ -513,7 +519,7 @@ export default function MusicaAmbiente({ campanha }) {
           title={`${situacao}: ${estacao}. Toque para abrir, arraste para mover`}
           aria-label={`Abrir o rádio. ${situacao}: ${estacao}`}
         >
-          <span className={styles.vinil} data-girando={noAr ? true : undefined}>
+          <span className={styles.vinil} data-girando={noAr || ambiente.tocando ? true : undefined}>
             <i className={styles.rotulo} style={{ background: corDaFita(itemAtual?.id ?? atual.uri ?? 'rádio') }} />
           </span>
           {!ouvindo && <span className={styles.selo}><Icone nome="ligar" /></span>}

@@ -1,67 +1,23 @@
-// Fita fixa na lateral direita. Nada de fonte com serifa: herda a do site
-.playerYoutube {
-  position: fixed;
-  left: -9999px;
-  bottom: 0;
-  width: 200px;
-  height: 200px;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-// Barrinha no canto de baixo: na campanha fica ao lado do rádio (que mora ali); na escolha de campanha, no canto
-.fita,
-.abinha {
-  position: fixed;
-  bottom: 16px;
-  left: 12px;
-  z-index: 49;
-
-  &[data-campanha] { left: calc(clamp(200px, 17vw, 260px) + 12px + 300px + 8px); }
-
-  // Telas pequenas: sobe acima do disco do rádio, para não ficar em cima dele
-  @media (max-width: 1100px) {
-    &[data-campanha] { left: 12px; bottom: 80px; }
-  }
-  @media (max-width: 800px) { left: 12px; bottom: 80px; }
-}
-
-.fita {
+// A linha da fita ambiente dentro do painel do rádio (sem fonte com serifa: herda a do site)
+.linha {
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  width: min(320px, calc(100vw - 24px));
-  padding: 6px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 14px;
-  background: linear-gradient(180deg, #2b2119, #17110c);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.55);
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.5);
   font-size: 0.72rem;
   color: var(--texto-suave, #b9b9bf);
 }
 
-// Fechada: só um cassete pequeno para reabrir
-.abinha {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 38px;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 12px;
-  background: linear-gradient(180deg, #2b2119, #17110c);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
-  cursor: pointer;
-
-  .cassete { width: 32px; height: 20px; padding: 0 6px; }
-  .rolo { width: 8px; height: 8px; border-width: 2px; }
-}
-
 .cassete {
   display: flex;
+  flex: none;
   justify-content: space-between;
   align-items: center;
-  flex: none;
   width: 38px;
   height: 26px;
   padding: 0 7px;
@@ -78,12 +34,13 @@
   background: #0d0d0f;
 }
 
-.fita[data-tocando] .rolo { animation: girar 2.4s linear infinite; border-top-color: transparent; }
+.linha[data-tocando] .rolo { animation: girar 2.4s linear infinite; border-top-color: transparent; }
 
 @keyframes girar { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .fita[data-tocando] .rolo { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .linha[data-tocando] .rolo { animation: none; } }
 
 .nome {
+  display: grid;
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -91,17 +48,17 @@
   white-space: nowrap;
   font-weight: 700;
   color: var(--texto, #eee);
+
+  small { font-size: 0.6rem; font-weight: 400; color: var(--texto-suave, #b9b9bf); }
 }
 
-.tocar,
-.trocar,
-.fechar {
-  flex: none;
+.botao {
   display: inline-flex;
+  flex: none;
   justify-content: center;
   align-items: center;
-  min-height: 32px;
   min-width: 32px;
+  min-height: 32px;
   padding: 2px 8px;
   border: 1px solid var(--borda, rgba(255, 255, 255, 0.25));
   border-radius: 6px;
@@ -116,17 +73,9 @@
 .volume { flex: none; width: 64px; accent-color: var(--cor, #c9a24b); }
 
 .form {
-  position: absolute;
-  left: 0;
-  bottom: 100%;
   display: grid;
+  flex-basis: 100%;
   gap: 6px;
-  width: 250px;
-  padding: 10px;
-  margin-bottom: 8px;
-  border: 1px solid var(--borda, rgba(255, 255, 255, 0.25));
-  border-radius: 10px;
-  background: rgba(20, 20, 22, 0.97);
 
   input { width: 100%; min-height: 34px; }
 }
@@ -139,15 +88,7 @@
 }
 
 .erro {
-  position: absolute;
-  left: 6px;
-  bottom: 100%;
-  display: -webkit-box;
-  max-width: 100%;
-  margin-bottom: 4px;
-  overflow: hidden;
+  flex-basis: 100%;
   color: #ff6b6b;
   line-height: 1.3;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
 }
