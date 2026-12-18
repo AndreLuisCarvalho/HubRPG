@@ -84,6 +84,22 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  .campoNome {
+    width: 100%;
+    padding: 0 4px;
+    margin-left: -4px;
+    font: inherit;
+    color: inherit;
+    text-overflow: ellipsis;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    outline: none;
+
+    &:hover { border-color: var(--borda, rgba(255, 255, 255, 0.2)); }
+    &:focus { border-color: var(--destaque, #c9a24b); background: rgba(0, 0, 0, 0.25); }
+  }
 }
 
 .vd {

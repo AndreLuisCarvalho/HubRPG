@@ -52,7 +52,22 @@ export default function FichaMonstro({ ficha, onAlterarDados, onAlterarFicha }) 
             tamanho={72}
           />
           <div className={styles.nomes}>
-            <h1>{ficha.nome}</h1>
+            <h1>
+              {/* O nome vira texto editável: Enter ou sair do campo salva */}
+              <input
+                key={ficha.nome}
+                className={styles.campoNome}
+                defaultValue={ficha.nome}
+                maxLength={80}
+                aria-label="Nome"
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                onBlur={(e) => {
+                  const nome = e.target.value.trim();
+                  if (!nome) e.target.value = ficha.nome;
+                  else if (nome !== ficha.nome) onAlterarFicha?.({ nome });
+                }}
+              />
+            </h1>
             <div className={styles.vd}>
               <span>VD</span>
               <Contador valor={dados.vd ?? 0} onMudar={(vd) => onAlterarDados({ vd })} min={0} max={999} passo={5} rotulo="Valor de desafio" />
