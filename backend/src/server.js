@@ -21,6 +21,7 @@ import minhaContaRouter from './routes/minhaConta.js';
 import puzzlesRouter from './routes/puzzles.js';
 import backupRouter from './routes/backup.js';
 import centralRouter from './routes/central.js';
+import ambienteRouter from './routes/ambiente.js';
 import { enviarImagem } from './imagens.js';
 
 // O jogador só anda com os próprios agentes no mapa furtivo: precisa saber quais fichas são dele
@@ -126,6 +127,7 @@ app.use('/api', rotasTempoReal);
 app.use('/api', contasRouter);
 app.use('/api', backupRouter);
 app.use('/api', centralRouter);
+app.use('/api', ambienteRouter);
 app.use('/api', dadosDaContaRouter);
 app.use('/api', minhaContaRouter);
 // Antes das campanhas: /campanhas/:id/roteiro (o quadro geral do mestre)
