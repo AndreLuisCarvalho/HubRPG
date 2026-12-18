@@ -22,6 +22,9 @@ const semConteudo = ({ conteudo: _conteudo, ...resto }) => resto;
 export default function Arquivos({ campanha }) {
   const [arquivos, setArquivos] = useState(null);
   const [sessoes, setSessoes] = useState([]);
+  const [agentes, setAgentes] = useState([]);   // para escolher quem recebe (só o mestre)
+  const [escolhendo, setEscolhendo] = useState(null);   // arquivo cujos agentes estão sendo escolhidos
+  const [marcados, setMarcados] = useState([]);
   const [erro, setErro] = useState('');
   const [visao, trocarVisao, podeTrocarVisao] = useVisao(campanha.id);
   // { modo: 'ver' | 'terminal' | 'form', arquivo }
@@ -30,11 +33,16 @@ export default function Arquivos({ campanha }) {
 
   useEffect(() => {
     const efeito = { ativo: true };
-    Promise.all([api.listarArquivos(campanha.id), api.listarSessoes(campanha.id).catch(() => [])])
-      .then(([a, s]) => {
+    Promise.all([
+      api.listarArquivos(campanha.id),
+      api.listarSessoes(campanha.id).catch(() => []),
+      api.listarFichas(campanha.id, 'jogador').catch(() => []),
+    ])
+      .then(([a, s, f]) => {
         if (!efeito.ativo) return;
         setArquivos(a);
         setSessoes(s);
+        setAgentes(f);
         // ?abrir=7 (vindo de um pino do mapa): abre esse arquivo (trancado → terminal, para os jogadores)
         const pedido = pedidoDeAbrir();
         const ehMestre = lerVisao(campanha.id) === 'mestre';
@@ -66,6 +74,11 @@ export default function Arquivos({ campanha }) {
       setErro(e.message);
       return null;
     }
+  }
+
+  function quemRecebe(arquivo) {
+    const nomes = (arquivo.dados.para ?? []).map((id) => agentes.find((a) => a.id === id)?.nome).filter(Boolean);
+    return nomes.length ? `Para: ${nomes.join(', ')}` : 'Escolher agentes';
   }
 
   function abrir(arquivo) {
@@ -197,17 +210,57 @@ export default function Arquivos({ campanha }) {
                   type="button"
                   className={styles.primario}
                   onClick={async () => {
-                    const salvo = await mudarDados(atual, { liberado: !atual.dados.liberado });
+                    const salvo = await mudarDados(atual, { liberado: !atual.dados.liberado, para: [] });
                     if (salvo) setJanela({ modo: 'ver', arquivo: salvo });
                   }}
                 >
-                  {atual.dados.liberado ? 'Esconder dos jogadores' : 'Liberar para os jogadores'}
+                  {atual.dados.liberado ? 'Esconder dos jogadores' : 'Liberar para todos os jogadores'}
+                </button>
+                <button
+                  type="button"
+                  className={styles.secundario}
+                  onClick={() => { setMarcados(atual.dados.para ?? []); setEscolhendo(atual); }}
+                >
+                  {quemRecebe(atual)}
                 </button>
                 <button type="button" className={styles.secundario} onClick={() => editar(atual)}>Editar</button>
                 <button type="button" className={styles.perigo} onClick={() => excluir(atual)}>Apagar</button>
               </div>
             )}
           />
+        )}
+
+        {escolhendo && (
+          <Modal aberto onFechar={() => setEscolhendo(null)} titulo="Quem recebe este arquivo?" largura="420px">
+            <div className={styles.grupo}>
+              {agentes.length === 0 && <p className={styles.ajuda}>Nenhum agente na campanha ainda.</p>}
+              {agentes.map((a) => (
+                <label key={a.id} className={styles.marcar}>
+                  <input
+                    type="checkbox"
+                    checked={marcados.includes(a.id)}
+                    onChange={(e) => setMarcados((m) => (e.target.checked ? [...m, a.id] : m.filter((x) => x !== a.id)))}
+                  />
+                  {a.nome}
+                </label>
+              ))}
+              <p className={styles.ajuda}>Só os agentes marcados veem o arquivo; os outros nem sabem que ele existe. Sem ninguém marcado, vale para todos.</p>
+            </div>
+            <div className={styles.botoes}>
+              <button type="button" className={styles.secundario} onClick={() => setEscolhendo(null)}>Cancelar</button>
+              <button
+                type="button"
+                className={styles.primario}
+                onClick={async () => {
+                  const salvo = await mudarDados(escolhendo, { liberado: true, para: marcados });
+                  setEscolhendo(null);
+                  if (salvo) setJanela({ modo: 'ver', arquivo: salvo });
+                }}
+              >
+                Liberar
+              </button>
+            </div>
+          </Modal>
         )}
 
         {janela?.modo === 'form' && (

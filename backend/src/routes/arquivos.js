@@ -30,10 +30,16 @@ const conteudoAceito = (c) => {
   return !s.startsWith('data:') || /^data:(image\/(png|jpe?g|webp|gif)|application\/pdf|audio\/(mpeg|mp3|ogg|wav|x-wav|wave|mp4|x-m4a|aac|webm))[;,]/i.test(s);
 };
 
+// Os agentes do jogador nesta campanha (d.para = só esses agentes recebem; vazio = todos)
+const agentesDoUsuario = async (req, campanhaId) =>
+  (await db.all("SELECT id FROM fichas WHERE campanha_id = ? AND tipo = 'jogador' AND dono_id = ?", Number(campanhaId), req.usuario.id)).map((f) => f.id);
+
+const recebe = (d, meus) => !Array.isArray(d.para) || d.para.length === 0 || d.para.some((id) => meus.includes(Number(id)));
+
 // Como o jogador vê o arquivo (null = não vê)
-function paraJogador(arquivo) {
+function paraJogador(arquivo, meus = []) {
   const d = lerDados(arquivo);
-  if (!d.liberado) return null;
+  if (!d.liberado || !recebe(d, meus)) return null;
   const { senha, notaMestre: _nota, ...resto } = d;
   const fechado = Boolean(senha) && !d.destrancado;
   const visto = { ...arquivo, dados: JSON.stringify({ ...resto, senha: fechado ? '•' : '' }) };
@@ -55,7 +61,9 @@ router.get('/campanhas/:campanhaId/arquivos', async (req, res) => {
     'SELECT id, campanha_id, titulo, dados, criado_em, LENGTH(conteudo) AS tamanho FROM arquivos WHERE campanha_id = ? ORDER BY id',
     campanhaId,
   );
-  res.json(ehMestre(req) ? lista : lista.map(paraJogador).filter(Boolean));
+  if (ehMestre(req)) return res.json(lista);
+  const meus = await agentesDoUsuario(req, campanhaId);
+  res.json(lista.map((a) => paraJogador(a, meus)).filter(Boolean));
 });
 
 router.post('/campanhas/:campanhaId/arquivos', soMestre, async (req, res) => {
@@ -74,7 +82,7 @@ router.post('/campanhas/:campanhaId/arquivos', soMestre, async (req, res) => {
 
 router.get('/arquivos/:id', async (req, res) => {
   const arquivo = await buscar(req.params.id);
-  const visto = arquivo && (ehMestre(req) ? arquivo : paraJogador(arquivo));
+  const visto = arquivo && (ehMestre(req) ? arquivo : paraJogador(arquivo, await agentesDoUsuario(req, arquivo.campanha_id)));
   if (!visto) return res.status(404).json({ erro: 'Arquivo não encontrado' });
   res.json(visto);
 });
@@ -83,7 +91,8 @@ router.get('/arquivos/:id', async (req, res) => {
 router.post('/arquivos/:id/destrancar', async (req, res) => {
   const arquivo = await buscar(req.params.id);
   const d = arquivo && lerDados(arquivo);
-  if (!arquivo || (!ehMestre(req) && !d.liberado)) return res.status(404).json({ erro: 'Arquivo não encontrado' });
+  const meus = arquivo && !ehMestre(req) ? await agentesDoUsuario(req, arquivo.campanha_id) : [];
+  if (!arquivo || (!ehMestre(req) && (!d.liberado || !recebe(d, meus)))) return res.status(404).json({ erro: 'Arquivo não encontrado' });
   if (trancado(d)) {
     const chave = `arquivo:${arquivo.id}:${req.usuario.id}`;
     if (!ehMestre(req) && await passouDoLimite(chave)) return res.status(429).json({ erro: MUITAS_TENTATIVAS });
@@ -92,7 +101,7 @@ router.post('/arquivos/:id/destrancar', async (req, res) => {
     await db.run('UPDATE arquivos SET dados = ? WHERE id = ?', JSON.stringify({ ...d, destrancado: true }), arquivo.id);
   }
   const atual = await buscar(arquivo.id);
-  res.json({ certo: true, arquivo: ehMestre(req) ? atual : paraJogador(atual) });
+  res.json({ certo: true, arquivo: ehMestre(req) ? atual : paraJogador(atual, meus) });
 });
 
 // Só o que vier no corpo muda (liberar/destrancar mandam só "dados", sem reenviar o PDF)
