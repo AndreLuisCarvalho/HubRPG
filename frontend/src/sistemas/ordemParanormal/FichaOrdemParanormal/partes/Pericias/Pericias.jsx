@@ -28,6 +28,7 @@ const IconeKit = () => (
 
 export default function Pericias({ dados, onAlterarDados, className = '' }) {
   const [soTreinadas, setSoTreinadas] = useState(false);
+  const [editando, setEditando] = useState(null);   // id da perícia com o ajuste de "Outros" aberto
   const { rolar } = useRolagem();
   const pericias = dados.pericias ?? {};
 
@@ -55,6 +56,24 @@ export default function Pericias({ dados, onAlterarDados, className = '' }) {
     onAlterarDados({ kits });
   }
 
+  // Bônus "Outros" (item, condição…): inteiro, pode ser negativo; 0 apaga
+  function alterarOutros(id, texto) {
+    const n = Math.max(-20, Math.min(20, Math.trunc(Number(texto)) || 0));
+    const outros = { ...(dados.periciasOutros ?? {}) };
+    if (n === 0) delete outros[id];
+    else outros[id] = n;
+    onAlterarDados({ periciasOutros: outros });
+  }
+
+  // Especialidade de Profissão ("Engenheiro")
+  function alterarEspecialidade(id, texto) {
+    const esp = { ...(dados.especialidades ?? {}) };
+    const limpo = texto.trim().slice(0, 30);
+    if (limpo) esp[id] = limpo;
+    else delete esp[id];
+    onAlterarDados({ especialidades: esp });
+  }
+
   const filtro = (
     <div className={styles.filtro} role="group" aria-label="Filtrar perícias">
       <button aria-pressed={!soTreinadas} onClick={() => setSoTreinadas(false)}>Todas</button>
@@ -71,6 +90,8 @@ export default function Pericias({ dados, onAlterarDados, className = '' }) {
           const carga = p.carga ? penalidadeDeCarga(dados) : 0;
           const bonus = bonusPericia(dados, p.id) - carga;
           const comKit = temKit(dados, p.id);
+          const outros = Number(dados.periciasOutros?.[p.id]) || 0;
+          const especialidade = dados.especialidades?.[p.id];
 
           return (
             <li
@@ -89,8 +110,9 @@ export default function Pericias({ dados, onAlterarDados, className = '' }) {
                 <IconeD20 />
               </button>
 
-              <span className={styles.nome} title={p.nome}>
+              <span className={styles.nome} title={especialidade ? `${p.nome} (${especialidade})` : p.nome}>
                 {p.nome}
+                {especialidade && <em className={styles.especialidade}> ({especialidade})</em>}
                 {p.somenteTreinada && <sup title="Somente treinada">*</sup>}
                 {p.carga && <sup title="Penalidade de carga">+</sup>}
                 {p.kit && (
@@ -124,12 +146,48 @@ export default function Pericias({ dados, onAlterarDados, className = '' }) {
                 ))}
               </span>
 
-              <span
-                className={`${styles.bonus} ${carga ? styles.penalizado : ''}`}
-                title={carga ? `Inclui −${carga} da proteção pesada` : undefined}
+              <button
+                type="button"
+                className={`${styles.bonus} ${carga ? styles.penalizado : ''} ${outros ? styles.comOutros : ''}`}
+                title={carga ? `Inclui −${carga} da proteção pesada. Toque para ajustar` : 'Toque para ajustar o bônus Outros'}
+                aria-label={`Ajustar ${p.nome} (bônus ${bonus})`}
+                aria-expanded={editando === p.id}
+                onClick={() => setEditando(editando === p.id ? null : p.id)}
               >
                 {bonus > 0 ? `+${bonus}` : bonus}
-              </span>
+              </button>
+
+              {editando === p.id && (
+                <div className={styles.editor} onClick={(e) => e.stopPropagation()}>
+                  <label>
+                    <span>Outros (item, condição)</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min="-20"
+                      max="20"
+                      defaultValue={outros}
+                      autoFocus
+                      onBlur={(e) => alterarOutros(p.id, e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                    />
+                  </label>
+                  {p.id === 'profissao' && (
+                    <label>
+                      <span>Especialidade</span>
+                      <input
+                        type="text"
+                        maxLength={30}
+                        placeholder="Engenheiro"
+                        defaultValue={dados.especialidades?.profissao ?? ''}
+                        onBlur={(e) => alterarEspecialidade(p.id, e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                      />
+                    </label>
+                  )}
+                  <button type="button" onClick={() => setEditando(null)}>Pronto</button>
+                </div>
+              )}
             </li>
           );
         })}

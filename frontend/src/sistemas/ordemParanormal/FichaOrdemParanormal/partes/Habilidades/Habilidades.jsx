@@ -1,6 +1,7 @@
 import { CLASSES, LIVROS } from '../../../modelo';
 import { dadosDaTrilha, ehSobrevivente, habilidadesDaTrilha, rotuloDoNivel } from '../../../regras';
 import { trilhasDaClasse } from '../../../trilhas';
+import InventoParanormal from './InventoParanormal';
 import Poderes from './Poderes';
 import { HabilidadesDoSobrevivente, PassadoDeSobrevivente } from './Sobrevivente';
 import styles from './Habilidades.module.scss';
@@ -20,6 +21,7 @@ export default function Habilidades({ dados, onAlterarDados, mestre = false }) {
     <div className={styles.habilidades}>
       {sobrevivente && <HabilidadesDoSobrevivente dados={dados} onAlterarDados={onAlterarDados} mestre={mestre} />}
       {dados.exSobrevivente && !sobrevivente && <PassadoDeSobrevivente ex={dados.exSobrevivente} />}
+      {dados.origem === 'inventorParanormal' && <InventoParanormal dados={dados} onAlterarDados={onAlterarDados} />}
 
       {trilha ? (
         <>

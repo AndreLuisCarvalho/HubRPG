@@ -62,6 +62,7 @@
 }
 
 .pericia {
+  position: relative;
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto auto 30px;
   align-items: center;
@@ -199,6 +200,62 @@
   font-size: 0.82rem;
   text-align: right;
   color: var(--texto-suave);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  &:hover { text-decoration: underline dotted; }
+  &:focus-visible { outline: 1px solid var(--cor); outline-offset: 2px; }
+}
+
+// Tem bônus "Outros" lançado: o número ganha sublinhado
+.comOutros { text-decoration: underline; text-underline-offset: 3px; }
+
+.especialidade { font-style: normal; color: var(--texto-suave); }
+
+// Ajuste de "Outros" (e da especialidade de Profissão): painelzinho sobre a linha
+.editor {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  right: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 4px;
+  background: var(--fundo-painel, #14110d);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  cursor: default;
+
+  label { display: grid; gap: 2px; }
+  span { font-size: 0.62rem; letter-spacing: 0.06em; color: var(--texto-suave); }
+
+  input {
+    width: 70px;
+    padding: 4px 6px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: transparent;
+    color: var(--texto);
+    font: inherit;
+    font-size: 0.85rem;
+  }
+
+  input[type='text'] { width: 110px; }
+
+  button {
+    padding: 5px 10px;
+    border: 1px solid var(--cor);
+    border-radius: 3px;
+    background: none;
+    color: var(--cor);
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
 }
 
 .treinada .bonus { color: #fff; }
