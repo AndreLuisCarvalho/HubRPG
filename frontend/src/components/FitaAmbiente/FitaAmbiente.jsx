@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useConta } from '../../conta/conta';
 import { ligarPlayer, nomeDoYoutube } from '../../musica/youtube';
@@ -11,13 +12,16 @@ import styles from './FitaAmbiente.module.scss';
  * primeiro toque. Quando o rádio da mesa entra no ar, a fita se cala e volta quando o rádio sai.
  */
 const CHAVE_PARADA = 'hubrpg:ambiente-parada';   // 1 = a pessoa parou a fita neste aparelho
+const CHAVE_FECHADA = 'hubrpg:ambiente-fechada';   // 1 = a fita está fechada (só a abinha)
 const CHAVE_VOLUME = 'hubrpg:ambiente-volume';
 const EVENTO_RADIO = 'hubrpg-musica-estado';       // o rádio da mesa avisa: { noAr } (MusicaAmbiente.jsx)
 
 export default function FitaAmbiente() {
   const { usuario } = useConta();
+  const dentroDaCampanha = useLocation().pathname.startsWith('/campanha/');   // lá ela fica ao lado do rádio
   const [fita, setFita] = useState(null);   // { uri, nome } ou null
   const [parada, setParada] = useState(() => localStorage.getItem(CHAVE_PARADA) === '1');
+  const [fechada, setFechada] = useState(() => localStorage.getItem(CHAVE_FECHADA) === '1');
   const [tocando, setTocando] = useState(false);
   const [radio, setRadio] = useState(false);   // o rádio da mesa está no ar
   const [erro, setErro] = useState('');
@@ -105,6 +109,21 @@ export default function FitaAmbiente() {
     localStorage.setItem(CHAVE_PARADA, paradaAgora ? '1' : '0');
     setLiberado(true);   // o próprio clique libera o som
   }
+  // Fechar esconde a fita e para a música neste aparelho; a abinha toca de novo ao abrir
+  function fechar() {
+    setFechada(true);
+    setParada(true);
+    setEditando(false);
+    localStorage.setItem(CHAVE_FECHADA, '1');
+    localStorage.setItem(CHAVE_PARADA, '1');
+  }
+  function abrir() {
+    setFechada(false);
+    setParada(false);
+    setLiberado(true);
+    localStorage.setItem(CHAVE_FECHADA, '0');
+    localStorage.setItem(CHAVE_PARADA, '0');
+  }
   function mudarVolume(v) {
     setVolume(v);
     localStorage.setItem(CHAVE_VOLUME, String(v));
@@ -127,8 +146,14 @@ export default function FitaAmbiente() {
   if (!fita?.uri && !dono) return null;
 
   return (
-    <aside className={styles.fita} data-fita data-tocando={tocando ? true : undefined} aria-label="Música ambiente do site">
-      <div ref={pai} className={styles.playerYoutube} aria-hidden="true" />
+    <>
+    <div ref={pai} className={styles.playerYoutube} aria-hidden="true" />
+    {fechada && fita?.uri ? (
+      <button type="button" className={styles.abinha} data-fita data-campanha={dentroDaCampanha || undefined} onClick={abrir} title="Abrir a música ambiente" aria-label="Abrir a música ambiente">
+        <span className={styles.cassete} aria-hidden="true"><i className={styles.rolo} /><i className={styles.rolo} /></span>
+      </button>
+    ) : (
+    <aside className={styles.fita} data-fita data-campanha={dentroDaCampanha || undefined} data-tocando={tocando ? true : undefined} aria-label="Música ambiente do site">
       {fita?.uri ? (
         <>
           <span className={styles.cassete} aria-hidden="true">
@@ -162,6 +187,11 @@ export default function FitaAmbiente() {
       ) : (
         <span className={styles.nome}>Sem fita ambiente</span>
       )}
+      {fita?.uri && (
+        <button type="button" className={styles.fechar} onClick={fechar} title="Fechar (para a música neste aparelho)" aria-label="Fechar a música ambiente">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12" /><path d="M18 6L6 18" /></svg>
+        </button>
+      )}
       {dono && (
         <button type="button" className={styles.trocar} onClick={() => setEditando((v) => !v)} aria-expanded={editando} title="Escolher a música ambiente do site">
           {fita?.uri ? 'Trocar' : 'Escolher'}
@@ -179,5 +209,7 @@ export default function FitaAmbiente() {
       )}
       {erro && <small className={styles.erro} role="alert">{erro}</small>}
     </aside>
+    )}
+    </>
   );
 }
