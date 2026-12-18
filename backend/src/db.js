@@ -219,6 +219,8 @@ async function iniciar() {
   await adicionarColuna('campanhas', 'mapa_versao', 'TEXT');
   // Tela de Contas: conta bloqueada pelo dono do site (não entra e não ocupa vaga) e último acesso
   await adicionarColuna('usuarios', 'bloqueado', 'INTEGER NOT NULL DEFAULT 0');
+  // Conta nova só entra depois que o dono aprova (0 = aguardando). As que já existiam ficam aprovadas
+  await adicionarColuna('usuarios', 'aprovado', 'INTEGER NOT NULL DEFAULT 1');
   await adicionarColuna('usuarios', 'ultimo_acesso', 'TEXT');
   // Conta com e-mail e senha: "sal:hash" (scrypt). Vazio = só entra pelo Google
   await adicionarColuna('usuarios', 'senha', "TEXT DEFAULT ''");

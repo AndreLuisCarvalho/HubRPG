@@ -108,6 +108,8 @@ export const api = {
   // Contas do site (só o dono): { limite, usadas, contas: [{ …, campanhas: [{ id, nome, papel }] }] }
   listarContas: () => requisicao('/contas'),
   bloquearConta: (id) => requisicao(`/contas/${id}/bloquear`, { method: 'POST' }),
+  aprovarConta: (id) => requisicao(`/contas/${id}/aprovar`, { method: 'POST' }),
+  removerConta: (id) => requisicao(`/contas/${id}`, { method: 'DELETE' }),
   desbloquearConta: (id) => requisicao(`/contas/${id}/desbloquear`, { method: 'POST' }),
   // Dono do site: todas as campanhas, e excluir qualquer uma
   todasAsCampanhas: () => requisicao('/contas/campanhas'),

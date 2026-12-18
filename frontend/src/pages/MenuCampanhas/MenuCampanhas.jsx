@@ -116,6 +116,7 @@ export default function MenuCampanhas() {
             {[
               central.erros > 0 && `${central.erros} erro${central.erros === 1 ? '' : 's'} no site`,
               central.backup.atrasado && 'backup atrasado',
+              central.pendentes > 0 && `${central.pendentes} conta${central.pendentes === 1 ? '' : 's'} esperando aprovação`,
               central.pedidos > 0 && `${central.pedidos} pedido${central.pedidos === 1 ? '' : 's'} de senha`,
             ].filter(Boolean).join(' · ')}
           </button>

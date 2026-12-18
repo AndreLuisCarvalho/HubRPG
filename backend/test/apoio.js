@@ -34,7 +34,7 @@ export async function subirApi() {
 
   // Uma conta "do Google" criada direto no banco, já com o token
   const conta = async (apelido, email = `${apelido}@exemplo.test`) => {
-    const id = await auth.entrarComo({ googleSub: `g-${apelido}`, email, nome: apelido, foto: '' });
+    const id = await authAprovado.entrarComo({ googleSub: `g-${apelido}`, email, nome: apelido, foto: '' });
     return { id, token: auth.criarToken(id) };
   };
 
@@ -52,5 +52,20 @@ export async function subirApi() {
     try { rmSync(pasta, { recursive: true, force: true }); } catch { /* a pasta temporária fica */ }
   };
 
-  return { url, db, auth, api, conta, desafio, fechar };
+  // Conta nova espera o dono aprovar; nos testes, quem entra por aqui já nasce aprovada
+  const authAprovado = {
+    ...auth,
+    entrarComo: async (dados) => {
+      try {
+        return await auth.entrarComo(dados);
+      } catch (e) {
+        const nova = e.status === 403 && await db.get('SELECT id FROM usuarios WHERE google_sub = ? AND aprovado = 0', dados.googleSub);
+        if (!nova) throw e;
+        await db.run('UPDATE usuarios SET aprovado = 1 WHERE id = ?', nova.id);
+        return nova.id;
+      }
+    },
+  };
+
+  return { url, db, auth: authAprovado, api, conta, desafio, fechar };
 }
