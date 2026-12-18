@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../../../../services/api';
 import { useAoMudar } from '../../../../services/tempoReal';
 import { obterSistema } from '../../../../sistemas';
+import EntregarAgente from './EntregarAgente';
 import styles from './DetalheFicha.module.scss';
 
 const VOLTAR_PARA = {
@@ -69,6 +70,10 @@ export default function DetalheFicha({ campanha }) {
       {linkVoltar}
 
       {erro && <p className="erro">{erro}</p>}
+
+      {campanha.papel === 'mestre' && ficha.tipo === 'jogador' && !ficha.dono_id && (
+        <EntregarAgente campanhaId={campanha.id} ficha={ficha} onMudou={setFicha} />
+      )}
 
       {sistema ? (
         // A ficha do sistema é carregada sob demanda (arquivo separado)

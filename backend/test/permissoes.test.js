@@ -51,6 +51,51 @@ describe('segredos do mestre', () => {
     assert.equal(doMestre.corpo.dados.descricao, 'SEGREDO');
   });
 
+  it('mestre entrega o agente por convite: o jogador aceita ou recusa, e só quem foi convidado decide', async () => {
+    const criar = async (nome) => (await t.api('POST', `/campanhas/${camp}/fichas`, dono.token, { nome, tipo: 'jogador', dados: { classe: 'combatente' } })).corpo.id;
+    const ficha = await criar('Agente do Primo');
+    const convidar = (token, id, usuarioId) => t.api('POST', `/fichas/${id}/convite`, token, { usuarioId });
+
+    // Só o mestre convida; só jogador da campanha; só agente
+    assert.equal((await convidar(jogador.token, ficha, jogador.id)).status, 403);
+    assert.equal((await convidar(dono.token, ficha, estranho.id)).status, 400);
+    const npc = (await t.api('POST', `/campanhas/${camp}/fichas`, dono.token, { nome: 'NPC', tipo: 'npc' })).corpo.id;
+    assert.equal((await convidar(dono.token, npc, jogador.id)).status, 400);
+
+    // Convite: o jogador o vê; o convite não sai pela ficha nem é forjável
+    assert.equal((await convidar(dono.token, ficha, jogador.id)).status, 200);
+    const meus = (await t.api('GET', `/campanhas/${camp}/convites-ficha`, jogador.token)).corpo;
+    assert.deepEqual(meus.map((c) => c.nome), ['Agente do Primo']);
+    assert.equal((await t.api('GET', `/campanhas/${camp}/convites-ficha`, dono.token)).corpo.length, 0);
+    await t.api('PUT', `/fichas/${ficha}`, dono.token, { dados: { convite: { para: dono.id } } });
+    assert.equal((await t.api('GET', `/fichas/${ficha}`, dono.token)).corpo.dados.convite.para, jogador.id);
+
+    // Quem não foi convidado não aceita; recusar devolve a ficha ao mestre sem convite
+    assert.equal((await t.api('POST', `/fichas/${ficha}/convite/aceitar`, estranho.token, {})).status, 403);
+    assert.equal((await t.api('POST', `/fichas/${ficha}/convite/aceitar`, dono.token, {})).status, 404);
+    assert.equal((await t.api('POST', `/fichas/${ficha}/convite/recusar`, jogador.token, {})).status, 204);
+    assert.equal((await t.api('GET', `/campanhas/${camp}/convites-ficha`, jogador.token)).corpo.length, 0);
+    assert.equal((await t.api('POST', `/fichas/${ficha}/convite/aceitar`, jogador.token, {})).status, 404);
+
+    // Convida de novo, o mestre cancela, o jogador não acha mais
+    await convidar(dono.token, ficha, jogador.id);
+    assert.equal((await t.api('DELETE', `/fichas/${ficha}/convite`, jogador.token)).status, 403);
+    assert.equal((await t.api('DELETE', `/fichas/${ficha}/convite`, dono.token)).status, 200);
+    assert.equal((await t.api('POST', `/fichas/${ficha}/convite/aceitar`, jogador.token, {})).status, 404);
+
+    // Aceita: passa a ser dele (de vez), e ele não recebe outro enquanto tiver este
+    await convidar(dono.token, ficha, jogador.id);
+    const aceita = await t.api('POST', `/fichas/${ficha}/convite/aceitar`, jogador.token, {});
+    assert.equal(aceita.status, 200);
+    assert.equal(aceita.corpo.dono_id, jogador.id);
+    assert.equal(aceita.corpo.dados.convite, undefined);
+    assert.equal((await t.api('PUT', `/fichas/${ficha}`, jogador.token, { dados: { notas: 'minha' } })).status, 200);
+    const outra = await criar('Outro Agente');
+    assert.equal((await convidar(dono.token, outra, jogador.id)).status, 409);
+    assert.equal((await convidar(dono.token, ficha, jogador.id)).status, 409);
+    await t.db.run('DELETE FROM fichas WHERE id IN (?, ?, ?)', ficha, outra, npc);   // libera o agente da conta para os outros testes
+  });
+
   it('sessão chega ao jogador sem as anotações do mestre', async () => {
     await t.api('POST', `/campanhas/${camp}/sessoes`, dono.token, { titulo: 'Um', notas_mestre: 'SEGREDO' });
     const { status, corpo } = await t.api('GET', `/campanhas/${camp}/sessoes`, jogador.token);

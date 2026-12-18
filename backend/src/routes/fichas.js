@@ -5,6 +5,7 @@ import { ehMestre, fichaBasica, fichaDaLuta, fichasEmCombate, dadosDeCombateDoJo
 import { sincronizarKit } from './dadosDaConta.js';
 import { versaoDaImagem } from '../db.js';
 import { assinaturaDaFoto } from '../auth.js';
+import { publicar } from '../tempoReal.js';
 
 const router = Router({ caseSensitive: true });
 const TIPOS = ['jogador', 'npc', 'monstro'];
@@ -15,6 +16,9 @@ const TIPOS = ['jogador', 'npc', 'monstro'];
  * O jogador vê: o próprio agente inteiro, os agentes dos outros só no básico (nome, foto, resumo)
  * e, só na arena, os números da luta de quem está num combate em andamento. Edita só o próprio agente
  * (e, na luta, só os recursos de quem está no combate). Cria um agente só.
+ * Entrega: o mestre cria o agente (sem dono) e convida um jogador da campanha que ainda não tem agente;
+ * o convite fica em dados.convite = { para: usuarioId, nome } e só o servidor mexe nele. O jogador aceita
+ * (a ficha passa a ser dele, de vez) ou recusa.
  */
 
 /*
@@ -124,10 +128,11 @@ router.post('/campanhas/:campanhaId/fichas', async (req, res) => {
     donoId = req.usuario.id;
   }
 
+  const { convite: _convite, ...dadosSemConvite } = dados ?? {};
   const foto = (await fotoDoPedido(imagem)) ?? { imagem: '', versao: null };
   const resultado = await db.run(
     'INSERT INTO fichas (campanha_id, tipo, nome, imagem, imagem_versao, dados, dono_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    campanhaId, tipo, nome, foto.imagem, foto.versao, JSON.stringify(dados), donoId,
+    campanhaId, tipo, nome, foto.imagem, foto.versao, JSON.stringify(dadosSemConvite), donoId,
   );
 
   // O agente já nasce com o kit de dados da conta do dono
@@ -158,6 +163,10 @@ router.put('/fichas/:id', async (req, res) => {
     const { dado: _dado, ...semDado } = corpo.dados;
     corpo = { ...corpo, dados: semDado };
   }
+  if (corpo.dados?.convite !== undefined) {
+    const { convite: _convite, ...semConvite } = corpo.dados;
+    corpo = { ...corpo, dados: semConvite };
+  }
   const { imagem: imagemPedida, ...semImagem } = corpo;
   const ficha = {
     ...atual,
@@ -183,6 +192,80 @@ router.put('/fichas/:id', async (req, res) => {
   // Quem não é o mestre nem o dono (mexeu na luta) recebe só os números da luta, como na arena
   const salva = await buscarFicha(atual.id);
   res.json(ehMestre(req) || atual.dono_id === req.usuario.id ? salva : fichaDaLuta(salva));
+});
+
+/* ---------- Entregar o agente a um jogador (convite) ---------- */
+const avisarFicha = (ficha) => publicar(ficha.campanha_id, { tabela: 'fichas', id: ficha.id, acao: 'mudou', origem: null });
+const gravarDados = (id, dados) => db.run('UPDATE fichas SET dados = ?, atualizado_em = CURRENT_TIMESTAMP WHERE id = ?', JSON.stringify(dados), id);
+const temAgente = (campanhaId, usuarioId) =>
+  db.get("SELECT id FROM fichas WHERE campanha_id = ? AND tipo = 'jogador' AND dono_id = ?", campanhaId, usuarioId);
+
+// O mestre convida um jogador para ficar com este agente
+router.post('/fichas/:id/convite', async (req, res) => {
+  if (!ehMestre(req)) return res.status(403).json({ erro: 'Só o mestre entrega agentes' });
+  const ficha = await buscarFicha(req.params.id);
+  if (!ficha) return res.status(404).json({ erro: 'Ficha não encontrada' });
+  if (ficha.tipo !== 'jogador') return res.status(400).json({ erro: 'Só agentes podem ser entregues a um jogador' });
+  if (ficha.dono_id) return res.status(409).json({ erro: 'Este agente já é de um jogador' });
+  const usuarioId = Number(req.body?.usuarioId);
+  const membro = await db.get(
+    "SELECT u.id, u.nome FROM membros m JOIN usuarios u ON u.id = m.usuario_id WHERE m.campanha_id = ? AND m.usuario_id = ? AND m.papel = 'jogador'",
+    ficha.campanha_id, usuarioId,
+  );
+  if (!membro) return res.status(400).json({ erro: 'Esse jogador não está na campanha' });
+  if (await temAgente(ficha.campanha_id, membro.id)) return res.status(409).json({ erro: `${membro.nome} já tem um agente nesta campanha` });
+  const dados = { ...ficha.dados, convite: { para: membro.id, nome: membro.nome } };
+  await gravarDados(ficha.id, dados);
+  await avisarFicha(ficha);
+  res.json(await buscarFicha(ficha.id));
+});
+
+// O mestre desiste do convite
+router.delete('/fichas/:id/convite', async (req, res) => {
+  if (!ehMestre(req)) return res.status(403).json({ erro: 'Só o mestre cancela o convite' });
+  const ficha = await buscarFicha(req.params.id);
+  if (!ficha) return res.status(404).json({ erro: 'Ficha não encontrada' });
+  const { convite: _convite, ...dados } = ficha.dados;
+  await gravarDados(ficha.id, dados);
+  await avisarFicha(ficha);
+  res.json(await buscarFicha(ficha.id));
+});
+
+// Convites que esperam esta conta nesta campanha (só o que ela precisa para decidir)
+router.get('/campanhas/:campanhaId/convites-ficha', async (req, res) => {
+  const linhas = await db.all(
+    `SELECT ${COLUNAS} FROM fichas WHERE campanha_id = ? AND tipo = 'jogador' AND dono_id IS NULL`, req.campanhaId,
+  );
+  res.json(linhas.map(formatar)
+    .filter((f) => f.dados.convite?.para === req.usuario.id)
+    .map((f) => ({ id: f.id, nome: f.nome, imagem: f.imagem, classe: f.dados.classe ?? '' })));
+});
+
+// O jogador aceita: o agente passa a ser dele, de vez
+router.post('/fichas/:id/convite/aceitar', async (req, res) => {
+  const ficha = await buscarFicha(req.params.id);
+  if (!ficha || ficha.dados.convite?.para !== req.usuario.id || ficha.dono_id) {
+    return res.status(404).json({ erro: 'Esse convite não existe mais' });
+  }
+  if (await temAgente(ficha.campanha_id, req.usuario.id)) return res.status(409).json({ erro: 'Você já tem um agente nesta campanha' });
+  const { convite: _convite, ...dados } = ficha.dados;
+  await gravarDados(ficha.id, dados);
+  await db.run('UPDATE fichas SET dono_id = ? WHERE id = ?', req.usuario.id, ficha.id);
+  await sincronizarKit(req.usuario.id);
+  await avisarFicha(ficha);
+  res.json(await buscarFicha(ficha.id));
+});
+
+// O jogador recusa: o agente continua com o mestre
+router.post('/fichas/:id/convite/recusar', async (req, res) => {
+  const ficha = await buscarFicha(req.params.id);
+  if (!ficha || ficha.dados.convite?.para !== req.usuario.id || ficha.dono_id) {
+    return res.status(404).json({ erro: 'Esse convite não existe mais' });
+  }
+  const { convite: _convite, ...dados } = ficha.dados;
+  await gravarDados(ficha.id, dados);
+  await avisarFicha(ficha);
+  res.status(204).end();
 });
 
 // Excluir ficha (só o mestre)
