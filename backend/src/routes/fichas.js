@@ -167,6 +167,11 @@ router.put('/fichas/:id', async (req, res) => {
     const { convite: _convite, ...semConvite } = corpo.dados;
     corpo = { ...corpo, dados: semConvite };
   }
+  if (corpo.nome !== undefined) {
+    const nome = typeof corpo.nome === 'string' ? corpo.nome.trim().slice(0, 80) : '';
+    if (!nome) return res.status(400).json({ erro: 'O nome não pode ficar vazio' });
+    corpo = { ...corpo, nome };
+  }
   const { imagem: imagemPedida, ...semImagem } = corpo;
   const ficha = {
     ...atual,
