@@ -33,6 +33,7 @@ const carregarCombate = () => import('./secoes/Combate/Combate');
 const Combate = lazy(carregarCombate);
 const Roteiro = lazy(() => import('./secoes/Roteiro/Roteiro'));   // só o mestre
 const Investigacao = lazy(() => import('./secoes/Investigacao/Investigacao'));
+const Perfis = lazy(() => import('./secoes/Perfis/Perfis'));
 const Puzzles = lazy(() => import('./secoes/Puzzles/Puzzles'));
 
 export default function Campanha() {
@@ -116,6 +117,7 @@ export default function Campanha() {
             <Route path="mapas" element={<Suspense fallback={null}><Mapas campanha={campanha} /></Suspense>} />
             <Route path="combate" element={<Suspense fallback={null}><Combate campanha={campanha} /></Suspense>} />
             <Route path="investigacao" element={<Suspense fallback={null}><Investigacao campanha={campanha} onAtualizar={setCampanha} /></Suspense>} />
+            <Route path="perfis" element={<Suspense fallback={null}><Perfis campanha={campanha} /></Suspense>} />
             <Route path="puzzles" element={<Suspense fallback={null}><Puzzles campanha={campanha} /></Suspense>} />
             <Route path="roteiro"element={mestre ? <Suspense fallback={null}><Roteiro campanha={campanha} /></Suspense> : <Navigate to=".." replace />} />
             <Route path=":secao" element={<EmBreve />} />

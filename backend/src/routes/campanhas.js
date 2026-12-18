@@ -172,11 +172,18 @@ router.put('/:id', exigirMestre, async (req, res) => {
 // Quem participa da campanha
 router.get('/:id/membros', async (req, res) => {
   res.json(await db.all(`
-    SELECT u.id, u.nome, u.foto, m.papel, m.criado_em
+    SELECT u.id, u.nome, u.foto, m.papel, m.criado_em, m.descricao
     FROM membros m JOIN usuarios u ON u.id = m.usuario_id
     WHERE m.campanha_id = ?
     ORDER BY m.papel = 'jogador', u.nome
   `, Number(req.params.id)));
+});
+
+// Cada um escreve a própria descrição curta (o perfil da mesa); foto e nome vêm da conta
+router.put('/:id/membros/eu', async (req, res) => {
+  const descricao = String(req.body?.descricao ?? '').trim().slice(0, 200);
+  await db.run('UPDATE membros SET descricao = ? WHERE campanha_id = ? AND usuario_id = ?', descricao, Number(req.params.id), req.usuario.id);
+  res.json({ descricao });
 });
 
 // Tirar um jogador (o mestre tira qualquer jogador; o jogador pode sair sozinho)

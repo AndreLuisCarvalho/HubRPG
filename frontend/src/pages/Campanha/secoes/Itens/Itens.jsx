@@ -7,7 +7,7 @@ import { useAoMudar } from '../../../../services/tempoReal';
 import {
   ITEM_NOVO, itemDoLivro, temDano, TIPOS_DE_ITEM,
 } from '../../../../sistemas/ordemParanormal/itensCampanha';
-import { entregarItem, tirarDoDono } from './entregar';
+import { copiarParaAgentes, entregarItem, tirarDoDono } from './entregar';
 import { pedidoDano } from '../../../../sistemas/ordemParanormal/rolagens';
 import CartaItem from './CartaItem';
 import DoLivro from './DoLivro';
@@ -463,12 +463,28 @@ function DetalheItem({ item, sessoes, agentes, mestre, onLiberar, onEntregar, on
   const { rolar } = useRolagem();
   const [verNota, setVerNota] = useState(false);
   const [entregando, setEntregando] = useState(false);
+  const [varios, setVarios] = useState(false);   // janela "entregar a vários"
+  const [marcados, setMarcados] = useState([]);
+  const [resultado, setResultado] = useState('');
   const { dados } = item;
   const sessao = sessoes.find((s) => s.id === dados.sessaoId);
   const dono = dados.dono;
   const opcoesAgente = agentes
     .filter((a) => a.id !== dono?.fichaId)
     .map((a) => ({ valor: String(a.id), rotulo: a.nome }));
+
+  async function entregarAVarios() {
+    setEntregando(true);
+    try {
+      const n = await copiarParaAgentes(item, marcados);
+      setResultado(`${n} ${n === 1 ? 'agente recebeu' : 'agentes receberam'} uma cópia.`);
+      setVarios(false);
+      setMarcados([]);
+    } catch (e) {
+      setResultado(e.message);
+    }
+    setEntregando(false);
+  }
 
   async function entregarA(id) {
     setEntregando(true);
@@ -519,7 +535,45 @@ function DetalheItem({ item, sessoes, agentes, mestre, onLiberar, onEntregar, on
           ) : (
             <small className={styles.ajuda}>{agentes.length ? 'Só há um agente, e ele já está com o item.' : 'Crie a ficha de um jogador para entregar.'}</small>
           )}
+          {agentes.length > 1 && (
+            <button type="button" className={styles.secundario} onClick={() => { setResultado(''); setVarios(true); }}>
+              Entregar a vários…
+            </button>
+          )}
+          {resultado && <small className={styles.ajuda}>{resultado}</small>}
         </div>}
+
+        {varios && (
+          <Modal aberto onFechar={() => setVarios(false)} titulo={`Entregar “${item.nome}”`} largura="420px">
+            <div className={styles.campo}>
+              <label className={styles.marcar}>
+                <input
+                  type="checkbox"
+                  checked={marcados.length === agentes.length}
+                  onChange={(e) => setMarcados(e.target.checked ? agentes.map((a) => a.id) : [])}
+                />
+                Todos os agentes
+              </label>
+              {agentes.map((a) => (
+                <label key={a.id} className={styles.marcar}>
+                  <input
+                    type="checkbox"
+                    checked={marcados.includes(a.id)}
+                    onChange={(e) => setMarcados((m) => (e.target.checked ? [...m, a.id] : m.filter((x) => x !== a.id)))}
+                  />
+                  {a.nome}
+                </label>
+              ))}
+              <small className={styles.ajuda}>Cada agente marcado recebe uma cópia no inventário. O item continua um só no catálogo.</small>
+            </div>
+            <div className={styles.botoes}>
+              <button type="button" className={styles.secundario} onClick={() => setVarios(false)}>Cancelar</button>
+              <button type="button" className={styles.primario} disabled={!marcados.length || entregando} onClick={entregarAVarios}>
+                {entregando ? 'Entregando…' : 'Entregar'}
+              </button>
+            </div>
+          </Modal>
+        )}
 
         <div className={styles.botoes}>
           {temDano(item) && (

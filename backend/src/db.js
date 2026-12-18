@@ -185,6 +185,7 @@ async function iniciar() {
     );
   `);
  
+  await adicionarColuna('membros', 'descricao', "TEXT DEFAULT ''");   // perfil da mesa: descrição curta de cada um
   await adicionarColuna('campanhas', 'mapa', "TEXT DEFAULT ''");
   await adicionarColuna('campanhas', 'tema', "TEXT DEFAULT 'padrao'");
   await adicionarColuna('campanhas', 'sistema_id', "TEXT DEFAULT ''");
