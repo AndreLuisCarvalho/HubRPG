@@ -1017,6 +1017,17 @@ export default function Mapas({ campanha }) {
         ) : (
           <span className={styles.aviso}>{FORMAS_NEVOA.find((f) => f.id === formaNevoa)?.dica}</span>
         )}
+        {/* A luz dos agentes abre a névoa por onde passa (o servidor faz; fica revelado para todos) */}
+        <div className={styles.linhaBotoes}>
+          <button
+            type="button"
+            aria-pressed={Boolean(atual?.dados.luzLimpaNevoa)}
+            onClick={() => atual && salvarDados(atual, { ...atual.dados, luzLimpaNevoa: !atual.dados.luzLimpaNevoa })}
+            title="Agentes com a luz ligada vão limpando a névoa por onde andam. O que abriram fica aberto para todos"
+          >
+            <IconeMapa nome="luz" tamanho={18} /><span>{atual?.dados.luzLimpaNevoa ? 'Luz limpa a névoa: ligado' : 'Luz limpa a névoa: desligado'}</span>
+          </button>
+        </div>
         <div className={`${styles.linhaBotoes} ${styles.linhaDividida}`}>
           <button type="button" onClick={() => salvarNevoa('limpa')}><IconeMapa nome="olho" tamanho={18} /><span>Revelar tudo</span></button>
           <button type="button" onClick={async () => (await confirmar({ titulo: 'Cobrir o mapa inteiro?', texto: 'Todo o mapa volta a ficar coberto de névoa para os jogadores.', confirmar: 'Cobrir tudo' })) && salvarNevoa('')}><IconeMapa nome="nevoa" tamanho={18} /><span>Cobrir tudo</span></button>
