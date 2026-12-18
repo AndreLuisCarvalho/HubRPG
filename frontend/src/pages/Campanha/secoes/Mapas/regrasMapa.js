@@ -56,11 +56,13 @@ export const novoPino = (x, y) => ({
   id: novoId(), x, y, tipo: 'lugar', nome: '', descricao: '', oculto: false, link: null,
 });
 
-/** Mapa "pai": o de que este é cômodo ou, senão, o primeiro com uma passagem para este */
+/**
+ * Mapa "pai": só o de que este é cômodo (nasceu de uma região com planta). Um pino que leva a outro mapa
+ * não cria hierarquia: o destino vira o mapa principal (o caminho de volta fica por conta de "Voltar para…").
+ */
 export function paiDe(mapa, mapas) {
-  if (mapa.dados.paiId) return mapas.find((m) => m.id === mapa.dados.paiId) ?? null;
-  return mapas.find((m) => m !== mapa && (m.dados.pinos ?? [])
-    .some((p) => p.link?.tipo === 'mapa' && p.link.id === mapa.id)) ?? null;
+  if (!mapa.dados.paiId) return null;
+  return mapas.find((m) => m.id === mapa.dados.paiId) ?? null;
 }
 
 /** Caminho de volta até o mapa: [Cidade, Casa, Quarto] */
