@@ -1,0 +1,59 @@
+.invento {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--cor);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--cor) 10%, transparent);
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--texto-suave);
+
+    b { color: var(--cor); }
+  }
+}
+
+.dt {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+
+  strong { font-size: 1.5rem; }
+  small { color: var(--texto-suave); }
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  button {
+    padding: 6px 12px;
+    border: 1px solid var(--borda);
+    border-radius: 3px;
+    background: none;
+    color: var(--texto);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { border-color: var(--cor); }
+    &:disabled { opacity: 0.4; cursor: default; }
+    &[aria-pressed='true'] { border-color: #e0675c; color: #e0675c; }
+  }
+}
+
+.enguicado {
+  border-color: #e0675c;
+  background: color-mix(in srgb, #e0675c 10%, transparent);
+
+  header b { color: #e0675c; }
+}

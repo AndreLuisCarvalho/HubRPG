@@ -41,7 +41,7 @@ export function fichaBasica(ficha) {
 // Sai o resto: história, anotações, inventário, rituais, ataques, perícias, dados.
 const FORA_DA_LUTA = [
   'descricao', 'notas', 'inventario', 'rituais', 'ataques', 'kits', 'dado',
-  'pericias', 'periciasOutros', 'proficiencias', 'proficienciasExtras',
+  'pericias', 'periciasOutros', 'especialidades', 'invento', 'proficiencias', 'proficienciasExtras',
 ];
 export function fichaDaLuta(ficha) {
   const dados = Object.fromEntries(Object.entries(ficha.dados ?? {}).filter(([c]) => !FORA_DA_LUTA.includes(c)));

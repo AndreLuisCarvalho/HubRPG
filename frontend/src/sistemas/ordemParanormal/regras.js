@@ -412,7 +412,7 @@ export const ehTreinada = (dados, id) => grauDaPericia(dados, id) !== 'destreina
 
 export function bonusPericia(dados, id) {
   const treino = GRAUS[grauDaPericia(dados, id)]?.bonus ?? 0;
-  const outros = Math.max(0, dados.periciasOutros?.[id] ?? 0);
+  const outros = Number(dados.periciasOutros?.[id]) || 0;   // item, condição… (pode ser negativo)
   const trilha = efeitosDaTrilha(dados).pericias[id] ?? 0;   // ex.: Gatuno, Iniciativa Aprimorada
   const poderes = efeitosDosPoderes(dados).pericias[id] ?? 0;  // ex.: Vitalidade Reforçada
   return treino + outros + trilha + poderes;
