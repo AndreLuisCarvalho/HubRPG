@@ -146,6 +146,8 @@ export default function MesaPuzzle({ puzzle, campanha, mestre, onMudou, onEditar
 
   return (
     <article className={styles.mesa}>
+      {/* Telas largas: duas colunas (as informações à esquerda, o enigma à direita); nas outras, uma só */}
+      <div className={styles.colunaA}>
       <header className={styles.cabecalhoMesa}>
         {onVoltar && <button type="button" className={styles.voltarMesa} onClick={onVoltar}>← Puzzles</button>}
         <span className={styles.sobretitulo}>{nomeDoTipo(dados.tipo)}</span>
@@ -220,6 +222,13 @@ export default function MesaPuzzle({ puzzle, campanha, mestre, onMudou, onEditar
 
       <Cronometro puzzle={puzzle} mestre={mestre} onMudou={onMudou} onErro={setErro} />
 
+      <MesaDicas puzzle={puzzle} mestre={mestre} campanha={campanha} onMudou={onMudou} onErro={setErro} />
+      {mestre && !dados.liberado && (
+        <p className={styles.ajuda}><IconeOlho tamanho={13} /> Os jogadores ainda não veem este puzzle.</p>
+      )}
+      </div>
+
+      <div className={styles.colunaB}>
       <section className={styles.folha}>
         {dados.imagem && <img src={dados.imagem} alt="" className={styles.imagemEnunciado} />}
         {dados.enunciado ? <p>{dados.enunciado}</p> : <p className={styles.semTexto}>Sem enunciado.</p>}
@@ -335,8 +344,6 @@ export default function MesaPuzzle({ puzzle, campanha, mestre, onMudou, onEditar
 
       {erro && <p className="erro">{erro}</p>}
 
-      <MesaDicas puzzle={puzzle} mestre={mestre} campanha={campanha} onMudou={onMudou} onErro={setErro} />
-
       <section className={styles.tentativas}>
         <h3>
           Tentativas
@@ -366,9 +373,7 @@ export default function MesaPuzzle({ puzzle, campanha, mestre, onMudou, onEditar
         )}
       </section>
 
-      {mestre && !dados.liberado && (
-        <p className={styles.ajuda}><IconeOlho tamanho={13} /> Os jogadores ainda não veem este puzzle.</p>
-      )}
+      </div>
     </article>
   );
 }

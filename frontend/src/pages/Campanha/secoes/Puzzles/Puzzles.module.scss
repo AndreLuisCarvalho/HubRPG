@@ -175,6 +175,26 @@
   gap: 16px;
   align-content: start;
   max-width: 860px;
+
+  // Telas largas (ou zoom menor que 100%): duas colunas, sem deixar o resto da tela vazio
+  @media (min-width: 1500px) {
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+}
+
+// Uma coluna só nas telas comuns: os dois blocos somem do layout e tudo empilha como antes
+.colunaA, .colunaB {
+  display: contents;
+
+  @media (min-width: 1500px) {
+    display: grid;
+    gap: 16px;
+    align-content: start;
+    min-width: 0;
+  }
 }
 
 .cabecalhoMesa {
