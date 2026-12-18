@@ -1,0 +1,37 @@
+.entrega {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--superficie);
+  font-size: 0.88rem;
+  color: var(--texto-suave);
+
+  p { margin: 0; flex: 1 1 260px; }
+  b { color: var(--texto); }
+  small { flex: 1 1 100%; }
+
+  select, button {
+    padding: 6px 10px;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--texto);
+    font-size: 0.85rem;
+  }
+
+  button {
+    cursor: pointer;
+    &:hover:not(:disabled) { border-color: var(--destaque); }
+    &:disabled { opacity: 0.5; cursor: default; }
+  }
+}
+
+.linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

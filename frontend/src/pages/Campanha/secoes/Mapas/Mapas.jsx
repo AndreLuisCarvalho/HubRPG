@@ -93,6 +93,7 @@ export default function Mapas({ campanha }) {
   const [formaComodo, setFormaComodo] = useState('retangulo');   // cômodo novo: 'retangulo' | 'livre'
   // Como o mapa entrou: { tipo: 'entrar' } (de um cômodo) ou { tipo: 'sair', foco: pontos do cômodo }
   const [transicao, setTransicao] = useState(null);
+  const [veioDe, setVeioDe] = useState(null);   // { para, de }: chegou em "para" por um pino de "de" (botão Voltar)
   const [selecionado, setSelecionado] = useState(null);
   const [janela, setJanela] = useState(null);   // { modo: 'mapa' | 'pino' | 'rota', ... }
   const mestre = visao === 'mestre';
@@ -318,6 +319,7 @@ export default function Mapas({ campanha }) {
     setRascunho(null);
     setRascunhoRegiao([]);
     setTransicao(comoEntra);
+    setVeioDe(null);
     setBusca(sessaoSel ? { sessao: sessaoSel, mapa: String(id) } : { mapa: String(id) });
     if (avisar && campanha.papel === 'mestre') api.focarMapa(campanha.id, id, comoEntra).catch(() => {});
   }
@@ -594,7 +596,7 @@ export default function Mapas({ campanha }) {
     const { tipo, id } = pino.link ?? {};
     if (tipo === 'mapa') {
       const m = visiveis.find((x) => x.id === id);
-      return m && { rotulo: `Entrar em ${m.nome}`, abrir: () => irPara(m.id) };
+      return m && { rotulo: `Entrar em ${m.nome}`, abrir: () => { irPara(m.id); if (atual) setVeioDe({ para: m.id, de: atual.id }); } };
     }
     if (tipo === 'arquivo') {
       const a = catalogo.arquivos.find((x) => x.id === id);
@@ -1160,6 +1162,14 @@ export default function Mapas({ campanha }) {
     </button>
   );
 
+  // Chegou por um pino de outro mapa: dá para voltar para onde estava (o destino é o mapa principal, sem hierarquia)
+  const origem = veioDe && veioDe.para === atual?.id && !mapaDeFora ? visiveis.find((m) => m.id === veioDe.de) : null;
+  const botaoVoltar = origem && (
+    <button type="button" onClick={() => voltarPara(origem)} title={`Voltar para ${origem.nome}`}>
+      ← Voltar para {origem.nome}
+    </button>
+  );
+
   // Planta ↔ Primeira pessoa: o mestre troca e a tela dos jogadores troca junto
   const botaoVista = mestre && atual?.dados.temPov && (
     <button
@@ -1364,7 +1374,7 @@ export default function Mapas({ campanha }) {
                 pergaminho={false}
                 mestre={mestre}
                 ferramenta="mover"
-                barra={<>{botaoSair}{botaoVista}</>}
+                barra={<>{botaoSair}{botaoVoltar}{botaoVista}</>}
                 selecionado={null}
                 onSelecionar={() => {}}
                 onClicarMapa={() => {}}
@@ -1390,7 +1400,7 @@ export default function Mapas({ campanha }) {
               notas={notas}
               escala={atual.dados.escala}
               onMedirEscala={(px) => setJanela({ modo: 'escala', px })}
-              barra={<>{botaoSair}{botaoVista}{botaoRegua}</>}
+              barra={<>{botaoSair}{botaoVoltar}{botaoVista}{botaoRegua}</>}
               rascunhoRota={rascunho}
               regioes={atual.dados.regioes}
               rascunhoRegiao={ferramenta === 'comodo' ? rascunhoRegiao : null}

@@ -138,6 +138,12 @@ export const api = {
   // Na arena: quem está na luta vem com os números do combate (o jogador não recebe a ficha toda dos outros)
   listarFichasDaLuta: async (campanhaId) => (await requisicao(`/campanhas/${campanhaId}/fichas?combate=1`)).map(comFoto),
   buscarFicha: async (id) => comFoto(await requisicao(`/fichas/${id}`)),
+  // Entregar um agente do mestre a um jogador: o mestre convida, o jogador aceita ou recusa
+  convidarAgente: async (id, usuarioId) => comFoto(await requisicao(`/fichas/${id}/convite`, { method: 'POST', body: { usuarioId } })),
+  cancelarConvite: async (id) => comFoto(await requisicao(`/fichas/${id}/convite`, { method: 'DELETE' })),
+  convitesDeAgente: async (campanhaId) => (await requisicao(`/campanhas/${campanhaId}/convites-ficha`)).map(comFoto),
+  aceitarConvite: async (id) => comFoto(await requisicao(`/fichas/${id}/convite/aceitar`, { method: 'POST', body: {} })),
+  recusarConvite: (id) => requisicao(`/fichas/${id}/convite/recusar`, { method: 'POST', body: {} }),
   // Uma ficha como a arena vê (para recarregar só a que mudou, em vez da lista inteira)
   buscarFichaDaLuta: async (id) => comFoto(await requisicao(`/fichas/${id}?combate=1`)),
   criarFicha: async (campanhaId, ficha) =>
