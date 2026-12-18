@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import Controle from './controle/Controle';
 import { Confirmacoes } from './components/Confirmar/Confirmar';
 import LimiteDeErro from './components/LimiteDeErro/LimiteDeErro';
+import FitaAmbiente from './components/FitaAmbiente/FitaAmbiente';
 
 // Cada página vira um arquivo separado: o menu inicial não baixa a campanha/ficha, e vice-versa
 const MenuCampanhas = lazy(() => import('./pages/MenuCampanhas/MenuCampanhas'));
@@ -16,6 +17,8 @@ export default function App() {
       <LimiteDeErro silencioso><Controle /></LimiteDeErro>
       {/* Confirmações e avisos no padrão do site (no lugar do confirm/alert do navegador) */}
       <LimiteDeErro silencioso><Confirmacoes /></LimiteDeErro>
+      {/* Música ambiente do site: fita fixa na lateral, desde a escolha da campanha */}
+      <LimiteDeErro silencioso><FitaAmbiente /></LimiteDeErro>
       {/* Última rede: sem isto, um erro fora das seções deixava a tela preta */}
       <LimiteDeErro reiniciarEm={pathname}>
       <Routes>

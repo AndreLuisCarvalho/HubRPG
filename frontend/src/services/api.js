@@ -278,6 +278,8 @@ export const api = {
     requisicao(`/campanhas/${campanhaId}/roteiro`, { method: 'PUT', body: { dados } }),
 
   // Música ambiente (YouTube): o mestre recebe { lista, atual }; o jogador só { atual }
+  ambiente: () => requisicao('/ambiente'),
+  salvarAmbiente: (corpo) => requisicao('/ambiente', { method: 'PUT', body: corpo }),
   musica: (campanhaId) => requisicao(`/campanhas/${campanhaId}/musica`),
   salvarMusica: (campanhaId, corpo) => requisicao(`/campanhas/${campanhaId}/musica`, { method: 'PUT', body: corpo }),
   // Presença: "estou aqui" (aba na tela) e "fiquei em segundo plano e passou o tempo" (o servidor confere e pausa)
