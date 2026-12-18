@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { bancoPronto, db } from './db.js';
-import { assinaturaDaCapa, assinaturaDaFoto, exigirCampanha, exigirLogin, identificar, rotasDeLogin } from './auth.js';
+import { assinaturaDaCapa, assinaturaDaFoto, assinaturaDoPino, exigirCampanha, exigirLogin, identificar, rotasDeLogin } from './auth.js';
 import campanhasRouter from './routes/campanhas.js';
 import { criarRotasDeItens } from './routes/itensDaCampanha.js';
 import fichasRouter from './routes/fichas.js';
@@ -73,6 +73,20 @@ app.get('/api/fotos/:id', async (req, res) => {
   }
   const linha = await db.get('SELECT imagem, imagem_versao FROM fichas WHERE id = ?', id);
   if (linha?.imagem_versao !== versao) return res.status(404).end();
+  enviarImagem(res, linha.imagem);
+});
+
+// A imagem de um pino do mapa, mostrada para todos (/api/pinos/<mapa>/<pino>?v=…&a=…): mesmo esquema
+app.get('/api/pinos/:mapaId/:pinoId', async (req, res) => {
+  const mapaId = Number(req.params.mapaId);
+  const { pinoId } = req.params;
+  const versao = String(req.query.v ?? '');
+  if (!Number.isInteger(mapaId) || !/^\w{1,40}$/.test(pinoId) || !/^\w{1,40}$/.test(versao)
+    || assinaturaDoPino(mapaId, pinoId, versao) !== String(req.query.a ?? '')) {
+    return res.status(404).end();
+  }
+  const linha = await db.get('SELECT imagem, versao FROM pino_imagens WHERE mapa_id = ? AND pino_id = ?', mapaId, pinoId);
+  if (!linha?.imagem || linha.versao !== versao) return res.status(404).end();
   enviarImagem(res, linha.imagem);
 });
 

@@ -18,7 +18,7 @@ export default function ImagemParaTodos({ campanha, children }) {
 
   const buscar = useCallback(() => {
     api.vitrine(campanha.id)
-      .then((v) => setVitrine(v.fichaId ? v : null))
+      .then((v) => setVitrine(v.imagem ? v : null))
       .catch(() => {});
   }, [campanha.id]);
 
@@ -44,7 +44,12 @@ export default function ImagemParaTodos({ campanha, children }) {
       setVitrine({ fichaId: id, nome, imagem });
       api.mostrarParaTodos(campanha.id, id).catch(() => {});
     },
-  }), [mestre, campanha.id]);
+    // A imagem de um pino do mapa (já guardada no servidor): o servidor devolve o link na busca
+    mostrarPino: async (mapaId, pinoId) => {
+      await api.mostrarPinoParaTodos(campanha.id, mapaId, pinoId);
+      buscar();
+    },
+  }), [mestre, campanha.id, buscar]);
 
   function fechar() {
     if (mestre && vitrine) api.mostrarParaTodos(campanha.id, null).catch(() => {});
@@ -64,7 +69,7 @@ export default function ImagemParaTodos({ campanha, children }) {
         {vitrine && (
           <div className={styles.palco}>
             <small className={styles.quem}>{mestre ? 'Mostrando para todos' : 'O mestre está mostrando'}</small>
-            <FotoComClipe imagem={vitrine.imagem} nome={vitrine.nome} />
+            <FotoComClipe imagem={vitrine.imagem} nome={vitrine.nome} paisagem={Boolean(vitrine.pino)} />
             <button type="button" className={styles.fechar} onClick={fechar}>
               {mestre ? 'Fechar para todos' : 'Fechar'}
             </button>

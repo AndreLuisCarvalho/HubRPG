@@ -34,6 +34,18 @@
   }
 }
 
+// Imagem de um lugar (primeira pessoa): mantém a proporção, grande, sem o recorte quadrado
+.paisagem {
+  width: min(92vw, 1100px);
+
+  img {
+    aspect-ratio: auto;
+    max-height: 68vh;
+    object-fit: contain;
+    filter: none;
+  }
+}
+
 // O clipe de metal prendendo a foto no papel (duas voltas de arame)
 .clipe {
   position: absolute;

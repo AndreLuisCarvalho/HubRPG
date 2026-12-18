@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { createHttpClient } from '@ably/pubsub-server';
 import { db } from './db.js';
-import { assinaturaDaFoto } from './auth.js';
+import { assinaturaDaFoto, assinaturaDoPino } from './auth.js';
 
 /*
  * Tempo real com o Ably (ably.com).
@@ -174,17 +174,40 @@ rotasTempoReal.get('/campanhas/:campanhaId/som', async (req, res) => {
 rotasTempoReal.put('/campanhas/:campanhaId/vitrine', async (req, res) => {
   if (req.papel !== 'mestre') return res.status(403).json({ erro: 'Só o mestre mostra para todos' });
   const fichaId = Number(req.body?.fichaId) || null;
+  // ...ou a imagem de um pino do mapa: { mapaId, pinoId }
+  const mapaId = Number(req.body?.mapaId) || null;
+  const pinoId = typeof req.body?.pinoId === 'string' && /^\w{1,40}$/.test(req.body.pinoId) ? req.body.pinoId : null;
   if (fichaId) {
     const ficha = await db.get("SELECT id FROM fichas WHERE id = ? AND campanha_id = ? AND imagem <> ''", fichaId, req.campanhaId);
     if (!ficha) return res.status(400).json({ erro: 'Essa ficha não tem foto' });
   }
-  await db.run('UPDATE campanhas SET vitrine_ficha = ? WHERE id = ?', fichaId, req.campanhaId);
-  await publicar(req.campanhaId, { tabela: 'vitrine', id: fichaId, acao: fichaId ? 'mostrar' : 'fechar', origem: req.get('x-origem') ?? null });
+  if (!fichaId && mapaId && pinoId) {
+    const pino = await db.get(
+      "SELECT p.pino_id FROM pino_imagens p JOIN mapas m ON m.id = p.mapa_id WHERE p.mapa_id = ? AND p.pino_id = ? AND m.campanha_id = ? AND p.imagem <> ''",
+      mapaId, pinoId, req.campanhaId,
+    );
+    if (!pino) return res.status(400).json({ erro: 'Esse pino não tem imagem' });
+  }
+  const vitrinePino = !fichaId && mapaId && pinoId ? `${mapaId}:${pinoId}` : null;
+  await db.run('UPDATE campanhas SET vitrine_ficha = ?, vitrine_pino = ? WHERE id = ?', fichaId, vitrinePino, req.campanhaId);
+  const abre = Boolean(fichaId || vitrinePino);
+  await publicar(req.campanhaId, { tabela: 'vitrine', id: fichaId, acao: abre ? 'mostrar' : 'fechar', origem: req.get('x-origem') ?? null });
   res.status(204).end();
 });
 
 rotasTempoReal.get('/campanhas/:campanhaId/vitrine', async (req, res) => {
-  const c = await db.get('SELECT vitrine_ficha FROM campanhas WHERE id = ?', req.campanhaId);
+  const c = await db.get('SELECT vitrine_ficha, vitrine_pino FROM campanhas WHERE id = ?', req.campanhaId);
+  if (!c?.vitrine_ficha && c?.vitrine_pino) {
+    const [mapaId, pinoId] = c.vitrine_pino.split(':');
+    const linha = await db.get(
+      "SELECT p.versao, m.dados FROM pino_imagens p JOIN mapas m ON m.id = p.mapa_id WHERE p.mapa_id = ? AND p.pino_id = ? AND m.campanha_id = ? AND p.imagem <> ''",
+      Number(mapaId), pinoId, req.campanhaId,
+    );
+    if (!linha) return res.json({ fichaId: null });
+    const nome = (lerDados(linha.dados).pinos ?? []).find((p) => p.id === pinoId)?.nome ?? '';
+    const imagem = `/api/pinos/${mapaId}/${pinoId}?v=${linha.versao}&a=${assinaturaDoPino(Number(mapaId), pinoId, linha.versao)}`;
+    return res.json({ fichaId: null, pino: true, nome, imagem });
+  }
   const ficha = c?.vitrine_ficha && await db.get(
     "SELECT id, nome, imagem_versao FROM fichas WHERE id = ? AND campanha_id = ? AND imagem <> ''",
     c.vitrine_ficha, req.campanhaId,

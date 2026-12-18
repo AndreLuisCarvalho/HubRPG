@@ -160,6 +160,40 @@ router.put('/mapas/:id/pov', soMestre, async (req, res) => {
 });
 
 /*
+ * Imagem de um pino (a vista do lugar, em primeira pessoa): uma por pino, só o mestre vê e troca.
+ * Os jogadores a recebem só quando o mestre a mostra para todos (PUT /campanhas/:id/vitrine).
+ * dados.pinos[].temImagem avisa a tela do mestre que o pino tem uma.
+ */
+const ID_PINO = /^\w{1,40}$/;
+
+router.get('/mapas/:id/pinos/:pinoId/imagem', soMestre, async (req, res) => {
+  if (!ID_PINO.test(req.params.pinoId)) return res.status(404).json({ erro: 'Pino não encontrado' });
+  const linha = await db.get('SELECT imagem FROM pino_imagens WHERE mapa_id = ? AND pino_id = ?', Number(req.params.id), req.params.pinoId);
+  res.json({ imagem: linha?.imagem ?? '' });
+});
+
+router.put('/mapas/:id/pinos/:pinoId/imagem', soMestre, async (req, res) => {
+  const mapa = await buscar(req.params.id);
+  if (!mapa || !ID_PINO.test(req.params.pinoId)) return res.status(404).json({ erro: 'Mapa não encontrado' });
+  const { imagem } = req.body ?? {};
+  if (typeof imagem !== 'string' || (imagem && !ehImagemSegura(imagem))) return res.status(400).json({ erro: `${ERRO_IMAGEM} (ou "" para tirar)` });
+  if (!imagem) {
+    await db.run('DELETE FROM pino_imagens WHERE mapa_id = ? AND pino_id = ?', mapa.id, req.params.pinoId);
+    // Se era a imagem que estava na tela de todos, fecha
+    const fechou = await db.run('UPDATE campanhas SET vitrine_pino = NULL WHERE id = ? AND vitrine_pino = ?', mapa.campanha_id, `${mapa.id}:${req.params.pinoId}`);
+    if (fechou.changes) await publicar(mapa.campanha_id, { tabela: 'vitrine', id: null, acao: 'fechar', origem: req.get('x-origem') ?? null });
+    return res.json({ imagem: '' });
+  }
+  const versao = Date.now().toString(36);
+  await db.run(
+    `INSERT INTO pino_imagens (mapa_id, pino_id, imagem, versao) VALUES (?, ?, ?, ?)
+     ON CONFLICT (mapa_id, pino_id) DO UPDATE SET imagem = excluded.imagem, versao = excluded.versao`,
+    mapa.id, req.params.pinoId, imagem, versao,
+  );
+  res.json({ imagem: 'ok' });
+});
+
+/*
  * Mover um token (agente) no mapa. O mestre move qualquer um; o jogador só o do PRÓPRIO agente,
  * e só se o mestre liberou neste mapa (dados.jogadoresMovem). Só o x/y do token muda.
  */

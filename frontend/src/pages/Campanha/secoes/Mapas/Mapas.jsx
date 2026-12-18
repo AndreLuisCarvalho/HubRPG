@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Modal from '../../../../components/Modal/Modal';
+import { useVitrine } from '../../../../components/EscolherFoto/vitrine';
 import { api } from '../../../../services/api';
 import { useAoMudar } from '../../../../services/tempoReal';
 import { useConta } from '../../../../conta/conta';
@@ -93,7 +94,8 @@ export default function Mapas({ campanha }) {
   const [formaComodo, setFormaComodo] = useState('retangulo');   // cômodo novo: 'retangulo' | 'livre'
   // Como o mapa entrou: { tipo: 'entrar' } (de um cômodo) ou { tipo: 'sair', foco: pontos do cômodo }
   const [transicao, setTransicao] = useState(null);
-  const [veioDe, setVeioDe] = useState(null);   // { para, de }: chegou em "para" por um pino de "de" (botão Voltar)
+  const vitrine = useVitrine();   // "Mostrar para todos" (imagem do pino)
+  const [veioDe, setVeioDe] = useState(null);  // { para, de }: chegou em "para" por um pino de "de" (botão Voltar)
   const [selecionado, setSelecionado] = useState(null);
   const [janela, setJanela] = useState(null);   // { modo: 'mapa' | 'pino' | 'rota', ... }
   const mestre = visao === 'mestre';
@@ -347,8 +349,12 @@ export default function Mapas({ campanha }) {
     api.atualizarMapa(mapa.id, { nome: mapa.nome, nevoa: mascara }).catch((e) => setErro(`Não foi possível salvar a névoa: ${e.message}`));
   }
 
-  function salvarPino(pino) {
+  // imagem: undefined = não mexeu · '' = tirou · dataURL = nova (fica à parte do "dados" do mapa)
+  function salvarPino(pino, imagem) {
     mudar('pinos', (ps) => trocarNaLista(ps, 'id', pino));
+    if (imagem !== undefined) {
+      api.salvarImagemDoPino(atual.id, pino.id, imagem).catch((e) => setErro(`Não foi possível salvar a imagem do pino: ${e.message}`));
+    }
     setJanela(null);
     setSelecionado({ tipo: 'pino', id: pino.id });
   }
@@ -356,6 +362,7 @@ export default function Mapas({ campanha }) {
   async function apagarPino(pino) {
     if (!(await confirmar({ titulo: 'Apagar o pino?', texto: `“${pino.nome || 'sem nome'}” sai do mapa.`, confirmar: 'Apagar', perigo: true }))) return;
     mudar('pinos', (ps) => ps.filter((p) => p.id !== pino.id));
+    if (pino.temImagem) api.salvarImagemDoPino(atual.id, pino.id, '').catch(() => {});
     setSelecionado(null);
   }
 
@@ -713,6 +720,7 @@ export default function Mapas({ campanha }) {
           onEditar={() => setJanela({ modo: 'pino', pino })}
           onAlternarOculto={() => mudar('pinos', (ps) => ps.map((p) => (p.id === pino.id ? { ...p, oculto: !p.oculto } : p)))}
           onApagar={() => apagarPino(pino)}
+          onMostrarImagem={vitrine?.mostrarPino ? () => { setSelecionado(null); vitrine.mostrarPino(atual.id, pino.id).catch((e) => setErro(e.message)); } : undefined}
         />
       );
     }
@@ -1454,7 +1462,7 @@ export default function Mapas({ campanha }) {
         }[janela?.modo]}
       >
         {janela?.modo === 'pino' && (
-          <FormPino key={janela.pino.id} inicial={janela.pino} destinos={destinos} onSalvar={salvarPino} onCancelar={() => setJanela(null)} />
+          <FormPino key={janela.pino.id} inicial={janela.pino} mapaId={atual.id} destinos={destinos} onSalvar={salvarPino} onCancelar={() => setJanela(null)} />
         )}
         {janela?.modo === 'rota' && (
           <FormRota

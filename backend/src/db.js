@@ -345,6 +345,16 @@ async function iniciar() {
   await adicionarColuna('campanhas', 'som_loop', 'INTEGER NOT NULL DEFAULT 0');   // 1 = repete até o mestre parar
   // A ficha cuja imagem o mestre está mostrando na tela de todos (null = nenhuma)
   await adicionarColuna('campanhas', 'vitrine_ficha', 'INTEGER');
+  // ...ou a imagem de um pino do mapa ("mapaId:pinoId"; null = nenhuma)
+  await adicionarColuna('campanhas', 'vitrine_pino', 'TEXT');
+  // Imagem de um pino do mapa (primeira pessoa do lugar): fora do "dados" do mapa, que é lista leve
+  await db.run(`CREATE TABLE IF NOT EXISTS pino_imagens (
+    mapa_id INTEGER NOT NULL REFERENCES mapas(id) ON DELETE CASCADE,
+    pino_id TEXT NOT NULL,
+    imagem  TEXT NOT NULL DEFAULT '',
+    versao  TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (mapa_id, pino_id)
+  )`);
   // Sobrevivendo ao Horror: regras de medo ligadas pelo mestre (1) no lugar de Insanidade & Loucura
   await adicionarColuna('campanhas', 'regras_medo', 'INTEGER NOT NULL DEFAULT 0');
   // Kits de dados da CONTA ({ kits, ativo, kit }): valem em todas as campanhas; os agentes da conta

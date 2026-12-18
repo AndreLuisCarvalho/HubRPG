@@ -38,6 +38,8 @@ const assinar = (corpo) => createHmac('sha256', segredo()).update(corpo).digest(
  * (do segredo do servidor) impede adivinhar o link da foto de outra ficha.
  */
 export const assinaturaDaFoto = (id, versao) => assinar(`foto:${id}:${versao}`).slice(0, 22);
+// A imagem de um pino do mapa: /api/pinos/<mapa>/<pino>?v=…&a=…
+export const assinaturaDoPino = (mapaId, pinoId, versao) => assinar(`pino:${mapaId}:${pinoId}:${versao}`).slice(0, 22);
 // O mesmo para o banner e o fundo do menu de uma campanha: /api/capas/3/fundo?v=…&a=…
 export const assinaturaDaCapa = (id, qual, versao) => assinar(`capa:${qual}:${id}:${versao}`).slice(0, 22);
 
