@@ -214,6 +214,10 @@ export const api = {
   // Imagem em primeira pessoa (POV) do local: vem e vai à parte ('' = sem POV)
   povDoMapa: async (id) => (await requisicao(`/mapas/${id}/pov`)).pov ?? '',
   salvarPov: async (id, pov) => lerItem(await requisicao(`/mapas/${id}/pov`, { method: 'PUT', body: { pov } })),
+  // Imagem de um pino (só o mestre): vem e vai à parte ('' = sem imagem)
+  imagemDoPino: async (mapaId, pinoId) => (await requisicao(`/mapas/${mapaId}/pinos/${pinoId}/imagem`)).imagem ?? '',
+  salvarImagemDoPino: (mapaId, pinoId, imagem) => requisicao(`/mapas/${mapaId}/pinos/${pinoId}/imagem`, { method: 'PUT', body: { imagem } }),
+  mostrarPinoParaTodos: (campanhaId, mapaId, pinoId) => requisicao(`/campanhas/${campanhaId}/vitrine`, { method: 'PUT', body: { mapaId, pinoId } }),
   // Onde o mestre está no mapa (os jogadores seguem): { mapaId }
   focoDoMapa: (campanhaId) => requisicao(`/campanhas/${campanhaId}/foco-mapa`),
   focarMapa: (campanhaId, mapaId, como = null) =>

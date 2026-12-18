@@ -7,7 +7,7 @@ import styles from './Mapas.module.scss';
  * O mestre ainda tem editar, ocultar/mostrar e apagar.
  * link: { rotulo, abrir } já resolvido pela página (ou null)
  */
-export default function CartaoPino({ pino, link, mestre, onEditar, onAlternarOculto, onApagar, onFechar }) {
+export default function CartaoPino({ pino, link, mestre, onEditar, onAlternarOculto, onApagar, onFechar, onMostrarImagem }) {
   const tipo = TIPOS_PINO[pino.tipo] ?? TIPOS_PINO.lugar;
 
   return (
@@ -25,6 +25,10 @@ export default function CartaoPino({ pino, link, mestre, onEditar, onAlternarOcu
 
       {link && (
         <button type="button" className={styles.linkPino} onClick={link.abrir}>{link.rotulo} →</button>
+      )}
+
+      {mestre && pino.temImagem && onMostrarImagem && (
+        <button type="button" className={styles.linkPino} onClick={onMostrarImagem}>Mostrar imagem para todos</button>
       )}
 
       {mestre && (
