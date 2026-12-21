@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "atualizar": "node scripts/atualizar.js",
     "test": "node --test --test-force-exit \"test/*.test.js\"",
     "dev": "node --env-file-if-exists=.env --watch src/server.js"
   },
