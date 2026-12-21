@@ -577,29 +577,35 @@ cd backend && npm test                       # testes da API, num banco temporá
 Para levar dados do PC para o site no ar: `node scripts/copiarParaNuvem.js <url-da-api> <chave>`
 (dentro de `backend/`). Pode rodar de novo sem duplicar.
 
-### Servidor em São Paulo (Fly.io)
+### Servidor em São Paulo (AWS Lightsail)
 
-A API também roda como servidor sempre ligado no Fly.io (região `gru`), com o banco SQLite num disco
-da própria máquina. Motivo: na Vercel a função roda em Washington e cada chamada paga ~200 ms de ida e
-volta, mais ~1 s na primeira chamada depois de parada (função e conexão com o banco acordando). No Fly
-não há função para acordar, e o banco fica ao lado do servidor.
+A API também roda como servidor sempre ligado no AWS Lightsail (região `sa-east-1`, plano de 2 GB), com o
+banco SQLite num disco da própria máquina. Motivo: na Vercel a função roda em Washington e cada chamada
+paga ~200 ms de ida e volta, mais ~1 s na primeira chamada depois de parada. No servidor não há função
+para acordar, e o banco fica ao lado da API. O site (parte visual) continua na Vercel.
+(O Fly.io foi descartado: a região de São Paulo deles está sendo encerrada em 2027.)
 
-- Arquivos (em `backend/`): `Dockerfile`, `fly.toml`, `entrada.sh`, `.dockerignore`.
-- Uma máquina só, que nunca para (`fly.toml`). Duas máquinas teriam dois bancos diferentes.
-- O banco é `/data/hubrpg.sqlite` (`TURSO_DATABASE_URL=file:/data/hubrpg.sqlite`, já no `Dockerfile`).
-  O Fly guarda cópias diárias do disco por 14 dias (`snapshot_retention`); o backup do Drive continua valendo.
-- `GET /api/saude` responde sem login (teste de saúde do Fly).
-- `FLY_APP_NAME` (definido pelo Fly) conta como "na nuvem": exige `SESSAO_SEGREDO` e liga o HSTS.
-- Segredos (`fly secrets set`): `SESSAO_SEGREDO` (o MESMO da Vercel, senão todos saem da conta e os
-  links assinados de fotos e capas deixam de valer), `DONO_EMAIL`, `GOOGLE_CLIENT_ID`, `ABLY_KEY`,
-  `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET`, `LIMITE_CONTAS` (e `LIMITE_BANCO_MB`, se usar).
-- Publicar: `npm run atualizar` (dentro de `backend/`). Recusa se houver sessão ao vivo; `-- --forcar` ignora.
-- Copiar o banco do Turso: `scripts/baixarDoTurso.js` roda na máquina (`fly ssh console -C "node scripts/baixarDoTurso.js"`)
-  com `TURSO_ORIGEM_URL` e `TURSO_ORIGEM_TOKEN` como segredos temporários. Escreve `/data/hubrpg.sqlite.novo`;
-  na próxima reinicialização `entrada.sh` põe esse arquivo no lugar do banco (o antigo fica como `.anterior`).
+- Arquivos (em `backend/`): `Dockerfile`, `docker-compose.yml` (API + Caddy), `servidor/Caddyfile`,
+  `servidor/preparar.sh`, `entrada.sh`, `.env.exemplo`, `.dockerignore`.
+- Uma máquina só. Duas teriam dois bancos diferentes. O Caddy cuida do HTTPS (certificado grátis e renovação
+  automática) no endereço `SITE_HOST`, ex.: `15-229-1-2.sslip.io` (IP fixo com traços).
+- O banco é `dados/hubrpg.sqlite` no servidor (dentro do contêiner, `/data/hubrpg.sqlite`).
+- `GET /api/saude` responde sem login (teste de saúde do Docker).
+- `HUBRPG_SERVIDOR=1` (definido no `docker-compose.yml`) conta como "na nuvem": exige `SESSAO_SEGREDO` e liga o HSTS.
+- Segredos: arquivo `.env` na pasta do servidor, criado a partir do `.env.exemplo`. `SESSAO_SEGREDO` tem de ser
+  o MESMO da Vercel, senão todos saem da conta e os links assinados de fotos e capas deixam de valer.
+- Primeira vez no servidor: `sh preparar.sh` (Docker, swap de 1 GB, atualizações de segurança automáticas).
+- Publicar: no PC, com `SERVIDOR_SSH=ubuntu@IP` (e `CHAVE_SSH` se usar a chave baixada), `npm run atualizar`
+  (dentro de `backend/`). Recusa se houver sessão ao vivo; `-- --forcar` ignora. Envia a pasta por `tar` + `ssh`
+  e roda `docker compose up -d --build`; `.env` e `dados` do servidor não são tocados.
+- Copiar o banco do Turso: com `TURSO_ORIGEM_URL` e `TURSO_ORIGEM_TOKEN` no `.env` (temporários),
+  `docker compose run --rm api node scripts/baixarDoTurso.js` escreve `dados/hubrpg.sqlite.novo`; na próxima
+  reinicialização `entrada.sh` põe esse arquivo no lugar do banco (o antigo fica como `.anterior`).
   O Turso só é lido, nunca alterado.
+- Cópia diária: `docker compose exec -T api node scripts/copiaDiaria.js` (cron do servidor) guarda as últimas 7 em
+  `dados/copias/`. Fica no mesmo disco: serve para desfazer um erro, não para perder o disco; para isso há o backup do Drive.
 - A troca do site é a última etapa: o destino do `/api` em `frontend/vercel.json` passa do endereço da
-  Vercel para o do Fly. Voltar atrás é devolver o endereço antigo (o Turso continua intacto).
+  Vercel para `https://SITE_HOST`. Voltar atrás é devolver o endereço antigo (o Turso continua intacto).
 
 ---
 

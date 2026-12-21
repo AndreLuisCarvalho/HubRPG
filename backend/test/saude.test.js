@@ -1,4 +1,4 @@
-// /api/saude: teste de saúde do Fly e chamada leve de "acordar" do site (sem login)
+// /api/saude: teste de saúde do servidor e chamada leve de "acordar" do site (sem login)
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { subirApi } from './apoio.js';

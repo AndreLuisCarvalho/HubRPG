@@ -1,0 +1,5 @@
+# O Caddy pega e renova sozinho o certificado HTTPS do endereço em SITE_HOST (ex.: 15-229-1-2.sslip.io)
+{$SITE_HOST} {
+	encode zstd gzip
+	reverse_proxy api:8080
+}

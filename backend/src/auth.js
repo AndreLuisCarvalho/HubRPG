@@ -16,8 +16,8 @@ import { limparTentativas, MUITAS_TENTATIVAS, passouDoLimite } from './limite.js
  *   endereços diferentes na Vercel, sem depender de cookie).
  */
 
-// Na Vercel ou no Fly.io (o Fly define FLY_APP_NAME): sem o segredo configurado, o servidor não sobe
-const NA_NUVEM = Boolean(process.env.VERCEL || process.env.FLY_APP_NAME);
+// Na Vercel ou no servidor próprio (o docker-compose define HUBRPG_SERVIDOR=1): sem o segredo configurado, o servidor não sobe
+const NA_NUVEM = Boolean(process.env.VERCEL || process.env.HUBRPG_SERVIDOR);
 const DIA = 24 * 60 * 60 * 1000;
 const DURACAO = 7 * DIA;   // o token vale 7 dias…
 const RENOVAR = 6 * DIA;   // …e quem usa o site ganha um novo por dia (vai no cabeçalho X-Token-Novo)
@@ -26,7 +26,7 @@ const LIMITE_CONTAS = Number(process.env.LIMITE_CONTAS) || 10;
 
 function segredo() {
   if (process.env.SESSAO_SEGREDO) return process.env.SESSAO_SEGREDO;
-  if (NA_NUVEM) throw new Error('SESSAO_SEGREDO não configurado (Vercel ou Fly)');
+  if (NA_NUVEM) throw new Error('SESSAO_SEGREDO não configurado (Vercel ou servidor próprio)');
   return 'hubrpg-segredo-so-para-o-pc';
 }
 

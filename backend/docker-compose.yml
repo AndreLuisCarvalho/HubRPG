@@ -1,0 +1,39 @@
+# Servidor da API no Lightsail (São Paulo): a API + o Caddy (HTTPS automático).
+# Passo a passo em docs/ARQUITETURA.md ("Servidor em São Paulo (AWS Lightsail)").
+# Os segredos ficam no arquivo .env ao lado deste (veja .env.exemplo); ele nunca vai para o Git.
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HUBRPG_SERVIDOR: "1"
+      PORT: "8080"
+    volumes:
+      # O banco SQLite mora aqui, na pasta "dados" do servidor. UMA máquina só.
+      - ./dados:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8080/api/saude').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_HOST: ${SITE_HOST}
+    volumes:
+      - ./servidor/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_dados:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_dados:
+  caddy_config:
