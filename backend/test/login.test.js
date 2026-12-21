@@ -35,6 +35,17 @@ describe('medida de tempo', () => {
   });
 });
 
+describe('preflight', () => {
+  it('o navegador pode guardar a verificação por 2 horas', async () => {
+    const r = await fetch(`${t.url}/api/campanhas`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://site.exemplo', 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization' },
+    });
+    assert.equal(r.status, 204);
+    assert.equal(r.headers.get('access-control-max-age'), '7200');
+  });
+});
+
 describe('sessão', () => {
   it('sem token ou com token adulterado: 401', async () => {
     assert.equal((await eu()).status, 401);

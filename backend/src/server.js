@@ -53,7 +53,8 @@ app.use((req, res, next) => {
 
 // Na Vercel, ORIGEM_SITE é o endereço do site (ex.: https://hubrpg.vercel.app). No PC, libera tudo.
 // X-Token-Novo: o token renovado (ou o novo, depois de trocar a senha) que o site guarda no lugar do antigo
-app.use(cors({ origin: process.env.ORIGEM_SITE ?? true, exposedHeaders: ['X-Token-Novo'] }));
+// maxAge: o navegador guarda a verificação (preflight) por até 2 h; sem isto ele repete a cada 5 s e cada chamada paga uma ida e volta a mais
+app.use(cors({ origin: process.env.ORIGEM_SITE ?? true, exposedHeaders: ['X-Token-Novo'], maxAge: 7200 }));
 // A ficha leva a foto (~30 KB), um arquivo pode levar um PDF pequeno (até 2 MB, ~2,7 MB em texto)
 // e o fundo da campanha um GIF (até 3 MB, ~4,2 MB em texto). A Vercel aceita até 4,5 MB por requisição.
 app.use(express.json({ limit: '4.4mb' }));
