@@ -1,0 +1,35 @@
+# API do HubRPG no Fly.io, em São Paulo. Passo a passo em docs/ARQUITETURA.md (seção "Servidor em São Paulo").
+# Os nomes de app são únicos no Fly: se "hubrpg-api-sp" estiver ocupado, troque aqui.
+app = "hubrpg-api-sp"
+primary_region = "gru"
+
+[build]
+
+[env]
+  PORT = "8080"
+  # O site (o Fly só recebe pedidos repassados pela Vercel; isto vale se alguém chamar a API direto)
+  ORIGEM_SITE = "https://hub-rpg-sable.vercel.app"
+
+# O banco SQLite mora neste disco. UMA máquina só: dois bancos em máquinas diferentes divergiriam.
+[[mounts]]
+  source = "dados"
+  destination = "/data"
+  snapshot_retention = 14
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/saude"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

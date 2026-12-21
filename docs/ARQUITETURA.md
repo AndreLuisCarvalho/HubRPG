@@ -577,6 +577,30 @@ cd backend && npm test                       # testes da API, num banco temporá
 Para levar dados do PC para o site no ar: `node scripts/copiarParaNuvem.js <url-da-api> <chave>`
 (dentro de `backend/`). Pode rodar de novo sem duplicar.
 
+### Servidor em São Paulo (Fly.io)
+
+A API também roda como servidor sempre ligado no Fly.io (região `gru`), com o banco SQLite num disco
+da própria máquina. Motivo: na Vercel a função roda em Washington e cada chamada paga ~200 ms de ida e
+volta, mais ~1 s na primeira chamada depois de parada (função e conexão com o banco acordando). No Fly
+não há função para acordar, e o banco fica ao lado do servidor.
+
+- Arquivos (em `backend/`): `Dockerfile`, `fly.toml`, `entrada.sh`, `.dockerignore`.
+- Uma máquina só, que nunca para (`fly.toml`). Duas máquinas teriam dois bancos diferentes.
+- O banco é `/data/hubrpg.sqlite` (`TURSO_DATABASE_URL=file:/data/hubrpg.sqlite`, já no `Dockerfile`).
+  O Fly guarda cópias diárias do disco por 14 dias (`snapshot_retention`); o backup do Drive continua valendo.
+- `GET /api/saude` responde sem login (teste de saúde do Fly).
+- `FLY_APP_NAME` (definido pelo Fly) conta como "na nuvem": exige `SESSAO_SEGREDO` e liga o HSTS.
+- Segredos (`fly secrets set`): `SESSAO_SEGREDO` (o MESMO da Vercel, senão todos saem da conta e os
+  links assinados de fotos e capas deixam de valer), `DONO_EMAIL`, `GOOGLE_CLIENT_ID`, `ABLY_KEY`,
+  `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET`, `LIMITE_CONTAS` (e `LIMITE_BANCO_MB`, se usar).
+- Publicar: `npm run atualizar` (dentro de `backend/`). Recusa se houver sessão ao vivo; `-- --forcar` ignora.
+- Copiar o banco do Turso: `scripts/baixarDoTurso.js` roda na máquina (`fly ssh console -C "node scripts/baixarDoTurso.js"`)
+  com `TURSO_ORIGEM_URL` e `TURSO_ORIGEM_TOKEN` como segredos temporários. Escreve `/data/hubrpg.sqlite.novo`;
+  na próxima reinicialização `entrada.sh` põe esse arquivo no lugar do banco (o antigo fica como `.anterior`).
+  O Turso só é lido, nunca alterado.
+- A troca do site é a última etapa: o destino do `/api` em `frontend/vercel.json` passa do endereço da
+  Vercel para o do Fly. Voltar atrás é devolver o endereço antigo (o Turso continua intacto).
+
 ---
 
 ## 13. Glossário

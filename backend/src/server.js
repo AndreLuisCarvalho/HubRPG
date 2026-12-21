@@ -46,7 +46,7 @@ app.use((req, res, next) => {
     'Referrer-Policy': 'no-referrer',
     'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
     'X-Frame-Options': 'DENY',
-    ...(process.env.VERCEL && { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' }),
+    ...((process.env.VERCEL || process.env.FLY_APP_NAME) && { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' }),
   });
   next();
 });
@@ -63,6 +63,11 @@ app.use(express.json({ limit: '4.4mb' }));
 app.use(async (req, res, next) => {
   await cronometrarEspera(bancoPronto);
   next();
+});
+
+// Sem login: o teste de saúde do Fly e a chamada leve que o site faz ao abrir (acorda o servidor e o banco)
+app.get('/api/saude', (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ ok: true });
 });
 
 /*
@@ -254,9 +259,10 @@ app.use((erro, req, res, next) => {
   res.status(500).json({ erro: 'Erro interno no servidor' });
 });
  
-// No PC sobe na porta 4000. Na Vercel, quem chama o app é a própria plataforma.
+// No PC sobe na porta 4000; no Fly, na porta de PORT. Na Vercel, quem chama o app é a própria plataforma.
 if (!process.env.VERCEL) {
-  app.listen(4000, () => console.log('API rodando em http://localhost:4000'));
+  const porta = Number(process.env.PORT) || 4000;
+  app.listen(porta, () => console.log(`API rodando na porta ${porta}`));
 }
  
 export default app;
