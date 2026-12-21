@@ -1,0 +1,6 @@
+# Arquivos que rodam no servidor Linux: sempre com fim de linha LF (CRLF quebra scripts e valores do .env)
+backend/*.sh text eol=lf
+backend/servidor/* text eol=lf
+backend/.env.exemplo text eol=lf
+backend/docker-compose.yml text eol=lf
+backend/Dockerfile text eol=lf
