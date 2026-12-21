@@ -2,6 +2,7 @@ import { createClient } from '@libsql/client';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { cronometrarConsulta } from './medida.js';
  
 // Onde fica o banco:
 // - Na Vercel: no Turso (variáveis TURSO_DATABASE_URL e TURSO_AUTH_TOKEN)
@@ -25,18 +26,18 @@ const paraObjetos = (resultado) =>
 // Atalhos no mesmo formato de antes (get, all, run), só que agora com await
 export const db = {
   async get(sql, ...args) {
-    return paraObjetos(await cliente.execute({ sql, args }))[0];
+    return paraObjetos(await cronometrarConsulta(() => cliente.execute({ sql, args })))[0];
   },
   async all(sql, ...args) {
-    return paraObjetos(await cliente.execute({ sql, args }));
+    return paraObjetos(await cronometrarConsulta(() => cliente.execute({ sql, args })));
   },
   async run(sql, ...args) {
-    const resultado = await cliente.execute({ sql, args });
+    const resultado = await cronometrarConsulta(() => cliente.execute({ sql, args }));
     return { changes: resultado.rowsAffected, lastInsertRowid: Number(resultado.lastInsertRowid) };
   },
   // Vários comandos de uma vez, numa transação (se um falhar, nenhum vale)
   async lote(comandos) {
-    return cliente.batch(comandos.map(([sql, ...args]) => ({ sql, args })), 'write');
+    return cronometrarConsulta(() => cliente.batch(comandos.map(([sql, ...args]) => ({ sql, args })), 'write'));
   },
 };
  

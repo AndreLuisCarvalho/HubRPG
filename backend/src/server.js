@@ -23,6 +23,7 @@ import backupRouter from './routes/backup.js';
 import centralRouter from './routes/central.js';
 import ambienteRouter from './routes/ambiente.js';
 import { enviarImagem } from './imagens.js';
+import { cronometrarEspera, medirPedido } from './medida.js';
 
 // O jogador só anda com os próprios agentes no mapa furtivo: precisa saber quais fichas são dele
 async function combateDoJogadorDaCampanha(corpo, atual, req) {
@@ -35,6 +36,8 @@ const app = express();
 // qualquer app.use. Cada Router() também é criado com caseSensitive: true.
 app.set('case sensitive routing', true);
 app.disable('x-powered-by');
+// Cabeçalho Server-Timing em toda resposta: onde o tempo de cada pedido foi (medida.js)
+app.use(medirPedido);
 
 // Cabeçalhos de segurança da API: ela só devolve JSON e imagens, nada para o navegador executar ou emoldurar
 app.use((req, res, next) => {
@@ -50,14 +53,15 @@ app.use((req, res, next) => {
 
 // Na Vercel, ORIGEM_SITE é o endereço do site (ex.: https://hubrpg.vercel.app). No PC, libera tudo.
 // X-Token-Novo: o token renovado (ou o novo, depois de trocar a senha) que o site guarda no lugar do antigo
-app.use(cors({ origin: process.env.ORIGEM_SITE ?? true, exposedHeaders: ['X-Token-Novo'] }));
+// maxAge: o navegador guarda a verificação (preflight) por até 2 h; sem isto ele repete a cada 5 s e cada chamada paga uma ida e volta a mais
+app.use(cors({ origin: process.env.ORIGEM_SITE ?? true, exposedHeaders: ['X-Token-Novo'], maxAge: 7200 }));
 // A ficha leva a foto (~30 KB), um arquivo pode levar um PDF pequeno (até 2 MB, ~2,7 MB em texto)
 // e o fundo da campanha um GIF (até 3 MB, ~4,2 MB em texto). A Vercel aceita até 4,5 MB por requisição.
 app.use(express.json({ limit: '4.4mb' }));
  
 // Espera o banco ficar pronto (tabelas e migrações) antes de qualquer rota
 app.use(async (req, res, next) => {
-  await bancoPronto;
+  await cronometrarEspera(bancoPronto);
   next();
 });
 
