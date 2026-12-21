@@ -21,6 +21,20 @@ const cadastrar = async (email, nome = 'Conta') => {
 };
 const eu = (token) => t.api('GET', '/auth/eu', token);
 
+describe('medida de tempo', () => {
+  it('toda resposta traz o Server-Timing, e só a primeira marca instância nova', async () => {
+    const pedir = () => fetch(`${t.url}/api/auth/config`);
+    const [primeira, segunda] = [await pedir(), await pedir()];
+    for (const r of [primeira, segunda]) {
+      assert.match(r.headers.get('server-timing'), /^total;dur=[\d.]+, espera;dur=[\d.]+, banco;dur=[\d.]+, consultas;desc="\d+"/);
+      assert.equal(r.headers.get('timing-allow-origin'), '*');
+    }
+    assert.ok(!segunda.headers.get('server-timing').includes('fria'));
+    const comConsulta = await fetch(`${t.url}/api/auth/eu`, { headers: { Authorization: `Bearer ${dono.token}` } });
+    assert.match(comConsulta.headers.get('server-timing'), /consultas;desc="[1-9]/);
+  });
+});
+
 describe('sessão', () => {
   it('sem token ou com token adulterado: 401', async () => {
     assert.equal((await eu()).status, 401);

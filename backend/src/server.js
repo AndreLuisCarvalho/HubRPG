@@ -23,6 +23,7 @@ import backupRouter from './routes/backup.js';
 import centralRouter from './routes/central.js';
 import ambienteRouter from './routes/ambiente.js';
 import { enviarImagem } from './imagens.js';
+import { cronometrarEspera, medirPedido } from './medida.js';
 
 // O jogador só anda com os próprios agentes no mapa furtivo: precisa saber quais fichas são dele
 async function combateDoJogadorDaCampanha(corpo, atual, req) {
@@ -35,6 +36,8 @@ const app = express();
 // qualquer app.use. Cada Router() também é criado com caseSensitive: true.
 app.set('case sensitive routing', true);
 app.disable('x-powered-by');
+// Cabeçalho Server-Timing em toda resposta: onde o tempo de cada pedido foi (medida.js)
+app.use(medirPedido);
 
 // Cabeçalhos de segurança da API: ela só devolve JSON e imagens, nada para o navegador executar ou emoldurar
 app.use((req, res, next) => {
@@ -57,7 +60,7 @@ app.use(express.json({ limit: '4.4mb' }));
  
 // Espera o banco ficar pronto (tabelas e migrações) antes de qualquer rota
 app.use(async (req, res, next) => {
-  await bancoPronto;
+  await cronometrarEspera(bancoPronto);
   next();
 });
 
