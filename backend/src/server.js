@@ -46,7 +46,7 @@ app.use((req, res, next) => {
     'Referrer-Policy': 'no-referrer',
     'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
     'X-Frame-Options': 'DENY',
-    ...((process.env.VERCEL || process.env.FLY_APP_NAME) && { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' }),
+    ...((process.env.VERCEL || process.env.HUBRPG_SERVIDOR) && { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' }),
   });
   next();
 });

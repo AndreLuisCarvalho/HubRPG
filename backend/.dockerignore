@@ -4,3 +4,7 @@ test
 .env
 *.sqlite
 *.sqlite-*
+dados
+servidor
+docker-compose.yml
+.env.exemplo
