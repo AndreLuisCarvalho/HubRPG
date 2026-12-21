@@ -163,7 +163,9 @@ server: { proxy: { '/api': 'http://localhost:4000' } }
 ```
 
 O frontend sempre chama `/api/...`. No PC, o Vite repassa ao backend. Na Vercel, a variável
-`VITE_API_URL` diz o endereço real. **O mesmo código funciona nos dois lugares.**
+`frontend/vercel.json` repassa `/api/*` para a API (`hubrpg-api.vercel.app`), então o navegador fala só com o próprio
+site e não paga o preflight do CORS. Sem a variável `VITE_API_URL` o código chama `/api` no mesmo endereço; com ela, chama a API direto
+(por onde se volta atrás). **O mesmo código funciona nos dois lugares.**
 
 ---
 
@@ -567,7 +569,7 @@ cd backend && npm test                       # testes da API, num banco temporá
 
 | Variável | Onde | Para quê |
 |---|---|---|
-| `VITE_API_URL` | frontend | Endereço da API |
+| `VITE_API_URL` | frontend | Endereço da API (deixe vazia: o `vercel.json` repassa `/api`) |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | backend | Banco na nuvem |
 | `CHAVE_ACESSO` | backend | Proteção até existir login |
 | `ORIGEM_SITE` | backend | Domínio liberado no CORS |
