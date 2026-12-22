@@ -85,6 +85,7 @@ test('restauração: uma campanha volta como nova, com as ligações trocadas', 
   await ins('personagens', { campanha_id: camp, nome: 'npc' });
   await ins('pistas_do_grupo', { campanha_id: camp, missao_id: o.mis, usuario_id: jog, texto: 't' });
   await ins('relatorios_mapa', { campanha_id: camp, sessao_id: o.ses, nome: 'r', miniatura_mestre: enorme, dados: { mapaId: o.m1 } });
+  await ins('avisos', { campanha_id: camp, texto: 'Recado', criado_em: '2026-01-02 03:04:05' });
 
   const antesDeTudo = JSON.stringify(await Promise.all(['fichas', 'mapas', 'puzzles'].map((t) => db.all(`SELECT * FROM ${t} WHERE campanha_id = ? ORDER BY id`, camp))));
 
@@ -148,6 +149,8 @@ test('restauração: uma campanha volta como nova, com as ligações trocadas', 
   const parente = await um('parentes');
   const rel = await um('relatorios_mapa');
   const pista = await um('pistas_do_grupo');
+  const aviso = await um('avisos');
+  assert.deepEqual([aviso?.texto, aviso?.criado_em], ['Recado', '2026-01-02 03:04:05']);
   await conferir('parente, relatório e pista', parente.ficha_id === f1.id && rel.sessao_id === ses.id && rel.miniatura_mestre === enorme && JSON.parse(rel.dados).mapaId === m1.id && pista.missao_id === mis.id);
   await conferir('nota e personagem', Boolean(await um('notas')) && Boolean(await um('personagens')));
   await conferir('a campanha abre para o jogador', (await real(`${url}/api/campanhas/${nova}/mapas`, { headers: { Authorization: `Bearer ${tJog}` } })).status === 200);

@@ -362,6 +362,13 @@ async function iniciar() {
     criado_em   TEXT DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (campanha_id, usuario_id)
   )`);
+  // Recados curtos do mestre para a mesa
+  await db.run(`CREATE TABLE IF NOT EXISTS avisos (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    campanha_id INTEGER NOT NULL,
+    texto       TEXT NOT NULL,
+    criado_em   TEXT DEFAULT CURRENT_TIMESTAMP
+  )`);
   // Agentes que a conta guarda fora de campanha ("Meus personagens" no menu)
   await db.run(`CREATE TABLE IF NOT EXISTS meus_personagens (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,

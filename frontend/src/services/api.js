@@ -160,6 +160,9 @@ export const api = {
   // Meus personagens: os agentes que a conta guarda fora de campanha
   meusPersonagens: () => requisicao('/meus-personagens'),
   novidades: () => requisicao('/novidades'),
+  listarAvisos: (campanhaId) => requisicao(`/campanhas/${campanhaId}/avisos`),
+  criarAviso: (campanhaId, texto) => requisicao(`/campanhas/${campanhaId}/avisos`, { method: 'POST', body: { texto } }),
+  excluirAviso: (id) => requisicao(`/avisos/${id}`, { method: 'DELETE' }),
   // Envio de um personagem para a campanha (o mestre aceita ou recusa)
   envios: (c) => requisicao(`/campanhas/${c}/envios`),
   enviarPersonagem: (c, personagemId) => requisicao(`/campanhas/${c}/envios`, { method: 'POST', body: { personagemId } }),

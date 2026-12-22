@@ -11,6 +11,8 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+
+  > * { flex: none; }   // com muitos avisos o painel rola, sem espremer os cartões
   padding: 16px;
   border: 1px solid var(--borda);
   border-radius: 8px;
@@ -46,6 +48,7 @@
   background: var(--superficie);
 
   small { color: var(--texto-suave); font-size: 0.75rem; }
+  p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
   em {
     padding: 1px 9px;

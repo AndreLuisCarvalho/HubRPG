@@ -61,6 +61,7 @@ export default function VisaoGeral({ campanha, onAtualizar }) {
         {/* Coluna da direita: o mapa onde o grupo está (se houver) e o grupo */}
         <div className={styles.coluna}>
           {campanha.papel === 'mestre' && <Mesa campanha={campanha} onAtualizar={onAtualizar} />}
+          {campanha.papel === 'mestre' && <Avisos campanha={campanha} />}
           <MapaAtual campanha={campanha} agentes={agentes} />
           <Grupo agentes={agentes} />
         </div>
@@ -398,6 +399,76 @@ function Mesa({ campanha, onAtualizar }) {
               </span>
               <b>{m.nome}</b>
               <button type="button" onClick={() => tirar(m)} aria-label={`Tirar ${m.nome} da campanha`} title="Tirar da campanha">✕</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Bloco>
+  );
+}
+
+/* ---------------------------------------------------------------- */
+/* Avisos (só o mestre escreve): a mesa lê no menu, em Novidades    */
+/* ---------------------------------------------------------------- */
+function Avisos({ campanha }) {
+  const [avisos, setAvisos] = useState(null);
+  const [texto, setTexto] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState('');
+
+  useEffect(() => {
+    const efeito = { ativo: true };
+    api.listarAvisos(campanha.id).then((a) => efeito.ativo && setAvisos(a)).catch((e) => efeito.ativo && setErro(e.message));
+    return () => { efeito.ativo = false; };
+  }, [campanha.id]);
+
+  async function publicar(e) {
+    e.preventDefault();
+    if (!texto.trim()) return;
+    try {
+      setEnviando(true);
+      setErro('');
+      const novo = await api.criarAviso(campanha.id, texto);
+      setAvisos((lista) => [novo, ...(lista ?? [])]);
+      setTexto('');
+    } catch (falha) {
+      setErro(falha.message);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function apagar(a) {
+    if (!(await confirmar({ titulo: 'Apagar o aviso?', texto: a.texto, confirmar: 'Apagar', perigo: true }))) return;
+    try {
+      await api.excluirAviso(a.id);
+      setAvisos((lista) => lista.filter((x) => x.id !== a.id));
+    } catch (falha) {
+      setErro(falha.message);
+    }
+  }
+
+  return (
+    <Bloco titulo="Avisos para a mesa">
+      <form className={styles.novoAviso} onSubmit={publicar}>
+        <textarea
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          rows={2}
+          maxLength={300}
+          aria-label="Novo aviso"
+          placeholder="Ex.: a sessão começa meia hora mais tarde."
+        />
+        <button type="submit" disabled={enviando || !texto.trim()}>Publicar</button>
+      </form>
+      <p className={styles.aviso}>Aparece em Novidades, para quem é da mesa, por 30 dias.</p>
+      {erro && <p className="erro">{erro}</p>}
+      {avisos?.length > 0 && (
+        <ul className={styles.recados}>
+          {avisos.map((a) => (
+            <li key={a.id}>
+              <p>{a.texto}</p>
+              <button type="button" onClick={() => apagar(a)} aria-label="Apagar aviso" title="Apagar">✕</button>
             </li>
           ))}
         </ul>
