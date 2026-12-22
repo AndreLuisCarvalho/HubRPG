@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { db } from '../db.js';
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import {
-  chaveDoNome, CODIGO_ERROS_MAXIMO, contaDoCodigo, ehDoGoogle, ehDono, exigirDono, hashDaSenha, LIMITE, novaSessao,
+  chaveDoNome, CODIGO_ERROS_MAXIMO, contaDoCodigo, ehDoGoogle, ehDono, exigirDono, hashDaSenha, LIMITE,
   novoCodigo, validadeDoCodigo, vagasUsadas,
 } from '../auth.js';
 import { publicar } from '../tempoReal.js';

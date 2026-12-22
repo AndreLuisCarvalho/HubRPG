@@ -97,7 +97,7 @@ export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendi
   const gerarCodigo = (id, nome) => executar(async () => {
     setCodigoNovo(await api.gerarCodigo(id, nome));
     setNomeNovo('');
-    onPedidoAtendido?.();
+    if (dados.contas.find((c) => c.id === id)?.aprovado === 0) onPedidoAtendido?.();   // estava esperando aprovação
   });
 
   function codigoDaConta(c) {
