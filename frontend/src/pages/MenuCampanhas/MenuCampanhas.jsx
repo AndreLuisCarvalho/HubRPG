@@ -9,6 +9,7 @@ import { useConta } from '../../conta/conta';
 import { FormEntrar, FormNovaCampanha } from './FormsCampanha';
 import PainelContas from './PainelContas';
 import CenaMesa from './CenaMesa';
+import Novidades from './Novidades';
 import MeusPersonagens from './MeusPersonagens';
 import styles from './MenuCampanhas.module.scss';
 
@@ -171,6 +172,8 @@ export default function MenuCampanhas() {
         {semCampanha && <CenaMesa />}
         {atual && <InfoCampanha key={atual.id} campanha={atual} />}
       </PalcoMapa>
+
+      <Novidades />
 
       <div className={styles.cortina} />
 
