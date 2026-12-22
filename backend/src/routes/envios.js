@@ -36,7 +36,9 @@ function formatar(e) {
 router.get('/campanhas/:campanhaId/envios', async (req, res) => {
   const base = `SELECT e.*, u.nome AS jogador FROM envios_personagem e
     JOIN membros m ON m.campanha_id = e.campanha_id AND m.usuario_id = e.usuario_id
-    JOIN usuarios u ON u.id = e.usuario_id WHERE e.campanha_id = ?`;
+    JOIN usuarios u ON u.id = e.usuario_id WHERE e.campanha_id = ?
+    AND NOT EXISTS (SELECT 1 FROM fichas f WHERE f.campanha_id = e.campanha_id
+      AND f.tipo = 'jogador' AND f.dono_id = e.usuario_id)`;
   const linhas = req.papel === 'mestre'
     ? await db.all(`${base} AND e.recusado = 0 ORDER BY e.id`, req.campanhaId)
     : await db.all(`${base} AND e.usuario_id = ?`, req.campanhaId, req.usuario.id);

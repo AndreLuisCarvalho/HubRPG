@@ -37,4 +37,19 @@ test('envio de personagem: o mestre aceita ou recusa e a campanha recebe uma có
   assert.equal(fichas[0].dados.nex, 5);
   assert.equal((await api('GET', '/meus-personagens', ana.token)).corpo.length, 1);
   assert.equal((await api('POST', base, ana.token, { personagemId: p.id })).status, 409);
+
+  // Desistir é só de quem enviou; e um agente criado por outro caminho esconde o pedido
+  const c2 = (await api('POST', '/campanhas', mestre.token, { nome: 'Outra', sistema_id: 'ordem-paranormal' })).corpo;
+  await db.run("INSERT INTO membros (campanha_id, usuario_id, papel) VALUES (?, ?, 'jogador')", c2.id, ana.id);
+  const base2 = `/campanhas/${c2.id}/envios`;
+  await api('POST', base2, ana.token, { personagemId: p.id });
+  [pedido] = (await api('GET', base2, ana.token)).corpo;
+  assert.equal((await api('DELETE', `${base2}/${pedido.id}`, mestre.token)).status, 404);
+  assert.equal((await api('DELETE', `${base2}/${pedido.id}`, ana.token)).status, 204);
+  assert.deepEqual((await api('GET', base2, mestre.token)).corpo, []);
+
+  await api('POST', base2, ana.token, { personagemId: p.id });
+  await api('POST', `/campanhas/${c2.id}/fichas`, ana.token, { nome: 'Feito na mesa', tipo: 'jogador', dados: {} });
+  assert.deepEqual((await api('GET', base2, mestre.token)).corpo, []);
+  assert.deepEqual((await api('GET', base2, ana.token)).corpo, []);
 });
