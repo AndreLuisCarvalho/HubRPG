@@ -7,6 +7,7 @@ import { obterSistema } from '../../../../sistemas';
 import CardFicha from './CardFicha/CardFicha';
 import NovaFicha from './NovaFicha/NovaFicha';
 import Parentes from './Parentes/Parentes';
+import Envios from '../../Envios/Envios';
 import styles from './ListaFichas.module.scss';
 
 const TIPOS = [
@@ -108,6 +109,7 @@ export default function ListaFichas({ campanha, tipo, titulo }) {
       </header>
 
       {erro && <p className="erro">{erro}</p>}
+      {tipo === 'jogador' && <Envios campanha={campanha} onMudou={carregar} />}
       {!fichas && !erro && <p className={styles.aviso}>Carregando…</p>}
       {jogador && fichas && (
         <p className={styles.aviso}>

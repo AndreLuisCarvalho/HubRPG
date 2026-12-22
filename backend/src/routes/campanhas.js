@@ -241,6 +241,7 @@ export async function apagarCampanha(id) {
     ['DELETE FROM imagens_dado WHERE ficha_id IN (SELECT id FROM fichas WHERE campanha_id = ?)', id],
     ['DELETE FROM fundos_combate WHERE combate_id IN (SELECT id FROM combates WHERE campanha_id = ?)', id],
     ...TABELAS_DA_CAMPANHA.map((tabela) => [`DELETE FROM ${tabela} WHERE campanha_id = ?`, id]),
+    ['DELETE FROM envios_personagem WHERE campanha_id = ?', id],
     ['DELETE FROM campanhas WHERE id = ?', id],
   ]);
 }

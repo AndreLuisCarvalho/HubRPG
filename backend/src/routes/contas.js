@@ -102,6 +102,7 @@ router.delete('/contas/:id', async (req, res) => {
     ['DELETE FROM fichas WHERE dono_id = ?', conta.id],
     ['DELETE FROM pistas_do_grupo WHERE usuario_id = ?', conta.id],
     ['DELETE FROM meus_personagens WHERE usuario_id = ?', conta.id],
+    ['DELETE FROM envios_personagem WHERE usuario_id = ?', conta.id],
     ['DELETE FROM membros WHERE usuario_id = ?', conta.id],
     ['DELETE FROM usuarios WHERE id = ?', conta.id],
   ]);
