@@ -8,6 +8,7 @@ import MinhaConta from '../../conta/MinhaConta';
 import { useConta } from '../../conta/conta';
 import { FormEntrar, FormNovaCampanha } from './FormsCampanha';
 import PainelContas from './PainelContas';
+import CenaMesa from './CenaMesa';
 import styles from './MenuCampanhas.module.scss';
 
 const DURACAO_MERGULHO = 800; // ms, igual ao SCSS
@@ -15,6 +16,7 @@ const DURACAO_MERGULHO = 800; // ms, igual ao SCSS
 export default function MenuCampanhas() {
   const [campanhas, setCampanhas] = useState([]);
   const [selecionada, setSelecionada] = useState(0);
+  const [carregou, setCarregou] = useState(false);
   const [anterior, setAnterior] = useState(null);
   const [entrando, setEntrando] = useState(false);
   const [erro, setErro] = useState('');
@@ -39,7 +41,7 @@ export default function MenuCampanhas() {
   }
 
   useEffect(() => {
-    api.listarCampanhas().then(setCampanhas).catch((e) => setErro(e.message));
+    api.listarCampanhas().then((lista) => { setCampanhas(lista); setCarregou(true); }).catch((e) => setErro(e.message));
   }, []);
 
   function selecionar(indice) {
@@ -78,9 +80,10 @@ export default function MenuCampanhas() {
   }, [selecionada]);
 
   const atual = campanhas[selecionada];
+  const semCampanha = carregou && campanhas.length === 0;
 
   return (
-    <main className={`${styles.pagina} ${entrando ? styles.entrando : ''}`}>
+    <main className={`${styles.pagina} ${entrando ? styles.entrando : ''} ${semCampanha ? styles.semCampanha : ''}`}>
       <aside className={styles.lateral}>
         {/* A conta: foto e nome (abrem Minha conta) e sair */}
         <div className={styles.conta}>
@@ -159,6 +162,7 @@ export default function MenuCampanhas() {
         anterior={anterior}
         mergulhando={entrando}
       >
+        {semCampanha && <CenaMesa />}
         {atual && <InfoCampanha key={atual.id} campanha={atual} />}
       </PalcoMapa>
 
