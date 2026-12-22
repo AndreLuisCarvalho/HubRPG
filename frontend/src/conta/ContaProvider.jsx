@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { api, EVENTO_SAIU, guardarToken, lerToken } from '../services/api';
 import { carregarPreferencias } from '../services/preferencias';
 import { ContextoConta } from './conta';
 import Login from './Login';
+import MusicaDoMenu from '../components/MusicaDoMenu/MusicaDoMenu';
 
 /**
  * Guarda a conta logada. Sem conta, mostra a tela de login no lugar do site.
@@ -50,10 +52,14 @@ export default function ContaProvider({ children }) {
     },
   }), [usuario, entrou]);
 
+  const { pathname } = useLocation();
+
   if (usuario === undefined) return null;
   return (
     <ContextoConta.Provider value={valor}>
       {usuario ? children : <Login />}
+      {/* Fora do que troca: a música segue do login para o menu sem recomeçar */}
+      <MusicaDoMenu ativa={!usuario || pathname === '/'} />
     </ContextoConta.Provider>
   );
 }

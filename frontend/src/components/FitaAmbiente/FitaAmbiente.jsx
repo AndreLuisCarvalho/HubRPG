@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { api } from '../../services/api';
 import { ligarPlayer } from '../../musica/youtube';
 import { estadoAmbiente, mudarAmbiente, useAmbiente } from '../../musica/ambiente';
@@ -36,7 +37,9 @@ export default function FitaAmbiente() {
     return () => window.removeEventListener(EVENTO_RADIO, aoMudar);
   }, []);
 
-  const querTocar = Boolean(fita?.uri) && !parada && !radio && liberado;
+  // No menu quem toca é a música do menu (MusicaDoMenu): a fita fica para as campanhas
+  const noMenu = useLocation().pathname === '/';
+  const querTocar = Boolean(fita?.uri) && !parada && !radio && liberado && !noMenu;
 
   const sincronizar = useCallback(async () => {
     if (ligando.current) return;

@@ -1,0 +1,19 @@
+.botao {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #3a3a48;
+  border-radius: 50%;
+  background: #17171f;
+  color: var(--texto-suave);
+  cursor: pointer;
+
+  &:hover, &:focus-visible { border-color: #8b5cf6; }
+}
+
+.tocando { color: var(--texto); border-color: #8b5cf6; }
