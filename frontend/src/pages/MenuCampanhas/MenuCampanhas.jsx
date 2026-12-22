@@ -64,6 +64,8 @@ export default function MenuCampanhas() {
     function aoTeclar(e) {
       if (!campanhas.length || janela) return;
       if (e.target.closest?.('[data-personagens]')) return;   // Enter ali abre o personagem
+      // Janela aberta (ex.: confirmar apagar): as teclas são dela
+      if (document.querySelector('dialog[open], [role="dialog"]:not(dialog)')) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const passo = e.key === 'ArrowDown' ? 1 : -1;
