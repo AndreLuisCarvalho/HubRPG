@@ -116,23 +116,8 @@ $perigo: #ff6b6b;
 
 .datas { font-size: 0.74rem; color: var(--texto-suave); }
 
-// Pedidos de senha nova (esqueci a senha)
-.avisoPedidos {
-  padding: 10px 12px;
-  border: 1px solid #e0b84a;
-  border-radius: 4px;
-  background: rgba(224, 184, 74, 0.1);
-  font-size: 0.85rem;
-  line-height: 1.45;
-}
-
+// Avisos de cada conta (código vencido ou travado)
 .pedido { font-size: 0.8rem; font-weight: 700; color: #e0b84a; }
-
-.atender {
-  justify-self: start;
-  border-color: #e0b84a !important;
-  color: #e0b84a !important;
-}
 
 .linkSenha {
   justify-self: start;

@@ -1,130 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
 import { useConta } from './conta';
-import NaoSouRobo from './NaoSouRobo';
-import Recaptcha from './Recaptcha';
 import FundoRPG from './FundoRPG';
 import { carregarGoogle } from './google';
 import styles from './Login.module.scss';
 
 /**
- * Entrar ou criar conta com e-mail e senha (com o "não sou robô").
- * modo: 'entrar' | 'criar' | 'esqueci' (pedir uma senha nova ao dono do site).
- */
-function ComEmail({ senhaMinima, recaptcha }) {
-  const { entrarComSenha, cadastrar } = useConta();
-  const [modo, setModo] = useState('entrar');
-  const [campos, setCampos] = useState({ nome: '', email: '', senha: '', repetir: '' });
-  const [robo, setRobo] = useState(null);
-  const [renovar, setRenovar] = useState(0);
-  const [enviando, setEnviando] = useState(false);
-  const [erro, setErro] = useState('');
-  const [pedido, setPedido] = useState(false);   // esqueci: o pedido foi enviado
-  const mudar = (campo) => (e) => setCampos((c) => ({ ...c, [campo]: e.target.value }));
-  const criar = modo === 'criar';
-  const esqueci = modo === 'esqueci';
-  const irPara = (novo) => { setModo(novo); setErro(''); setPedido(false); };
-
-  const pronto = campos.email.trim() && robo && (esqueci || (campos.senha
-    && (!criar || (campos.nome.trim() && campos.senha.length >= senhaMinima && campos.senha === campos.repetir))));
-
-  async function enviar(e) {
-    e.preventDefault();
-    if (!pronto) return;
-    setEnviando(true);
-    setErro('');
-    try {
-      if (esqueci) {
-        await api.pedirSenhaNova({ email: campos.email.trim(), ...robo });
-        setPedido(true);
-        setEnviando(false);
-        setRenovar((n) => n + 1);
-        return;
-      }
-      const base = { email: campos.email.trim(), senha: campos.senha, ...robo };
-      if (criar) await cadastrar({ ...base, nome: campos.nome.trim() });
-      else await entrarComSenha(base);
-    } catch (falha) {
-      setErro(falha.message);
-      setEnviando(false);
-      // Cada verificação vale uma tentativa: vem outra
-      setRenovar((n) => n + 1);
-    }
-  }
-
-  // Esqueci a senha: o pedido foi para o dono
-  if (esqueci && pedido) {
-    return (
-      <div className={styles.email}>
-        <div className={styles.pedidoEnviado} role="status">
-          <b>Pedido enviado</b>
-          <p>
-            Se <b>{campos.email.trim()}</b> tiver conta, o dono do site vai ver o seu pedido e gerar uma senha
-            provisória. Peça para ele te passar; depois de entrar, troque em Minha conta.
-          </p>
-        </div>
-        <button type="button" className={styles.enviar} onClick={() => irPara('entrar')}>Voltar para entrar</button>
-      </div>
-    );
-  }
-
-  return (
-    <form className={styles.email} onSubmit={enviar}>
-      {esqueci ? (
-        <div className={styles.cabecaEsqueci}>
-          <b>Esqueci a senha</b>
-          <small className={styles.ajuda}>Digite o e-mail da conta: o dono do site recebe o pedido e gera uma senha provisória.</small>
-        </div>
-      ) : (
-        <div className={styles.modos} role="tablist" aria-label="Entrar ou criar conta">
-          <button type="button" role="tab" aria-selected={!criar} onClick={() => irPara('entrar')}>Entrar</button>
-          <button type="button" role="tab" aria-selected={criar} onClick={() => irPara('criar')}>Criar conta</button>
-        </div>
-      )}
-      {criar && (
-        <label>
-          <span>Nome</span>
-          <input value={campos.nome} onChange={mudar('nome')} maxLength={40} autoComplete="nickname" />
-        </label>
-      )}
-      <label>
-        <span>E-mail</span>
-        <input type="email" value={campos.email} onChange={mudar('email')} autoComplete="email" inputMode="email" />
-      </label>
-      {!esqueci && (
-        <label>
-          <span>Senha{criar && ` (mínimo ${senhaMinima})`}</span>
-          <input type="password" value={campos.senha} onChange={mudar('senha')} autoComplete={criar ? 'new-password' : 'current-password'} />
-        </label>
-      )}
-      {criar && (
-        <label>
-          <span>Repita a senha</span>
-          <input type="password" value={campos.repetir} onChange={mudar('repetir')} autoComplete="new-password" />
-          {campos.repetir && campos.senha !== campos.repetir && <small className={styles.ajuda}>As senhas não são iguais.</small>}
-        </label>
-      )}
-      {/* A caixinha do Google; sem as chaves no servidor, a conta simples */}
-      {recaptcha
-        ? <Recaptcha chave={recaptcha} onMudar={setRobo} renovar={renovar} />
-        : <NaoSouRobo onMudar={setRobo} renovar={renovar} />}
-      {erro && <p className="erro">{erro}</p>}
-      <button type="submit" className={styles.enviar} disabled={!pronto || enviando}>
-        {enviando ? 'Aguarde…' : esqueci ? 'Pedir senha nova' : criar ? 'Criar conta' : 'Entrar'}
-      </button>
-      {modo === 'entrar' && (
-        <button type="button" className={styles.linkEsqueci} onClick={() => irPara('esqueci')}>Esqueceu a senha?</button>
-      )}
-      {esqueci && (
-        <button type="button" className={styles.linkEsqueci} onClick={() => irPara('entrar')}>← Voltar para entrar</button>
-      )}
-    </form>
-  );
-}
-
-/**
  * Entrar com nome + código de 6 números (o dono do site gera). Para quem não consegue usar o Google
- * (ex.: navegador de videogame): não depende de nada de fora, nem do "não sou robô".
+ * (ex.: navegador de videogame): não depende de nada de fora.
  */
 function ComCodigo({ onVoltar }) {
   const { entrarComCodigo } = useConta();
@@ -175,7 +58,7 @@ function ComCodigo({ onVoltar }) {
   );
 }
 
-/** Tela de entrada: Google, código de acesso ou e-mail e senha. */
+/** Tela de entrada: Google ou código de acesso. */
 export default function Login() {
   const { entrarComGoogle } = useConta();
   const [config, setConfig] = useState(null);
@@ -222,13 +105,6 @@ export default function Login() {
             )}
 
             <button type="button" className={styles.enviar} onClick={() => { setErro(''); setComCodigo(true); }}>Tenho um código</button>
-
-            {config?.loginComSenha && (
-              <>
-                <p className={styles.ou}><span>ou com e-mail e senha</span></p>
-                <ComEmail senhaMinima={config.senhaMinima ?? 8} recaptcha={config.recaptcha} />
-              </>
-            )}
           </>
         )}
 

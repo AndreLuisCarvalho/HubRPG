@@ -11,19 +11,19 @@ before(async () => {
 });
 after(() => t.fechar());
 
-const cadastro = async (email) => t.api('POST', '/auth/cadastro', null, { nome: 'Nova', email, senha: '12345678', ...(await t.desafio()) });
-const entrar = async (email) => t.api('POST', '/auth/entrar', null, { email, senha: '12345678', ...(await t.desafio()) });
+// Direto no auth (sem o atalho do apoio, que já aprova): é como entra quem chega pelo Google
+const chegar = async () => (await import('../src/auth.js')).entrarComo({ googleSub: 'g-nova', email: 'nova@exemplo.test', nome: 'Nova', foto: '' });
 
 describe('aprovação de contas', () => {
   it('conta nova não entra até o dono aprovar', async () => {
-    assert.equal((await cadastro('nova@exemplo.test')).status, 403);
-    assert.equal((await entrar('nova@exemplo.test')).status, 403);
+    await assert.rejects(chegar, { status: 403 });
+    await assert.rejects(chegar, { status: 403 });
     const { id } = await t.db.get("SELECT id FROM usuarios WHERE email = 'nova@exemplo.test'");
     const lista = (await t.api('GET', '/contas', dono.token)).corpo.contas;
     assert.equal(lista.find((c) => c.id === id).aprovado, 0);
 
     assert.equal((await t.api('POST', `/contas/${id}/aprovar`, dono.token)).status, 204);
-    assert.equal((await entrar('nova@exemplo.test')).status, 200);
+    assert.equal(await chegar(), id);
   });
 
   it('só o dono aprova', async () => {

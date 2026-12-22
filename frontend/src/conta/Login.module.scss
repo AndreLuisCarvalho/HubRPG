@@ -79,20 +79,6 @@
 }
 
 
-
-/* ---------- "ou com e-mail e senha" ---------- */
-.ou {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  margin: 2px 0 0;
-  font-size: 0.75rem;
-  color: var(--texto-suave);
-
-  &::before, &::after { content: ''; flex: 1; height: 1px; background: var(--borda); }
-}
-
 .email {
   display: grid;
   gap: 10px;
@@ -123,28 +109,6 @@
   text-indent: 0.5em;
 }
 
-// Entrar | Criar conta
-.modos {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  border: 1px solid var(--borda);
-  border-radius: 4px;
-  overflow: hidden;
-
-  button {
-    padding: 8px;
-    border: 0;
-    background: none;
-    color: var(--texto-suave);
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-
-    &[aria-selected='true'] { background: color-mix(in srgb, var(--cor) 25%, transparent); color: var(--texto); }
-    + button { border-left: 1px solid var(--borda); }
-  }
-}
-
 .ajuda { font-size: 0.75rem; color: var(--texto-suave); }
 
 .enviar {
@@ -160,91 +124,7 @@
   &:disabled { opacity: 0.45; cursor: default; }
 }
 
-/* ---------- Não sou robô ---------- */
-.robo {
-  display: grid;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--borda);
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.2);
-
-  &[data-marcado] { border-color: color-mix(in srgb, var(--cor) 60%, transparent); }
-}
-
-.caixaRobo {
-  display: flex !important;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-
-  input { width: 20px; height: 20px; accent-color: var(--cor); cursor: pointer; }
-  span { font-size: 0.9rem; font-weight: 700; text-transform: none !important; letter-spacing: 0 !important; color: var(--texto) !important; }
-}
-
-.conta {
-  display: flex !important;
-  align-items: center;
-  gap: 8px;
-
-  span { flex: 1; font-size: 0.85rem; text-transform: none !important; letter-spacing: 0 !important; color: var(--texto) !important; }
-  input { width: 64px; text-align: center; }
-
-  button {
-    width: 32px;
-    height: 32px;
-    border: 1px solid var(--borda);
-    border-radius: 50%;
-    background: none;
-    color: var(--texto-suave);
-    cursor: pointer;
-  }
-}
-
-/*
- * A caixinha do Google: antes, só o texto "Autenticação" (centralizado, discreto); tocando nele, a
- * caixinha aparece no lugar, centralizada.
- */
-.recaptcha {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-
-  // Como no botão do Google: sem isso o navegador pinta um retângulo branco em volta do iframe
-  iframe { color-scheme: light; }
-}
-
-.autenticacao {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 0;
-  border-bottom: 1px dashed color-mix(in srgb, var(--cor) 70%, transparent);
-  background: none;
-  color: var(--texto-suave);
-  font: inherit;
-  font-size: 0.85rem;
-  cursor: pointer;
-
-  &::before { content: '🛡'; font-size: 0.9rem; }
-  &:hover, &:focus-visible { color: var(--texto); border-bottom-style: solid; outline: none; }
-}
-
-.carregandoRecaptcha { font-size: 0.78rem; color: var(--texto-suave); }
-/*
- * O véu que o Google põe atrás da janela das imagens: vem branco e meio transparente, direto na
- * página (fora do iframe). Aqui vira o escuro do site. Se o Google mudar esse véu, ele só volta a
- * ser branco (nada quebra).
- */
-:global(body > div > div[style*='z-index: 2000000000'][style*='background-color: rgb(255, 255, 255)']) {
-  background-color: #07060c !important;
-  opacity: 0.78 !important;
-  backdrop-filter: blur(3px);
-
-}
-
-/* ---------- Esqueci a senha ---------- */
+/* ---------- Botão discreto de voltar ---------- */
 .linkEsqueci {
   justify-self: center;
   padding: 4px 8px;
@@ -258,25 +138,4 @@
   cursor: pointer;
 
   &:hover, &:focus-visible { color: var(--texto); outline: none; }
-}
-
-.cabecaEsqueci {
-  display: grid;
-  gap: 4px;
-  text-align: center;
-
-  b { font-size: 1rem; }
-}
-
-.pedidoEnviado {
-  display: grid;
-  gap: 6px;
-  padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--cor) 60%, transparent);
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--cor) 12%, transparent);
-
-  > b { color: var(--texto); }
-  p { margin: 0; font-size: 0.85rem; line-height: 1.5; color: var(--texto-suave); }
-  p b { color: var(--texto); word-break: break-all; }
 }

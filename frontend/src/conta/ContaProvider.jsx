@@ -39,9 +39,7 @@ export default function ContaProvider({ children }) {
   const valor = useMemo(() => ({
     usuario,
     entrarComGoogle: async (credencial) => entrou(await api.entrarComGoogle(credencial)),
-    entrarComSenha: async (dados) => entrou(await api.entrarComSenha(dados)),
     entrarComCodigo: async (dados) => entrou(await api.entrarComCodigo(dados)),
-    cadastrar: async (dados) => entrou(await api.cadastrar(dados)),
     // Minha conta mudou (apelido, foto, senha): a tela inteira passa a usar o novo
     atualizarUsuario: (u) => setUsuario(u),
     sair: () => {
