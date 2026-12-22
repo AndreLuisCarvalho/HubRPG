@@ -163,7 +163,7 @@ server: { proxy: { '/api': 'http://localhost:4000' } }
 ```
 
 O frontend sempre chama `/api/...`. No PC, o Vite repassa ao backend. Na Vercel, a variável
-`frontend/vercel.json` repassa `/api/*` para a API (`hubrpg-api.vercel.app`), então o navegador fala só com o próprio
+`frontend/vercel.json` repassa `/api/*` para a API (o servidor em São Paulo, `54-207-37-84.sslip.io`), então o navegador fala só com o próprio
 site e não paga o preflight do CORS. Sem a variável `VITE_API_URL` o código chama `/api` no mesmo endereço; com ela, chama a API direto
 (por onde se volta atrás). **O mesmo código funciona nos dois lugares.**
 
@@ -604,8 +604,8 @@ para acordar, e o banco fica ao lado da API. O site (parte visual) continua na V
   O Turso só é lido, nunca alterado.
 - Cópia diária: `docker compose exec -T api node scripts/copiaDiaria.js` (cron do servidor) guarda as últimas 7 em
   `dados/copias/`. Fica no mesmo disco: serve para desfazer um erro, não para perder o disco; para isso há o backup do Drive.
-- A troca do site é a última etapa: o destino do `/api` em `frontend/vercel.json` passa do endereço da
-  Vercel para `https://SITE_HOST`. Voltar atrás é devolver o endereço antigo (o Turso continua intacto).
+- O destino do `/api` em `frontend/vercel.json` é `https://54-207-37-84.sslip.io` (antes, a API na
+  Vercel). Voltar atrás é devolver `https://hubrpg-api.vercel.app`; o que foi criado no servidor depois da troca não volta para o Turso.
 
 ---
 
