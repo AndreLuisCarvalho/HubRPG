@@ -63,7 +63,8 @@ describe('código de acesso', () => {
   it('apelido novo não muda o nome de entrar; conta pendente é aprovada e a bloqueada recusada', async () => {
     const { id, codigo } = (await gerar('Nome Antigo')).corpo;
     const { token } = (await entrar('nome antigo', codigo)).corpo;
-    await t.api('PUT', '/conta/perfil', token, { nome: 'Apelido' });
+    const perfil = await t.api('PUT', '/conta/perfil', token, { nome: 'Apelido' });
+    assert.equal(typeof perfil.corpo.usuario.porCodigo, 'number');
     await t.db.run('UPDATE usuarios SET aprovado = 0 WHERE id = ?', id);
     const novo = (await t.api('POST', `/contas/${id}/codigo`, dono.token, {})).corpo;
     assert.equal(novo.nome, 'Nome Antigo');

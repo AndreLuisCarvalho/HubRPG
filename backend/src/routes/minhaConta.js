@@ -50,7 +50,9 @@ router.put('/conta/perfil', async (req, res) => {
     }
   }
 
-  res.json({ usuario: await minhaConta(req.usuario.id) });
+  // Sem isto a tela esqueceria que esta sessão é por código
+  const { porCodigo } = req.usuario;
+  res.json({ usuario: { ...await minhaConta(req.usuario.id), ...(porCodigo !== undefined && { porCodigo }) } });
 });
 
 router.put('/conta/senha', async (req, res) => {

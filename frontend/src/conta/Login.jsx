@@ -165,6 +165,7 @@ function ComCodigo({ onVoltar }) {
           placeholder="······"
         />
       </label>
+      <small className={styles.ajuda}>Os 6 números que o dono do site te passou (não é o código da campanha).</small>
       {erro && <p className="erro">{erro}</p>}
       <button type="submit" className={styles.enviar} disabled={!pronto || enviando}>
         {enviando ? 'Aguarde…' : 'Entrar'}
@@ -188,7 +189,7 @@ export default function Login() {
 
   // Botão oficial do Google (desenhado por eles dentro da div)
   useEffect(() => {
-    if (!config?.googleClientId) return;
+    if (!config?.googleClientId || comCodigo) return;
     const efeito = { vivo: true };
     carregarGoogle().then(() => {
       if (!efeito.vivo || !botao.current) return;
@@ -201,7 +202,7 @@ export default function Login() {
       window.google.accounts.id.renderButton(botao.current, {
         theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with', locale: 'pt-BR', width: 280,
       });
-    }).catch((e) => setErro(e.message));
+    }).catch((e) => { if (efeito.vivo) setErro(e.message); });
     return () => { efeito.vivo = false; };
   }, [config, entrarComGoogle, comCodigo]);
 

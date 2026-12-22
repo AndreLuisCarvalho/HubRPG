@@ -195,7 +195,9 @@ export default function MinhaConta() {
       <section className={styles.bloco}>
         <span className={styles.rotulo}>Aparelhos</span>
         <small className={styles.ajuda}>
-          O login vale 7 dias e se renova sozinho enquanto você usa o site. Trocar a senha já desconecta os outros aparelhos.
+          {usuario.porCodigo !== undefined
+            ? 'O login vale enquanto o seu código valer (30 dias; o dono do site renova).'
+            : 'O login vale 7 dias e se renova sozinho enquanto você usa o site. Trocar a senha já desconecta os outros aparelhos.'}
         </small>
         <button type="button" className={styles.botao} disabled={Boolean(ocupado)} onClick={sairDeTodos}>
           {ocupado === 'aparelhos' ? 'Saindo…' : 'Sair de todos os outros aparelhos'}
