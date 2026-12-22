@@ -39,6 +39,18 @@ test('liberadas: o jogador sabe do que passou a ver; o que não vê não aparece
   await api('PUT', `/itens/${item.id}`, mestre.token, { dados: '{"liberado":true}' });
   assert.deepEqual(await vistas(jogador), ['item:Chave']);
 
+  // Item criado já liberado: a resposta continua sendo o item (o gatilho grava em outra tabela)
+  const pronto = (await api('POST', `/campanhas/${c.id}/itens`, mestre.token, { nome: 'Lanterna', dados: '{"liberado":true}' })).corpo;
+  assert.equal(pronto.nome, 'Lanterna');
+  assert.equal((await db.get('SELECT nome FROM itens WHERE id = ?', pronto.id)).nome, 'Lanterna');
+
+  // Planta visível dentro de um mapa oculto: nada até o mapa de fora aparecer
+  const fora_ = (await criar('mapas', { nome: 'Hospital', dados: '{"oculto":true}' })).lastInsertRowid;
+  await criar('mapas', { nome: 'Cirurgia', dados: JSON.stringify({ paiId: Number(fora_) }) });
+  assert.deepEqual(await vistas(jogador), ['item:Chave', 'item:Lanterna']);
+  await db.run("UPDATE mapas SET dados = '{}' WHERE id = ?", fora_);
+  assert.deepEqual(await vistas(jogador), ['item:Chave', 'item:Lanterna', 'mapa:Cirurgia', 'mapa:Hospital']);
+
   await api('DELETE', `/campanhas/${c.id}`, mestre.token);
   assert.equal((await db.get('SELECT COUNT(*) AS n FROM liberacoes')).n, 0);
 });
