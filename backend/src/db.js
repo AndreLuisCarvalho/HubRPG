@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { cronometrarConsulta } from './medida.js';
+import { criarLiberacoes } from './liberacoes.js';
  
 // Onde fica o banco:
 // - Na Vercel: no Turso (variáveis TURSO_DATABASE_URL e TURSO_AUTH_TOKEN)
@@ -369,6 +370,7 @@ async function iniciar() {
     texto       TEXT NOT NULL,
     criado_em   TEXT DEFAULT CURRENT_TIMESTAMP
   )`);
+  await criarLiberacoes(db);
   // Agentes que a conta guarda fora de campanha ("Meus personagens" no menu)
   await db.run(`CREATE TABLE IF NOT EXISTS meus_personagens (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
