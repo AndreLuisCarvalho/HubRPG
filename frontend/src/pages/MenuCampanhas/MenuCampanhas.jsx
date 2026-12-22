@@ -9,6 +9,7 @@ import { useConta } from '../../conta/conta';
 import { FormEntrar, FormNovaCampanha } from './FormsCampanha';
 import PainelContas from './PainelContas';
 import CenaMesa from './CenaMesa';
+import MeusPersonagens from './MeusPersonagens';
 import styles from './MenuCampanhas.module.scss';
 
 const DURACAO_MERGULHO = 800; // ms, igual ao SCSS
@@ -20,7 +21,7 @@ export default function MenuCampanhas() {
   const [anterior, setAnterior] = useState(null);
   const [entrando, setEntrando] = useState(false);
   const [erro, setErro] = useState('');
-  const [janela, setJanela] = useState(null);   // 'criar' | 'entrar'
+  const [janela, setJanela] = useState(null);   // 'criar' | 'entrar' | 'personagem' | …
   const listaRef = useRef(null);
   const navigate = useNavigate();
   const { usuario, sair } = useConta();
@@ -62,6 +63,9 @@ export default function MenuCampanhas() {
   useEffect(() => {
     function aoTeclar(e) {
       if (!campanhas.length || janela) return;
+      if (e.target.closest?.('[data-personagens]')) return;   // Enter ali abre o personagem
+      // Janela aberta (ex.: confirmar apagar): as teclas são dela
+      if (document.querySelector('dialog[open], [role="dialog"]:not(dialog)')) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const passo = e.key === 'ArrowDown' ? 1 : -1;
@@ -150,6 +154,8 @@ export default function MenuCampanhas() {
             🗑 Excluir “{atual.nome}”
           </button>
         )}
+
+        <MeusPersonagens criando={janela === 'personagem'} onCriando={(aberto) => setJanela(aberto ? 'personagem' : null)} />
 
         <p className={styles.dica}>
           <kbd>↑ ↓</kbd> escolher · <kbd>Enter</kbd> entrar

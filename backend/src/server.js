@@ -18,6 +18,7 @@ import relatoriosMapaRouter from './routes/relatoriosMapa.js';
 import { combateDoJogador, combatesParaJogador } from './permissoes.js';
 import dadosDaContaRouter from './routes/dadosDaConta.js';
 import minhaContaRouter from './routes/minhaConta.js';
+import meusPersonagensRouter from './routes/meusPersonagens.js';
 import puzzlesRouter from './routes/puzzles.js';
 import backupRouter from './routes/backup.js';
 import centralRouter from './routes/central.js';
@@ -139,6 +140,7 @@ app.use('/api', centralRouter);
 app.use('/api', ambienteRouter);
 app.use('/api', dadosDaContaRouter);
 app.use('/api', minhaContaRouter);
+app.use('/api', meusPersonagensRouter);
 // Antes das campanhas: /campanhas/:id/roteiro (o quadro geral do mestre)
 app.use('/api', roteiroCampanhaRouter);
 app.use('/api', musicaRouter);

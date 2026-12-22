@@ -157,6 +157,13 @@ export const api = {
   atualizarParente: async (id, parente) => lerItem(await requisicao(`/parentes/${id}`, { method: 'PUT', body: parente })),
   excluirParente: (id) => requisicao(`/parentes/${id}`, { method: 'DELETE' }),
 
+  // Meus personagens: os agentes que a conta guarda fora de campanha
+  meusPersonagens: () => requisicao('/meus-personagens'),
+  buscarPersonagem: (id) => requisicao(`/meus-personagens/${id}`),
+  criarPersonagem: (personagem) => requisicao('/meus-personagens', { method: 'POST', body: personagem }),
+  atualizarPersonagem: (id, alteracoes) => requisicao(`/meus-personagens/${id}`, { method: 'PUT', body: alteracoes }),
+  excluirPersonagem: (id) => requisicao(`/meus-personagens/${id}`, { method: 'DELETE' }),
+
   // Sessões (o número é automático: a próxima da campanha)
   listarSessoes: (campanhaId) => requisicao(`/campanhas/${campanhaId}/sessoes`),
   criarSessao: (campanhaId, sessao) =>
