@@ -52,15 +52,24 @@ atualizar() {
   registrar "Publicando $novo"
   repo merge -q --ff-only "$novo" || { registrar "A pasta $ORIGEM não está na main limpa; atualize à mão"; return 1; }
   como cp -r "$ORIGEM/backend/." "$DESTINO/"
-  if docker compose up -d --build && responde; then
+  # Guarda a imagem que está no ar para poder voltar sem construir nada
+  imagem="$(basename "$DESTINO")-api"
+  docker tag "$imagem:latest" "$imagem:anterior"
+  # Construir pode falhar por um tropeço da internet (Docker Hub, npm): não condena a versão
+  if ! docker compose build api; then
+    registrar "A construção falhou; tento de novo em 5 minutos"
+    return 1
+  fi
+  if docker compose up -d && responde; then
     echo "$novo" | como tee "$DESTINO/.publicado" >/dev/null
     docker image prune -f >/dev/null
     registrar "Publicado"
   else
-    registrar "A versão nova falhou; voltando para a anterior"
+    registrar "A versão nova não respondeu; voltando para a anterior"
     echo "$novo" | como tee "$DESTINO/.falhou" >/dev/null
     repo archive "$publicado" backend | como tar -xf - --strip-components=1 -C "$DESTINO"
-    if docker compose up -d --build && responde; then registrar "Voltou para a versão anterior"
+    docker tag "$imagem:anterior" "$imagem:latest"
+    if docker compose up -d && responde; then registrar "Voltou para a versão anterior"
     else registrar "ATENÇÃO: o servidor não respondeu nem com a versão anterior"; fi
     return 1
   fi
