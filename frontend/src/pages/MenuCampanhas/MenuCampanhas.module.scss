@@ -1,6 +1,7 @@
 @use '../../styles/mixins' as *;
 
 .pagina {
+  position: relative;   // o painel Novidades fica por cima do palco
   display: grid;
   grid-template-columns: minmax(300px, 400px) 1fr;
   height: 100vh;
@@ -284,7 +285,7 @@
 
 // Ao entrar numa campanha
 .entrando {
-  .lateral { opacity: 0; }
+  .lateral, > aside[aria-label='Novidades'] { opacity: 0; }
   .cortina { opacity: 1; }
 }
 // Dono: faixa ao abrir o site quando a Central tem algo pedindo atenção

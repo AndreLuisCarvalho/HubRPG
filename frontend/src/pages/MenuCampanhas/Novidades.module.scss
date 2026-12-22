@@ -1,0 +1,59 @@
+@use '../../styles/mixins' as *;
+
+.painel {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 3;
+  width: min(300px, calc(100vw - 440px));
+  max-height: calc(100% - 100px);   // embaixo fica o botão de música
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fundo) 82%, transparent);
+  transition: opacity 0.4s;
+
+  @include celular {
+    position: relative;
+    top: auto;
+    right: auto;
+    grid-row: 3;
+    width: auto;
+    max-height: none;
+    margin: 0 24px 80px;
+  }
+}
+
+.titulo {
+  text-transform: uppercase;
+  letter-spacing: 0.3em;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--texto-suave);
+}
+
+.item {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  padding: 10px 12px;
+  border-left: 3px solid var(--cor);
+  border-radius: 4px;
+  background: var(--superficie);
+
+  small { color: var(--texto-suave); font-size: 0.75rem; }
+
+  em {
+    padding: 1px 9px;
+    border-radius: 999px;
+    background: #e0b84a;
+    color: #1a1406;
+    font-size: 0.72rem;
+    font-style: normal;
+    font-weight: 700;
+  }
+}
