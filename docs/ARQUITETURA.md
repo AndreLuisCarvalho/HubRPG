@@ -210,6 +210,9 @@ router.get('/fichas/:id', async (req, res) => {
 });
 ```
 
+**Meus personagens** (`routes/meusPersonagens.js`, tabela `meus_personagens`): até 3 agentes por conta, fora de
+campanha, com a mesma ficha de agente (`/personagem/:id`). Só o dono da conta lê e muda.
+
 ### 5.3 A fábrica de rotas
 
 Sessões, personagens e notas têm o mesmo comportamento (listar, criar, editar, apagar dentro de

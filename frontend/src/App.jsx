@@ -8,6 +8,7 @@ import FitaAmbiente from './components/FitaAmbiente/FitaAmbiente';
 // Cada página vira um arquivo separado: o menu inicial não baixa a campanha/ficha, e vice-versa
 const MenuCampanhas = lazy(() => import('./pages/MenuCampanhas/MenuCampanhas'));
 const Campanha = lazy(() => import('./pages/Campanha/Campanha'));
+const Personagem = lazy(() => import('./pages/Personagem/Personagem'));
 
 export default function App() {
   const { pathname } = useLocation();
@@ -25,6 +26,7 @@ export default function App() {
         <Route path="/" element={<MenuCampanhas />} />
         {/* /campanha/<md5>: o endereço fixo da campanha (o número não abre mais) */}
         <Route path="/campanha/:endereco/*" element={<Campanha />} />
+        <Route path="/personagem/:id" element={<Personagem />} />
       </Routes>
       </LimiteDeErro>
     </Suspense>

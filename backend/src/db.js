@@ -350,6 +350,16 @@ async function iniciar() {
     ultimo_em   TEXT DEFAULT CURRENT_TIMESTAMP
   )`);
   await db.run('CREATE TABLE IF NOT EXISTS central (chave TEXT PRIMARY KEY, valor TEXT NOT NULL DEFAULT \'\')');
+  // Agentes que a conta guarda fora de campanha ("Meus personagens" no menu)
+  await db.run(`CREATE TABLE IF NOT EXISTS meus_personagens (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario_id    INTEGER NOT NULL,
+    nome          TEXT NOT NULL,
+    imagem        TEXT NOT NULL DEFAULT '',
+    dados         TEXT NOT NULL DEFAULT '{}',
+    criado_em     TEXT DEFAULT CURRENT_TIMESTAMP,
+    atualizado_em TEXT DEFAULT CURRENT_TIMESTAMP
+  )`);
 
   // O som que o mestre está tocando para todos (id de um arquivo de áudio; null = nenhum)
   await adicionarColuna('campanhas', 'som_tocando', 'INTEGER');
@@ -414,7 +424,7 @@ async function iniciar() {
     ['arquivos', 'campanha_id'], ['itens', 'campanha_id'], ['notas', 'campanha_id'], ['personagens', 'campanha_id'],
     ['parentes', 'campanha_id'], ['parentes', 'ficha_id'], ['missoes', 'campanha_id'],
     ['pistas_do_grupo', 'campanha_id'], ['imagens_dado', 'ficha_id'], ['imagens_dado', 'usuario_id'],
-    ['puzzles', 'campanha_id'], ['leques', 'campanha_id'],
+    ['puzzles', 'campanha_id'], ['leques', 'campanha_id'], ['meus_personagens', 'usuario_id'],
   ];
   await db.lote(indices.map(([tabela, coluna]) => [`CREATE INDEX IF NOT EXISTS ${tabela}_${coluna} ON ${tabela} (${coluna})`]));
 }

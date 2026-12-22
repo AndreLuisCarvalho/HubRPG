@@ -1,0 +1,28 @@
+@use '../../styles/mixins' as *;
+
+.pagina {
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  background: var(--fundo);
+  color: var(--texto);
+}
+
+.conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 24px;
+
+  @include celular { padding: 12px; }
+}
+
+.voltar {
+  align-self: flex-start;
+  color: var(--texto-suave);
+  text-decoration: none;
+
+  &:hover { color: var(--texto); }
+}

@@ -20,7 +20,7 @@ router.use('/contas/backup', exigirDono, (req, res, next) => {
   next();
 });
 
-const TABELAS = ['usuarios', 'campanhas', ...TABELAS_DA_CAMPANHA, 'imagens_dado', 'fundos_combate'];
+const TABELAS = ['usuarios', 'campanhas', ...TABELAS_DA_CAMPANHA, 'imagens_dado', 'fundos_combate', 'meus_personagens'];
 // Fora do backup: o hash da senha (não vai para o Drive) e a cópia com névoa (o site gera de novo)
 const FORA = { usuarios: ['senha', 'codigo_acesso'], mapas: ['imagem_jogadores'] };
 
@@ -129,7 +129,7 @@ router.post('/contas/backup/restaurar/campanha', async (req, res) => {
 });
 
 router.post('/contas/backup/restaurar/:campanha/:tabela', async (req, res) => {
-  const tabela = TABELAS.find((t) => t === req.params.tabela && !['usuarios', 'campanhas'].includes(t));
+  const tabela = TABELAS.find((t) => t === req.params.tabela && !['usuarios', 'campanhas', 'meus_personagens'].includes(t));
   const campanha = await restaurada(req.params.campanha);
   if (!tabela || !campanha) return res.status(404).json({ erro: 'Não encontrado' });
   const { id: _id, ...valores } = req.body?.valores ?? {};
@@ -143,7 +143,7 @@ router.post('/contas/backup/restaurar/:campanha/:tabela', async (req, res) => {
 });
 
 router.post('/contas/backup/restaurar/:campanha/:tabela/:rowid', async (req, res) => {
-  const tabela = TABELAS.find((t) => t === req.params.tabela && t !== 'usuarios');
+  const tabela = TABELAS.find((t) => t === req.params.tabela && !['usuarios', 'meus_personagens'].includes(t));
   const campanha = await restaurada(req.params.campanha);
   const coluna = tabela && (await colunasDe(tabela)).find((c) => c === req.body?.coluna && !FIXAS.includes(c));
   if (!campanha || !coluna) return res.status(404).json({ erro: 'Não encontrado' });
