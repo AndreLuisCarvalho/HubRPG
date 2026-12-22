@@ -539,3 +539,35 @@
 
   img { width: 100%; height: 100%; object-fit: cover; }
 }
+
+/* ---------- Avisos para a mesa (mestre) ---------- */
+.novoAviso {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+
+  textarea { width: 100%; resize: vertical; }
+
+  button {
+    padding: 6px 14px;
+    border: 1px solid var(--borda);
+    border-radius: 4px;
+    background: var(--superficie);
+    color: var(--texto);
+    cursor: pointer;
+
+    &:disabled { opacity: 0.5; cursor: default; }
+  }
+}
+
+.recados {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li { display: flex; gap: 8px; align-items: flex-start; }
+  p { flex: 1; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  button { border: 0; background: none; color: var(--texto-suave); cursor: pointer; }
+}

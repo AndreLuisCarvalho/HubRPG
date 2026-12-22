@@ -14,7 +14,7 @@ const PEDACO = 900_000;
 const ORDEM = [
   'fichas', 'imagens_dado', 'mapas', 'sessoes', 'arquivos', 'itens', 'leques', 'missoes', 'combates',
   'fundos_combate', 'puzzles', 'personagens', 'notas', 'parentes', 'membros', 'roteiros_campanha',
-  'pistas_do_grupo', 'relatorios_mapa',
+  'pistas_do_grupo', 'relatorios_mapa', 'avisos',
 ];
 // Precisam de um id já conhecido para a linha poder ser criada
 const NA_CRIACAO = { imagens_dado: ['ficha_id', 'usuario_id'], fundos_combate: ['combate_id'], parentes: ['ficha_id'], membros: ['usuario_id'], pistas_do_grupo: ['usuario_id'] };
