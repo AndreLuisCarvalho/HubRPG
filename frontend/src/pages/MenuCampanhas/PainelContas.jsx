@@ -71,6 +71,8 @@ export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendi
   const [erro, setErro] = useState('');
   const [confirmando, setConfirmando] = useState(null);   // id da conta a remover
   const [provisoria, setProvisoria] = useState(null);     // { id, senha } gerada agora (só aparece uma vez)
+  const [codigoNovo, setCodigoNovo] = useState(null);     // { id, nome, codigo } gerado agora (só aparece uma vez)
+  const [nomeNovo, setNomeNovo] = useState('');           // conta nova só com código
   const [ocupado, setOcupado] = useState(false);
 
   const carregar = useCallback(
@@ -91,6 +93,45 @@ export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendi
     } finally {
       setOcupado(false);
     }
+  }
+
+  const gerarCodigo = (id, nome) => executar(async () => {
+    setCodigoNovo(await api.gerarCodigo(id, nome));
+    setNomeNovo('');
+    onPedidoAtendido?.();
+  });
+
+  function codigoDaConta(c) {
+    const { codigo } = c;
+    const dias = codigo ? Math.ceil((codigo.vence - Date.now()) / 86_400_000) : 0;
+    return (
+      <div className={styles.codigoDeAcesso}>
+        {codigoNovo?.id === c.id && (
+          <p className={styles.provisoria} role="status">
+            Código: <code>{codigoNovo.codigo}</code> · nome para entrar: <b>{codigoNovo.nome}</b>. Anote agora, ele não aparece de novo.
+          </p>
+        )}
+        {codigo ? (
+          <>
+            <p className={codigo.travado || dias <= 0 ? styles.pedido : styles.datas}>
+              🎮 Entra como “{codigo.nome}” · {dias <= 0 ? 'código vencido' : `vence em ${dias} dia${dias === 1 ? '' : 's'}`}
+              {codigo.travado && ' · travado por muitos erros'}
+            </p>
+            <div className={styles.botoesCodigo}>
+              <button type="button" className={styles.acao} disabled={ocupado} onClick={() => executar(() => api.renovarCodigo(c.id))}>Renovar por 30 dias</button>
+              <button type="button" className={styles.acao} disabled={ocupado} onClick={() => gerarCodigo(c.id)}>Novo código</button>
+              <button type="button" className={styles.acao} disabled={ocupado} onClick={() => executar(async () => { await api.cancelarCodigo(c.id); setCodigoNovo(null); })}>Cancelar código</button>
+            </div>
+          </>
+        ) : (
+          !c.bloqueado && (
+            <button type="button" className={styles.linkSenha} disabled={ocupado} onClick={() => gerarCodigo(c.id)}>
+              Gerar código de acesso
+            </button>
+          )
+        )}
+      </div>
+    );
   }
 
   if (!dados) return <p className={styles.aviso}>{erro || 'Carregando…'}</p>;
@@ -114,7 +155,7 @@ export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendi
             {c.bloqueado ? <span className={`${styles.selo} ${styles.seloBloq}`}>Bloqueada</span> : null}
             {c.aprovado === 0 && <span className={`${styles.selo} ${styles.seloBloq}`}>Aguardando aprovação</span>}
           </p>
-          {c.email && <p className={styles.email}>{c.email}{c.entra && <span> · entra com {c.entra}</span>}</p>}
+          {(c.email || c.entra) && <p className={styles.email}>{c.email}{c.entra && <span>{c.email && ' · '}entra com {c.entra}</span>}</p>}
           {c.pedido_senha && provisoria?.id !== c.id && (
             <p className={styles.pedido}>🔑 Esqueceu a senha e pediu uma nova em {quando(c.pedido_senha, true)}</p>
           )}
@@ -139,6 +180,7 @@ export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendi
               </button>
             )
           )}
+          {!voce && !c.teste && codigoDaConta(c)}
           <p className={styles.datas}>
             Cadastro {quando(c.criado_em)} · Último acesso {quando(c.ultimo_acesso, true)}
           </p>
@@ -255,6 +297,12 @@ export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendi
           <span style={{ width: `${Math.min(100, (dados.usadas / dados.limite) * 100)}%` }} />
         </div>
       </div>
+
+      {/* Conta nova para quem não consegue usar o Google */}
+      <form className={styles.novoCodigo} onSubmit={(e) => { e.preventDefault(); if (nomeNovo.trim()) gerarCodigo(null, nomeNovo.trim()); }}>
+        <input value={nomeNovo} onChange={(e) => setNomeNovo(e.target.value)} maxLength={40} placeholder="Nome de quem vai entrar" aria-label="Nome de quem vai entrar com código" />
+        <button type="submit" className={styles.acao} disabled={ocupado || cheio || nomeNovo.trim().length < 2}>Gerar código de acesso</button>
+      </form>
 
       {erro && <p className="erro">{erro}</p>}
 

@@ -118,6 +118,7 @@ export default function MenuCampanhas() {
               central.backup.atrasado && 'backup atrasado',
               central.pendentes > 0 && `${central.pendentes} conta${central.pendentes === 1 ? '' : 's'} esperando aprovação`,
               central.pedidos > 0 && `${central.pedidos} pedido${central.pedidos === 1 ? '' : 's'} de senha`,
+              central.codigosTravados > 0 && `${central.codigosTravados} código${central.codigosTravados === 1 ? '' : 's'} de acesso travado${central.codigosTravados === 1 ? '' : 's'}`,
             ].filter(Boolean).join(' · ')}
           </button>
         )}

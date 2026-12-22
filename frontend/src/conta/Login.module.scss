@@ -114,6 +114,15 @@
   }
 }
 
+// O código de acesso: um campo só, com os números espaçados
+.email input.codigo {
+  text-align: center;
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+}
+
 // Entrar | Criar conta
 .modos {
   display: grid;

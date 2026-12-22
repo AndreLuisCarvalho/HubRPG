@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db.js';
 import {
-  CAMPOS_DA_CONTA, hashDaSenha, novaSessao, paraOSite, problemaNaSenha, senhaConfere,
+  CAMPOS_DA_CONTA, ehDoGoogle, hashDaSenha, novaSessao, paraOSite, problemaNaSenha, senhaConfere,
 } from '../auth.js';
 
 /*
@@ -24,7 +24,7 @@ const lerJson = (t) => {
 
 router.put('/conta/perfil', async (req, res) => {
   const conta = await db.get('SELECT google_sub, google_nome, google_foto, teste FROM usuarios WHERE id = ?', req.usuario.id);
-  const doGoogle = !conta.teste && !String(conta.google_sub).startsWith('email:');
+  const doGoogle = !conta.teste && ehDoGoogle(conta.google_sub);
   const { nome, foto } = req.body ?? {};
 
   if (nome !== undefined) {
@@ -55,7 +55,11 @@ router.put('/conta/perfil', async (req, res) => {
 
 router.put('/conta/senha', async (req, res) => {
   const { atual, nova } = req.body ?? {};
-  const conta = await db.get('SELECT senha, teste FROM usuarios WHERE id = ?', req.usuario.id);
+  const conta = await db.get('SELECT senha, teste, google_sub FROM usuarios WHERE id = ?', req.usuario.id);
+  // Quem entrou com código não cria nem troca senha (seria um acesso que não vence)
+  if (req.usuario.porCodigo !== undefined || String(conta.google_sub).startsWith('codigo:')) {
+    return res.status(400).json({ erro: 'Entrando com código não dá para mexer na senha' });
+  }
   if (conta.teste) return res.status(400).json({ erro: 'Conta de teste não tem senha' });
   if (conta.senha && !senhaConfere(atual, conta.senha)) return res.status(400).json({ erro: 'A senha atual está errada' });
   const problema = problemaNaSenha(nova);
@@ -68,7 +72,7 @@ router.put('/conta/senha', async (req, res) => {
 
 // Sair de todos os aparelhos: os tokens antigos deixam de valer; esta aba continua, com um token novo
 router.post('/conta/sair-de-todos', async (req, res) => {
-  res.set('X-Token-Novo', await novaSessao(req.usuario.id));
+  res.set('X-Token-Novo', await novaSessao(req.usuario.id, req.usuario.porCodigo ?? null));
   res.status(204).end();
 });
 

@@ -87,7 +87,9 @@ export default function MinhaConta() {
     <p className={aviso.erro ? 'erro' : styles.ok} role="status">{aviso.texto}</p>
   );
   const senhaPronta = senhas.nova.length >= 8 && senhas.nova === senhas.repetir && (!usuario.comSenha || senhas.atual);
-  const entra = [usuario.comGoogle && 'Google', usuario.comSenha && 'e-mail e senha'].filter(Boolean).join(' ou ');
+  const entra = [usuario.comGoogle && 'Google', usuario.comSenha && 'e-mail e senha', usuario.porCodigo !== undefined && 'código de acesso'].filter(Boolean).join(' ou ');
+  // Entrou com código (ou a conta só tem código): senha não se mexe aqui
+  const semSenha = usuario.teste || usuario.porCodigo !== undefined || (!usuario.comGoogle && !usuario.email);
 
   return (
     <div className={styles.conta}>
@@ -132,12 +134,12 @@ export default function MinhaConta() {
       {/* Como entra */}
       <section className={styles.bloco}>
         <span className={styles.rotulo}>Conta</span>
-        <p className={styles.email}>{usuario.email || 'sem e-mail (conta de teste)'}</p>
+        <p className={styles.email}>{usuario.email || (usuario.teste ? 'sem e-mail (conta de teste)' : 'sem e-mail (entra com código)')}</p>
         {entra && <small className={styles.ajuda}>Entra com {entra}.</small>}
       </section>
 
       {/* Senha */}
-      {!usuario.teste && (
+      {!semSenha && (
         <form className={styles.bloco} onSubmit={salvarSenha}>
           <span className={styles.rotulo}>{usuario.comSenha ? 'Trocar a senha' : 'Criar uma senha'}</span>
           {!usuario.comSenha && <small className={styles.ajuda}>Para entrar também com o e-mail e uma senha, sem o botão do Google.</small>}

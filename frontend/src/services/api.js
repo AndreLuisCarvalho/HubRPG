@@ -95,6 +95,11 @@ export const api = {
   cadastrar: (dados) => requisicao('/auth/cadastro', { method: 'POST', body: dados }),
   entrarComSenha: (dados) => requisicao('/auth/entrar', { method: 'POST', body: dados }),
   // Esqueci a senha: deixa um pedido para o dono do site ({ email, recaptcha | desafio + resposta })
+  entrarComCodigo: (dados) => requisicao('/auth/codigo', { method: 'POST', body: dados }),
+  // Código de acesso (só o dono): sem id cria uma conta nova
+  gerarCodigo: (id, nome) => requisicao(id ? `/contas/${id}/codigo` : '/contas/codigo', { method: 'POST', body: { nome } }),
+  renovarCodigo: (id) => requisicao(`/contas/${id}/codigo/renovar`, { method: 'POST' }),
+  cancelarCodigo: (id) => requisicao(`/contas/${id}/codigo`, { method: 'DELETE' }),
   pedirSenhaNova: (dados) => requisicao('/auth/esqueci', { method: 'POST', body: dados }),
   // Minha conta (devolvem { usuario })
   salvarPerfil: (mudancas) => requisicao('/conta/perfil', { method: 'PUT', body: mudancas }),

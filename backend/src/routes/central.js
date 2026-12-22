@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto';
 import { Router } from 'express';
 import { db } from '../db.js';
-import { exigirDono } from '../auth.js';
+import { CODIGO_ERROS_MAXIMO, exigirDono } from '../auth.js';
 
 /*
  * Central do dono do site: o que merece atenção num lugar só.
  * - Erros do site: o navegador avisa (POST /erros) quando uma parte quebrou. Erros iguais viram uma
  *   linha só, com contador; marcar como resolvido some da lista e volta sozinho se acontecer de novo.
  * - Backup: o navegador do dono avisa quando um backup no Drive termina; passou de DIAS_BACKUP, alerta.
- * - Segurança: pedidos de senha esperando, contas bloqueadas, logins travados por senha errada.
+ * - Segurança: pedidos de senha esperando, contas bloqueadas, logins travados por senha ou código errado.
  * - Armazenamento: o tamanho do banco (aviso a partir de LIMITE_BANCO_MB, padrão 400).
  */
 const router = Router({ caseSensitive: true });
@@ -66,12 +66,17 @@ async function resumo() {
   const { n: erros } = await db.get('SELECT COUNT(*) AS n FROM erros_site WHERE resolvido = 0');
   const { n: pedidos } = await db.get('SELECT COUNT(*) AS n FROM usuarios WHERE pedido_senha IS NOT NULL');
   const { n: pendentes } = await db.get('SELECT COUNT(*) AS n FROM usuarios WHERE aprovado = 0');
+  // Código travado por muitos erros: só o dono libera (renovando)
+  const { n: codigosTravados } = await db.get(
+    "SELECT COUNT(*) AS n FROM usuarios WHERE codigo_acesso <> '' AND codigo_erros >= ?", CODIGO_ERROS_MAXIMO,
+  );
   const em = await backupEm();
   const dias = diasDesde(em);
   return {
     erros,
     pedidos,
     pendentes,
+    codigosTravados,
     backup: { em, dias, atrasado: dias === null || dias >= DIAS_BACKUP },
   };
 }
@@ -79,7 +84,7 @@ async function resumo() {
 // Leve: o aviso ao abrir o site
 router.get('/contas/central/resumo', async (req, res) => {
   const r = await resumo();
-  res.json({ ...r, total: r.erros + r.pedidos + r.pendentes + (r.backup.atrasado ? 1 : 0) });
+  res.json({ ...r, total: r.erros + r.pedidos + r.pendentes + r.codigosTravados + (r.backup.atrasado ? 1 : 0) });
 });
 
 async function tamanhoDoBanco() {
@@ -109,7 +114,7 @@ router.get('/contas/central', async (req, res) => {
     ...base,
     errosLista: erros,
     resolvidos,
-    seguranca: { pedidos: base.pedidos, pendentes: base.pendentes, bloqueadas, travados, semDono: !process.env.DONO_EMAIL?.trim() },
+    seguranca: { pedidos: base.pedidos, pendentes: base.pendentes, bloqueadas, travados, codigosTravados: base.codigosTravados, semDono: !process.env.DONO_EMAIL?.trim() },
     armazenamento: { ...banco, limiteMb, alerta: banco.total / 1_048_576 >= limiteMb * 0.8 },
     diasBackup: DIAS_BACKUP,
   });
