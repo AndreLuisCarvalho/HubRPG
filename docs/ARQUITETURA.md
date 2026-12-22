@@ -212,6 +212,8 @@ router.get('/fichas/:id', async (req, res) => {
 
 **Meus personagens** (`routes/meusPersonagens.js`, tabela `meus_personagens`): até 3 agentes por conta, fora de
 campanha, com a mesma ficha de agente (`/personagem/:id`). Só o dono da conta lê e muda.
+O jogador sem agente pode enviar um deles para a campanha (`routes/envios.js`, tabela `envios_personagem`); o
+mestre aceita (vira o agente, numa cópia) ou recusa. Só em campanhas de Ordem Paranormal.
 
 ### 5.3 A fábrica de rotas
 

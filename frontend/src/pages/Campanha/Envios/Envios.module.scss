@@ -1,0 +1,53 @@
+.envios {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--cor) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--cor) 10%, transparent);
+
+  p { flex: 1 1 200px; }
+  small { display: block; color: var(--texto-suave); }
+
+  img, .letra {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  .letra {
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--cor) 35%, transparent);
+  }
+
+  button {
+    padding: 7px 14px;
+    border: 1px solid #3a3a48;
+    border-radius: 999px;
+    background: #17171f;
+    color: var(--texto);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+
+    &:hover, &:focus-visible { border-color: var(--cor); }
+    &:disabled { opacity: 0.5; cursor: default; }
+  }
+
+  button.principal {
+    border-color: var(--cor);
+    background: color-mix(in srgb, var(--cor) 55%, black);
+  }
+}

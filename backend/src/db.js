@@ -350,6 +350,18 @@ async function iniciar() {
     ultimo_em   TEXT DEFAULT CURRENT_TIMESTAMP
   )`);
   await db.run('CREATE TABLE IF NOT EXISTS central (chave TEXT PRIMARY KEY, valor TEXT NOT NULL DEFAULT \'\')');
+  // Personagem enviado para uma campanha, esperando o mestre (cópia do jeito que foi enviado)
+  await db.run(`CREATE TABLE IF NOT EXISTS envios_personagem (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    campanha_id INTEGER NOT NULL,
+    usuario_id  INTEGER NOT NULL,
+    nome        TEXT NOT NULL,
+    imagem      TEXT NOT NULL DEFAULT '',
+    dados       TEXT NOT NULL DEFAULT '{}',
+    recusado    INTEGER NOT NULL DEFAULT 0,
+    criado_em   TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (campanha_id, usuario_id)
+  )`);
   // Agentes que a conta guarda fora de campanha ("Meus personagens" no menu)
   await db.run(`CREATE TABLE IF NOT EXISTS meus_personagens (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,

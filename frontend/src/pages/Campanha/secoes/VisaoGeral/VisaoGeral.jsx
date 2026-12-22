@@ -10,6 +10,7 @@ import { reduzirDocumento } from '../../../../services/imagem';
 import { formatarData, organizarSessoes, quantoFalta } from '../Sessoes/agenda';
 import ResumoSessao from '../Sessoes/ResumoSessao';
 import MapaAtual from './MapaAtual';
+import Envios from '../../Envios/Envios';
 import styles from './VisaoGeral.module.scss';
 import { confirmar } from '../../../../components/Confirmar/Confirmar';
 
@@ -53,6 +54,7 @@ export default function VisaoGeral({ campanha, onAtualizar }) {
       <Cabecalho campanha={campanha} onAtualizar={onAtualizar} />
 
       {erro && <p className="erro">{erro}</p>}
+      <Envios campanha={campanha} onMudou={() => api.listarFichas(campanha.id, 'jogador').then(setAgentes).catch(() => {})} />
 
       <div className={styles.blocos}>
         <Sessoes campanha={campanha} sessoes={sessoes} />
