@@ -92,8 +92,10 @@ function vela(ctx, x, base, tremor) {
   cera.addColorStop(0.45, '#d8c6a0');
   cera.addColorStop(1, '#5c4c3a');
   ctx.fillStyle = cera;
+  // Sem roundRect: navegadores antigos (o do Nintendo Switch) não têm
+  ctx.fillRect(x - 26, topo, 52, 130);
   ctx.beginPath();
-  ctx.roundRect(x - 26, topo, 52, 130, 7);
+  ctx.ellipse(x, base, 26, 7, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#efdcae';
   ctx.beginPath();
@@ -191,17 +193,18 @@ export default function CenaMesa() {
 
     const desenhar = (ms = 0) => desenharMesa(ctx, largura, altura, parado ? 2 : ms / 1000);
     const animar = (ms) => { desenhar(ms); quadro = requestAnimationFrame(animar); };
-    const medir = new ResizeObserver(() => {
+    const medir = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       ({ clientWidth: largura, clientHeight: altura } = canvas);
       canvas.width = largura * dpr;
       canvas.height = altura * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       desenhar(performance.now());
-    });
-    medir.observe(canvas);
+    };
+    medir();
+    window.addEventListener('resize', medir);
     if (!parado) quadro = requestAnimationFrame(animar);
-    return () => { cancelAnimationFrame(quadro); medir.disconnect(); };
+    return () => { cancelAnimationFrame(quadro); window.removeEventListener('resize', medir); };
   }, []);
 
   return <canvas ref={tela} className={styles.cenaMesa} aria-hidden="true" />;
