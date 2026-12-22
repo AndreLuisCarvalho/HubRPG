@@ -1,15 +1,13 @@
 import { Router } from 'express';
 import { db } from '../db.js';
 import {
-  CAMPOS_DA_CONTA, ehDoGoogle, hashDaSenha, novaSessao, paraOSite, problemaNaSenha, senhaConfere,
+  CAMPOS_DA_CONTA, ehDoGoogle, novaSessao, paraOSite,
 } from '../auth.js';
 
 /*
- * Minha conta (a própria conta logada): apelido, foto, senha e preferências.
+ * Minha conta (a própria conta logada): apelido, foto e preferências.
  * - Apelido / foto: escolhidos pela pessoa, o login do Google não passa mais por cima. Vazio volta
  *   para o do Google (contas do Google).
- * - Senha: quem já tem confirma a atual; conta do Google sem senha pode criar uma (aí entra também
- *   com e-mail e senha).
  * - Preferências: um objeto { chave: valor } que o site lê e grava (visão, seções recolhidas…),
  *   para valer em qualquer aparelho.
  */
@@ -53,23 +51,6 @@ router.put('/conta/perfil', async (req, res) => {
   // Sem isto a tela esqueceria que esta sessão é por código
   const { porCodigo } = req.usuario;
   res.json({ usuario: { ...await minhaConta(req.usuario.id), ...(porCodigo !== undefined && { porCodigo }) } });
-});
-
-router.put('/conta/senha', async (req, res) => {
-  const { atual, nova } = req.body ?? {};
-  const conta = await db.get('SELECT senha, teste, google_sub FROM usuarios WHERE id = ?', req.usuario.id);
-  // Quem entrou com código não cria nem troca senha (seria um acesso que não vence)
-  if (req.usuario.porCodigo !== undefined || String(conta.google_sub).startsWith('codigo:')) {
-    return res.status(400).json({ erro: 'Entrando com código não dá para mexer na senha' });
-  }
-  if (conta.teste) return res.status(400).json({ erro: 'Conta de teste não tem senha' });
-  if (conta.senha && !senhaConfere(atual, conta.senha)) return res.status(400).json({ erro: 'A senha atual está errada' });
-  const problema = problemaNaSenha(nova);
-  if (problema) return res.status(400).json({ erro: problema });
-  await db.run('UPDATE usuarios SET senha = ? WHERE id = ?', hashDaSenha(nova), req.usuario.id);
-  // Senha nova derruba os outros aparelhos (e quem tiver um token roubado); esta aba recebe um token novo
-  res.set('X-Token-Novo', await novaSessao(req.usuario.id));
-  res.json({ usuario: await minhaConta(req.usuario.id) });
 });
 
 // Sair de todos os aparelhos: os tokens antigos deixam de valer; esta aba continua, com um token novo

@@ -13,7 +13,6 @@ import styles from './MinhaConta.module.scss';
 export default function MinhaConta() {
   const { usuario, atualizarUsuario } = useConta();
   const [nome, setNome] = useState(usuario.nome);
-  const [senhas, setSenhas] = useState({ atual: '', nova: '', repetir: '' });
   const [ocupado, setOcupado] = useState('');     // qual parte está salvando
   const [aviso, setAviso] = useState({ parte: '', texto: '', erro: false });
   const app = useInstalar();
@@ -54,16 +53,6 @@ export default function MinhaConta() {
     if (novo) setNome(novo.nome);
   }
 
-  async function salvarSenha(e) {
-    e.preventDefault();
-    const ok = await executar(
-      'senha',
-      () => api.trocarSenha(senhas.atual, senhas.nova),
-      usuario.comSenha ? 'Senha trocada.' : 'Senha criada: agora você também entra com e-mail e senha.',
-    );
-    if (ok) setSenhas({ atual: '', nova: '', repetir: '' });
-  }
-
   async function sairDeTodos() {
     const sim = await confirmar({
       titulo: 'Sair de todos os outros aparelhos?',
@@ -86,10 +75,7 @@ export default function MinhaConta() {
   const avisoDe = (parte) => aviso.parte === parte && aviso.texto && (
     <p className={aviso.erro ? 'erro' : styles.ok} role="status">{aviso.texto}</p>
   );
-  const senhaPronta = senhas.nova.length >= 8 && senhas.nova === senhas.repetir && (!usuario.comSenha || senhas.atual);
-  const entra = [usuario.comGoogle && 'Google', usuario.comSenha && 'e-mail e senha', usuario.porCodigo !== undefined && 'código de acesso'].filter(Boolean).join(' ou ');
-  // Entrou com código (ou a conta só tem código): senha não se mexe aqui
-  const semSenha = usuario.teste || usuario.porCodigo !== undefined || (!usuario.comGoogle && !usuario.email);
+  const entra = [usuario.comGoogle && 'Google', usuario.porCodigo !== undefined && 'código de acesso'].filter(Boolean).join(' ou ');
 
   return (
     <div className={styles.conta}>
@@ -138,24 +124,6 @@ export default function MinhaConta() {
         {entra && <small className={styles.ajuda}>Entra com {entra}.</small>}
       </section>
 
-      {/* Senha */}
-      {!semSenha && (
-        <form className={styles.bloco} onSubmit={salvarSenha}>
-          <span className={styles.rotulo}>{usuario.comSenha ? 'Trocar a senha' : 'Criar uma senha'}</span>
-          {!usuario.comSenha && <small className={styles.ajuda}>Para entrar também com o e-mail e uma senha, sem o botão do Google.</small>}
-          {usuario.comSenha && (
-            <input type="password" value={senhas.atual} onChange={(e) => setSenhas((s) => ({ ...s, atual: e.target.value }))} placeholder="Senha atual" autoComplete="current-password" aria-label="Senha atual" />
-          )}
-          <input type="password" value={senhas.nova} onChange={(e) => setSenhas((s) => ({ ...s, nova: e.target.value }))} placeholder="Nova senha (mínimo 8)" autoComplete="new-password" aria-label="Nova senha" />
-          <input type="password" value={senhas.repetir} onChange={(e) => setSenhas((s) => ({ ...s, repetir: e.target.value }))} placeholder="Repita a nova senha" autoComplete="new-password" aria-label="Repita a nova senha" />
-          {senhas.repetir && senhas.nova !== senhas.repetir && <small className={styles.ajuda}>As senhas não são iguais.</small>}
-          <button type="submit" className={styles.botao} disabled={!senhaPronta || Boolean(ocupado)}>
-            {usuario.comSenha ? 'Trocar senha' : 'Criar senha'}
-          </button>
-          {avisoDe('senha')}
-        </form>
-      )}
-
       {/* App: instalar na tela inicial e avisos (neste aparelho) */}
       <section className={styles.bloco}>
         <span className={styles.rotulo}>Aplicativo</span>
@@ -197,7 +165,7 @@ export default function MinhaConta() {
         <small className={styles.ajuda}>
           {usuario.porCodigo !== undefined
             ? 'O login vale enquanto o seu código valer (30 dias; o dono do site renova).'
-            : 'O login vale 7 dias e se renova sozinho enquanto você usa o site. Trocar a senha já desconecta os outros aparelhos.'}
+            : 'O login vale 7 dias e se renova sozinho enquanto você usa o site.'}
         </small>
         <button type="button" className={styles.botao} disabled={Boolean(ocupado)} onClick={sairDeTodos}>
           {ocupado === 'aparelhos' ? 'Saindo…' : 'Sair de todos os outros aparelhos'}

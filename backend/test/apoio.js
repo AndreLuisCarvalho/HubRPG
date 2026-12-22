@@ -6,8 +6,7 @@ import path from 'node:path';
 
 export async function subirApi() {
   const pasta = mkdtempSync(path.join(os.tmpdir(), 'hubrpg-teste-'));
-  for (const nome of ['TURSO_AUTH_TOKEN', 'ABLY_KEY', 'RECAPTCHA_SITE_KEY', 'RECAPTCHA_SECRET',
-    'GOOGLE_CLIENT_ID', 'ORIGEM_SITE', 'LIMITE_CONTAS']) delete process.env[nome];
+  for (const nome of ['TURSO_AUTH_TOKEN', 'ABLY_KEY', 'GOOGLE_CLIENT_ID', 'ORIGEM_SITE', 'LIMITE_CONTAS']) delete process.env[nome];
   Object.assign(process.env, {
     VERCEL: '1',   // não abre a porta 4000
     SESSAO_SEGREDO: 'so-para-teste',
@@ -38,13 +37,6 @@ export async function subirApi() {
     return { id, token: auth.criarToken(id) };
   };
 
-  // O "não sou um robô" simples (sem as chaves do reCAPTCHA)
-  const desafio = async () => {
-    const { corpo } = await api('GET', '/auth/desafio');
-    const [a, b] = corpo.pergunta.split(' + ').map(Number);
-    return { desafio: corpo.desafio, resposta: a + b };
-  };
-
   const fechar = () => {
     servidor.close();
     servidor.closeAllConnections();
@@ -67,5 +59,5 @@ export async function subirApi() {
     },
   };
 
-  return { url, db, auth: authAprovado, api, conta, desafio, fechar };
+  return { url, db, auth: authAprovado, api, conta, fechar };
 }

@@ -18,11 +18,10 @@ router.use('/contas', exigirDono);
 
 router.get('/contas', async (req, res) => {
   const contas = await db.all(`
-    SELECT id, nome, email, foto, teste, bloqueado, aprovado, criado_em, ultimo_acesso, google_sub, pedido_senha,
-      CASE WHEN senha <> '' THEN 1 ELSE 0 END AS tem_senha,
+    SELECT id, nome, email, foto, teste, bloqueado, aprovado, criado_em, ultimo_acesso, google_sub,
       CASE WHEN codigo_acesso <> '' THEN 1 ELSE 0 END AS tem_codigo, codigo_nome, codigo_vence, codigo_erros
     FROM usuarios
-    ORDER BY teste, aprovado, pedido_senha IS NULL, bloqueado, nome
+    ORDER BY teste, aprovado, bloqueado, nome
   `);
   const participacoes = await db.all(`
     SELECT m.usuario_id, m.papel, c.id, c.nome
@@ -32,12 +31,12 @@ router.get('/contas', async (req, res) => {
   res.json({
     limite: LIMITE,
     usadas: await vagasUsadas(),
-    contas: contas.map(({ google_sub: sub, tem_senha: temSenha, tem_codigo: temCodigo, codigo_nome: nomeDoCodigo, codigo_vence: vence, codigo_erros: erros, ...u }) => ({
+    contas: contas.map(({ google_sub: sub, tem_codigo: temCodigo, codigo_nome: nomeDoCodigo, codigo_vence: vence, codigo_erros: erros, ...u }) => ({
       ...u,
       codigo: temCodigo ? { nome: nomeDoCodigo, vence, travado: erros >= CODIGO_ERROS_MAXIMO } : null,
       dono: ehDono({ ...u, google_sub: sub }),
       // Como a conta entra: 'google', 'senha' (e-mail e senha) ou os dois
-      entra: [!u.teste && ehDoGoogle(sub) && 'Google', temSenha && 'senha', temCodigo && 'código'].filter(Boolean).join(' e '),
+      entra: [!u.teste && ehDoGoogle(sub) && 'Google', temCodigo && 'código'].filter(Boolean).join(' e '),
       campanhas: participacoes
         .filter((p) => p.usuario_id === u.id)
         .map(({ id, nome, papel }) => ({ id, nome, papel })),
@@ -179,28 +178,6 @@ router.delete('/contas/:id/codigo', async (req, res) => {
     conta.id,
   );
   res.status(204).end();
-});
-
-/*
- * Senha esquecida (não há envio de e-mail): o dono gera uma senha provisória e passa para a pessoa,
- * que troca em Minha conta. Só para contas que entram com e-mail e senha.
- */
-router.post('/contas/:id/senha', async (req, res) => {
-  const conta = await buscarConta(req, res);
-  if (!conta) return;
-  const comSenha = await db.get("SELECT 1 AS sim FROM usuarios WHERE id = ? AND senha <> ''", conta.id);
-  if (conta.teste || !comSenha) return res.status(400).json({ erro: 'Esta conta não entra com senha' });
-  // Sem letras que se confundem (0/O, 1/l/I)
-  const letras = 'abcdefghjkmnpqrstuvwxyz23456789';
-  const provisoria = Array.from({ length: 10 }, () => letras[randomInt(letras.length)]).join('');
-  // A senha nova atende o pedido (se havia)
-  await db.run('UPDATE usuarios SET senha = ?, pedido_senha = NULL WHERE id = ?', hashDaSenha(provisoria), conta.id);
-  // Senha redefinida derruba quem já estava logado nessa conta (se for a própria, esta aba continua)
-  const token = await novaSessao(conta.id);
-  if (conta.id === req.usuario.id) res.set('X-Token-Novo', token);
-  // Quem errou demais já pode entrar com a senha provisória
-  await limparTentativas(`login:${String(conta.email).toLowerCase()}`);
-  res.json({ senha: provisoria });
 });
 
 /*

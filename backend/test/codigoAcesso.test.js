@@ -26,7 +26,6 @@ describe('código de acesso', () => {
     assert.equal(r.corpo.usuario.comGoogle, false);
     assert.equal(r.corpo.usuario.dono, false);
     assert.equal((await t.api('GET', '/auth/eu', r.corpo.token)).status, 200);
-    assert.equal((await t.api('PUT', '/conta/senha', r.corpo.token, { nova: '12345678' })).status, 400);
     assert.equal((await gerar('joao do switch')).status, 409);
   });
 

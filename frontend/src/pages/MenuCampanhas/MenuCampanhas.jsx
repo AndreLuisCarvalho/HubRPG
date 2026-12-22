@@ -24,7 +24,7 @@ export default function MenuCampanhas() {
   const { usuario, sair } = useConta();
   // Dono: quantas pessoas pediram senha nova (vem com a conta; diminui ao gerar a provisória)
   const [pedidosDeSenha, setPedidosDeSenha] = useState(usuario.pedidosDeSenha ?? 0);
-  // Dono: o que pede atenção na Central (erros, backup atrasado, pedidos de senha)
+  // Dono: o que pede atenção na Central (erros, backup atrasado, conta esperando)
   const [central, setCentral] = useState(null);
   const [abaDaJanela, setAbaDaJanela] = useState('contas');
   const atualizarCentral = useCallback(() => {
@@ -109,7 +109,7 @@ export default function MenuCampanhas() {
           <p className={styles.subtitulo}>{campanhas.length ? 'Selecione a campanha' : 'Crie uma campanha ou entre na de alguém com o código'}</p>
         </header>
 
-        {/* Dono: avisa ao abrir o site quando a Central tem algo (erro, backup atrasado, pedido de senha) */}
+        {/* Dono: avisa ao abrir o site quando a Central tem algo (erro, backup atrasado, conta esperando) */}
         {usuario.dono && central?.total > 0 && (
           <button type="button" className={styles.avisoCentral} onClick={() => { setAbaDaJanela('central'); setJanela('contas'); }}>
             <b>Central</b>
@@ -117,7 +117,6 @@ export default function MenuCampanhas() {
               central.erros > 0 && `${central.erros} erro${central.erros === 1 ? '' : 's'} no site`,
               central.backup.atrasado && 'backup atrasado',
               central.pendentes > 0 && `${central.pendentes} conta${central.pendentes === 1 ? '' : 's'} esperando aprovação`,
-              central.pedidos > 0 && `${central.pedidos} pedido${central.pedidos === 1 ? '' : 's'} de senha`,
               central.codigosTravados > 0 && `${central.codigosTravados} código${central.codigosTravados === 1 ? '' : 's'} de acesso travado${central.codigosTravados === 1 ? '' : 's'}`,
             ].filter(Boolean).join(' · ')}
           </button>
