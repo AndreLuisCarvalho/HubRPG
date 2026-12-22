@@ -602,6 +602,10 @@ para acordar, e o banco fica ao lado da API. O site (parte visual) continua na V
   `docker compose run --rm api node scripts/baixarDoTurso.js` escreve `dados/hubrpg.sqlite.novo`; na próxima
   reinicialização `entrada.sh` põe esse arquivo no lugar do banco (o antigo fica como `.anterior`).
   O Turso só é lido, nunca alterado.
+- Atualização automática: `servidor/atualizarSozinho.sh` (cron, a cada 5 minutos) publica quando a pasta `backend`
+  muda na `main`. Espera a sessão ao vivo terminar e volta para a versão anterior se a nova não responder.
+  Ligar uma vez, no servidor: `sudo sh ~/mestria/servidor/atualizarSozinho.sh ligar`. Registro em
+  `~/mestria/atualizacao.log`.
 - Cópia diária: `docker compose exec -T api node scripts/copiaDiaria.js` (cron do servidor) guarda as últimas 7 em
   `dados/copias/`. Fica no mesmo disco: serve para desfazer um erro, não para perder o disco; para isso há o backup do Drive.
 - O destino do `/api` em `frontend/vercel.json` é `https://54-207-37-84.sslip.io` (antes, a API na
