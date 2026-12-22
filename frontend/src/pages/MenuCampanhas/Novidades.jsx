@@ -18,7 +18,8 @@ function proximas(sessoes) {
 const LIBERADO = { mapa: 'Novo mapa', item: 'Novo item', arquivo: 'Novo arquivo', puzzle: 'Novo puzzle' };
 
 // Avisos e coisas liberadas numa lista só, o mais novo primeiro
-const recentes = ({ avisos = [], liberadas = [] }) => [   // vazio: servidor ainda na versão anterior
+const recentes = ({ avisos = [], liberadas = [], atualizacoes = [] }) => [   // vazio: servidor ainda na versão anterior
+  ...atualizacoes.map((a) => ({ ...a, chave: `site-${a.id}`, rotulo: 'Atualização do site', quando: a.criado_em })),
   ...avisos.map((a) => ({ ...a, chave: `aviso-${a.id}`, rotulo: 'Aviso', quando: a.criado_em })),
   ...liberadas.map((l, i) => ({ ...l, chave: `liberada-${i}`, rotulo: LIBERADO[l.tipo], texto: l.nome })),
 ].sort((a, b) => b.quando.localeCompare(a.quando));
@@ -57,7 +58,7 @@ export default function Novidades() {
       })}
       {noticias.map((n) => (
         <article key={n.chave} className={styles.item} style={{ '--cor': n.cor || '#8b5cf6' }}>
-          <small>{n.rotulo} · {n.campanha} · {diaDoAviso(n.quando)}</small>
+          <small>{[n.rotulo, n.campanha, diaDoAviso(n.quando)].filter(Boolean).join(' · ')}</small>
           <p>{n.texto}</p>
         </article>
       ))}

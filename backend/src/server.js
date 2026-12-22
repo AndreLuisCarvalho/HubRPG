@@ -22,6 +22,7 @@ import meusPersonagensRouter from './routes/meusPersonagens.js';
 import enviosRouter from './routes/envios.js';
 import novidadesRouter from './routes/novidades.js';
 import avisosRouter from './routes/avisos.js';
+import atualizacoesRouter from './routes/atualizacoes.js';
 import puzzlesRouter from './routes/puzzles.js';
 import backupRouter from './routes/backup.js';
 import centralRouter from './routes/central.js';
@@ -147,6 +148,7 @@ app.use('/api', meusPersonagensRouter);
 app.use('/api', enviosRouter);
 app.use('/api', novidadesRouter);
 app.use('/api', avisosRouter);
+app.use('/api', atualizacoesRouter);
 // Antes das campanhas: /campanhas/:id/roteiro (o quadro geral do mestre)
 app.use('/api', roteiroCampanhaRouter);
 app.use('/api', musicaRouter);
