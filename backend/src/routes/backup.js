@@ -22,7 +22,7 @@ router.use('/contas/backup', exigirDono, (req, res, next) => {
 
 const TABELAS = ['usuarios', 'campanhas', ...TABELAS_DA_CAMPANHA, 'imagens_dado', 'fundos_combate'];
 // Fora do backup: o hash da senha (não vai para o Drive) e a cópia com névoa (o site gera de novo)
-const FORA = { usuarios: ['senha'], mapas: ['imagem_jogadores'] };
+const FORA = { usuarios: ['senha', 'codigo_acesso'], mapas: ['imagem_jogadores'] };
 
 export const GRANDE = 100_000;      // caracteres: acima disso o valor vem à parte
 export const PEDACO = 1_000_000;    // caracteres por pedaço

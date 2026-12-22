@@ -122,11 +122,65 @@ function ComEmail({ senhaMinima, recaptcha }) {
   );
 }
 
-/** Tela de entrada: botão "Fazer login com o Google" ou e-mail e senha. */
+/**
+ * Entrar com nome + código de 6 números (o dono do site gera). Para quem não consegue usar o Google
+ * (ex.: navegador de videogame): não depende de nada de fora, nem do "não sou robô".
+ */
+function ComCodigo({ onVoltar }) {
+  const { entrarComCodigo } = useConta();
+  const [nome, setNome] = useState('');
+  const [codigo, setCodigo] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState('');
+  const pronto = nome.trim() && codigo.length === 6;
+
+  async function enviar(e) {
+    e.preventDefault();
+    if (!pronto) return;
+    setEnviando(true);
+    setErro('');
+    try {
+      await entrarComCodigo({ nome: nome.trim(), codigo });
+    } catch (falha) {
+      setErro(falha.message);
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <form className={styles.email} onSubmit={enviar}>
+      <label>
+        <span>Nome</span>
+        <input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={40} autoComplete="nickname" autoFocus />
+      </label>
+      <label>
+        <span>Código</span>
+        {/* Um campo só (parecendo 6 casas): pular entre 6 campos falha em teclado de videogame */}
+        <input
+          className={styles.codigo}
+          value={codigo}
+          onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          placeholder="······"
+        />
+      </label>
+      <small className={styles.ajuda}>Os 6 números que o dono do site te passou (não é o código da campanha).</small>
+      {erro && <p className="erro">{erro}</p>}
+      <button type="submit" className={styles.enviar} disabled={!pronto || enviando}>
+        {enviando ? 'Aguarde…' : 'Entrar'}
+      </button>
+      <button type="button" className={styles.linkEsqueci} onClick={onVoltar}>← Outras formas de entrar</button>
+    </form>
+  );
+}
+
+/** Tela de entrada: Google, código de acesso ou e-mail e senha. */
 export default function Login() {
   const { entrarComGoogle } = useConta();
   const [config, setConfig] = useState(null);
   const [erro, setErro] = useState('');
+  const [comCodigo, setComCodigo] = useState(false);
   const botao = useRef(null);
 
   useEffect(() => {
@@ -135,7 +189,7 @@ export default function Login() {
 
   // Botão oficial do Google (desenhado por eles dentro da div)
   useEffect(() => {
-    if (!config?.googleClientId) return;
+    if (!config?.googleClientId || comCodigo) return;
     const efeito = { vivo: true };
     carregarGoogle().then(() => {
       if (!efeito.vivo || !botao.current) return;
@@ -148,9 +202,9 @@ export default function Login() {
       window.google.accounts.id.renderButton(botao.current, {
         theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with', locale: 'pt-BR', width: 280,
       });
-    }).catch((e) => setErro(e.message));
+    }).catch((e) => { if (efeito.vivo) setErro(e.message); });
     return () => { efeito.vivo = false; };
-  }, [config, entrarComGoogle]);
+  }, [config, entrarComGoogle, comCodigo]);
 
   return (
     <main className={styles.pagina}>
@@ -160,15 +214,21 @@ export default function Login() {
         <h1>HubRPG</h1>
         <p className={styles.texto}>Entre com a sua conta para abrir as suas campanhas ou entrar na mesa de alguém com o código.</p>
 
-        {config?.googleClientId && <div ref={botao} className={styles.google} />}
-        {config && !config.googleClientId && (
-          <p className={styles.aviso}>Login do Google ainda não configurado (falta o GOOGLE_CLIENT_ID no servidor).</p>
-        )}
-
-        {config?.loginComSenha && (
+        {comCodigo ? <ComCodigo onVoltar={() => setComCodigo(false)} /> : (
           <>
-            <p className={styles.ou}><span>ou com e-mail e senha</span></p>
-            <ComEmail senhaMinima={config.senhaMinima ?? 8} recaptcha={config.recaptcha} />
+            {config?.googleClientId && <div ref={botao} className={styles.google} />}
+            {config && !config.googleClientId && (
+              <p className={styles.aviso}>Login do Google ainda não configurado (falta o GOOGLE_CLIENT_ID no servidor).</p>
+            )}
+
+            <button type="button" className={styles.enviar} onClick={() => { setErro(''); setComCodigo(true); }}>Tenho um código</button>
+
+            {config?.loginComSenha && (
+              <>
+                <p className={styles.ou}><span>ou com e-mail e senha</span></p>
+                <ComEmail senhaMinima={config.senhaMinima ?? 8} recaptcha={config.recaptcha} />
+              </>
+            )}
           </>
         )}
 

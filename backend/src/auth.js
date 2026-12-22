@@ -11,6 +11,9 @@ import { limparTentativas, MUITAS_TENTATIVAS, passouDoLimite } from './limite.js
  *   cadastro e a entrada pedem o "não sou robô" (uma conta fácil, conferida aqui). O e-mail dessas
  *   contas não é verificado: por isso nunca valem como dono do site, e se alguém entrar pelo Google
  *   com o mesmo e-mail, a conta passa a ser dele (e a senha antiga deixa de valer).
+ * - Ou com nome e código de acesso de 6 dígitos, que só o dono gera (para quem não consegue usar o
+ *   Google, ex.: num videogame). Vale 30 dias, renováveis; vencido ou cancelado, a sessão aberta
+ *   com ele cai (o token leva a série do código).
  * - Depois disso o servidor devolve o NOSSO token (assinado com SESSAO_SEGREDO), que o site manda
  *   em cada pedido no cabeçalho "Authorization: Bearer …" (funciona mesmo com site e API em
  *   endereços diferentes na Vercel, sem depender de cookie).
@@ -20,7 +23,8 @@ import { limparTentativas, MUITAS_TENTATIVAS, passouDoLimite } from './limite.js
 const NA_NUVEM = Boolean(process.env.VERCEL || process.env.HUBRPG_SERVIDOR);
 const DIA = 24 * 60 * 60 * 1000;
 const DURACAO = 7 * DIA;   // o token vale 7 dias…
-const RENOVAR = 6 * DIA;   // …e quem usa o site ganha um novo por dia (vai no cabeçalho X-Token-Novo)
+const RENOVAR = 6 * DIA;
+export const CODIGO_DIAS = 30;   // …e quem usa o site ganha um novo por dia (vai no cabeçalho X-Token-Novo)
 // Quantas contas Google o site aceita no total (contas de teste do PC não contam)
 const LIMITE_CONTAS = Number(process.env.LIMITE_CONTAS) || 10;
 
@@ -46,16 +50,21 @@ export const assinaturaDaCapa = (id, qual, versao) => assinar(`capa:${qual}:${id
 
 // v: a versão da sessão da conta. Trocar a senha ou "Sair de todos os aparelhos" sobe a versão,
 // e os tokens antigos (de outros aparelhos, ou roubados) deixam de valer.
-export function criarToken(usuarioId, versao = 0) {
-  const corpo = base64url(JSON.stringify({ u: usuarioId, v: Number(versao) || 0, exp: Date.now() + DURACAO }));
+export function criarToken(usuarioId, versao = 0, serieDoCodigo = null) {
+  const corpo = base64url(JSON.stringify({
+    u: usuarioId, v: Number(versao) || 0,
+    // Com código a sessão dura o prazo dele (quem fica uma semana sem jogar não precisa digitar de novo)
+    exp: Date.now() + (serieDoCodigo !== null ? CODIGO_DIAS * DIA : DURACAO),
+    ...(serieDoCodigo !== null && { c: Number(serieDoCodigo) }),
+  }));
   return `${corpo}.${assinar(corpo)}`;
 }
 
 /** Derruba as outras sessões da conta e devolve um token novo para quem pediu */
-export async function novaSessao(usuarioId) {
+export async function novaSessao(usuarioId, serieDoCodigo = null) {
   await db.run('UPDATE usuarios SET sessao_versao = COALESCE(sessao_versao, 0) + 1 WHERE id = ?', usuarioId);
   const { sessao_versao: versao } = await db.get('SELECT sessao_versao FROM usuarios WHERE id = ?', usuarioId);
-  return criarToken(usuarioId, versao);
+  return criarToken(usuarioId, versao, serieDoCodigo);
 }
 
 function lerToken(token) {
@@ -72,20 +81,24 @@ function lerToken(token) {
   }
 }
 
+/** A conta entra pelo Google? (as de e-mail e senha e as só de código têm um prefixo no google_sub) */
+export const ehDoGoogle = (sub) => !/^(email|codigo):/.test(String(sub ?? ''));
+
 /**
  * O dono do site: a conta Google com o e-mail DONO_EMAIL (só ela abre a tela de Contas).
  */
 export function ehDono(usuario) {
   if (!usuario) return false;
   if (usuario.teste) return false;   // contas de teste antigas (o login de teste saiu do site)
-  // Conta de e-mail e senha: o e-mail não foi verificado, não vale como dono
-  if (String(usuario.google_sub ?? '').startsWith('email:')) return false;
+  // Conta de e-mail e senha (ou só de código): o e-mail não foi verificado, não vale como dono
+  if (!ehDoGoogle(usuario.google_sub)) return false;
   const dono = process.env.DONO_EMAIL?.trim().toLowerCase();
   return Boolean(dono) && usuario.email?.toLowerCase() === dono;
 }
 
 export const CAMPOS_DA_CONTA = `id, email, nome, foto, teste, bloqueado, aprovado, google_sub, nome_proprio, foto_propria,
-  CASE WHEN senha <> '' THEN 1 ELSE 0 END AS tem_senha, preferencias, sessao_versao`;
+  CASE WHEN senha <> '' THEN 1 ELSE 0 END AS tem_senha, preferencias, sessao_versao,
+  CASE WHEN codigo_acesso <> '' THEN 1 ELSE 0 END AS tem_codigo, codigo_vence, codigo_serie`;
 const lerJson = (t) => {
   try { const v = JSON.parse(t || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
 };
@@ -95,11 +108,11 @@ const lerJson = (t) => {
  */
 export const paraOSite = ({
   bloqueado: _b, aprovado: _a, google_sub: sub, tem_senha: temSenha, nome_proprio: nomeProprio, foto_propria: fotoPropria, preferencias,
-  sessao_versao: _versao, ...u
+  sessao_versao: _versao, tem_codigo: _temCodigo, codigo_vence: _vence, codigo_serie: _serie, ...u
 }) => ({
   ...u,
   dono: ehDono({ ...u, google_sub: sub }),
-  comGoogle: !u.teste && !String(sub ?? '').startsWith('email:'),
+  comGoogle: !u.teste && ehDoGoogle(sub),
   comSenha: Boolean(temSenha),
   nomeProprio: Boolean(nomeProprio),
   fotoPropria: Boolean(fotoPropria),
@@ -113,10 +126,14 @@ export async function identificar(req, res, next) {
   const conta = dados && await db.get(`SELECT ${CAMPOS_DA_CONTA} FROM usuarios WHERE id = ?`, dados.u);
   // Token de uma sessão derrubada (senha trocada, "sair de todos"): não vale mais
   const versao = Number(conta?.sessao_versao ?? 0);
-  if (conta && !conta.bloqueado && conta.aprovado !== 0 && versao === Number(dados.v ?? 0)) {
+  // Sessão aberta com código: só vale enquanto for o mesmo código, dentro do prazo
+  const porCodigo = dados?.c !== undefined;
+  const codigoVale = !porCodigo || Boolean(conta?.tem_codigo && Number(conta.codigo_serie) === dados.c && Number(conta.codigo_vence) > Date.now());
+  if (conta && codigoVale && !conta.bloqueado && conta.aprovado !== 0 && versao === Number(dados.v ?? 0)) {
     req.usuario = paraOSite(conta);
+    if (porCodigo) req.usuario.porCodigo = dados.c;
     // Perto de vencer: o site recebe um token novo e quem joga toda semana não precisa entrar de novo
-    if (dados.exp - Date.now() < RENOVAR) res.set('X-Token-Novo', criarToken(conta.id, versao));
+    if (dados.exp - Date.now() < RENOVAR) res.set('X-Token-Novo', criarToken(conta.id, versao, porCodigo ? dados.c : null));
   }
   next();
 }
@@ -222,12 +239,27 @@ export async function vagasUsadas() {
 // Dono: quantas pessoas pedem sua atenção em Contas (senha nova ou conta nova esperando aprovação)
 export const pedidosDeSenha = async () => (await db.get('SELECT COUNT(*) AS n FROM usuarios WHERE pedido_senha IS NOT NULL OR aprovado = 0')).n;
 
-async function respostaDeLogin(id) {
+async function respostaDeLogin(id, serieDoCodigo = null) {
   await marcarAcesso(id);
   const usuario = paraOSite(await db.get(`SELECT ${CAMPOS_DA_CONTA} FROM usuarios WHERE id = ?`, id));
   if (usuario.dono) usuario.pedidosDeSenha = await pedidosDeSenha();
   const { sessao_versao: versao } = await db.get('SELECT sessao_versao FROM usuarios WHERE id = ?', id);
-  return { token: criarToken(id, versao), usuario };
+  return { token: criarToken(id, versao, serieDoCodigo), usuario: { ...usuario, ...(serieDoCodigo !== null && { porCodigo: serieDoCodigo }) } };
+}
+
+/* ---------- Código de acesso ---------- */
+export const CODIGO_ERROS_MAXIMO = 20;   // erros seguidos até só o dono destravar
+export const validadeDoCodigo = () => Date.now() + CODIGO_DIAS * DIA;
+export const novoCodigo = () => String(randomInt(1_000_000)).padStart(6, '0');
+// "  João  Silva " e "joao silva" são o mesmo nome na hora de entrar
+export const chaveDoNome = (nome) => String(nome ?? '').normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** A conta (com código) que entra com este nome, ou undefined */
+export async function contaDoCodigo(nome) {
+  const chave = chaveDoNome(nome);
+  const contas = await db.all(`SELECT id, codigo_nome, codigo_acesso, codigo_vence, codigo_serie, codigo_erros, bloqueado, aprovado
+    FROM usuarios WHERE codigo_acesso <> ''`);
+  return contas.find((c) => chaveDoNome(c.codigo_nome) === chave);
 }
 
 /* ---------- Senha ---------- */
@@ -374,6 +406,31 @@ rotasDeLogin.post('/auth/entrar', async (req, res) => {
   // Lembrou a senha: o pedido de senha nova (se havia) sai da lista do dono
   await db.run('UPDATE usuarios SET pedido_senha = NULL WHERE id = ?', conta.id);
   res.json(await respostaDeLogin(conta.id));
+});
+
+/*
+ * Entrar com nome + código. Sem "não sou robô" (não funciona em todo navegador): quem protege é a
+ * trava de erros (5 seguidos param o nome por 15 minutos; 20 seguidos, até o dono renovar).
+ */
+rotasDeLogin.post('/auth/codigo', async (req, res) => {
+  const nome = chaveDoNome(req.body?.nome).slice(0, 80);
+  const codigo = String(req.body?.codigo ?? '').replace(/\D/g, '');
+  if (!nome || codigo.length !== 6) return res.status(400).json({ erro: 'Digite o seu nome e os 6 números do código' });
+  const chave = `codigo:${nome}`;
+  if (await passouDoLimite(chave)) return res.status(429).json({ erro: 'Muitas tentativas. Espere 15 minutos e tente de novo.' });
+  const conta = await contaDoCodigo(nome);
+  if (conta && conta.codigo_erros >= CODIGO_ERROS_MAXIMO) {
+    return res.status(429).json({ erro: 'Este código foi travado por muitos erros. Fale com o dono do site.' });
+  }
+  if (!conta || !senhaConfere(codigo, conta.codigo_acesso)) {
+    if (conta) await db.run('UPDATE usuarios SET codigo_erros = codigo_erros + 1 WHERE id = ?', conta.id);
+    return res.status(401).json({ erro: 'Nome ou código errados' });
+  }
+  await limparTentativas(chave);
+  if (conta.bloqueado) return res.status(403).json({ erro: 'Esta conta foi bloqueada. Fale com o dono do site.' });
+  if (conta.codigo_vence <= Date.now()) return res.status(403).json({ erro: 'O seu código venceu. Peça ao dono do site para renovar.' });
+  await db.run('UPDATE usuarios SET codigo_erros = 0 WHERE id = ?', conta.id);
+  res.json(await respostaDeLogin(conta.id, conta.codigo_serie));
 });
 
 /*

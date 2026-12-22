@@ -84,7 +84,7 @@ test('backup no drive: rotas do dono e o código real do site', async (teste) =>
   await conferir('nenhuma resposta passa de 4,5 MB', maior < 4_500_000);
   let iguais = true;
   for (const [tabela, linhas] of Object.entries(copia.tabelas)) {
-    const fora = { usuarios: ['senha'], mapas: ['imagem_jogadores'] }[tabela] ?? [];
+    const fora = { usuarios: ['senha', 'codigo_acesso'], mapas: ['imagem_jogadores'] }[tabela] ?? [];
     const noBanco = (await db.all(`SELECT * FROM ${tabela} ORDER BY rowid`)).map((l) => Object.fromEntries(Object.entries(l).filter(([c]) => !fora.includes(c))));
     const ordenar = (l) => JSON.stringify(Object.keys(l).sort().map((c) => [c, l[c]]));
     if (noBanco.length !== linhas.length || noBanco.some((l, i) => ordenar(l) !== ordenar(linhas[i]))) iguais = false;

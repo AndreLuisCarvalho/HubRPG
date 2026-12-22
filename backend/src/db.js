@@ -235,6 +235,13 @@ async function iniciar() {
   await adicionarColuna('usuarios', 'google_foto', "TEXT DEFAULT ''");
   // Preferências da conta (visão, seções recolhidas…), em JSON: valem em qualquer aparelho
   await adicionarColuna('usuarios', 'preferencias', "TEXT DEFAULT '{}'");
+  // Código de acesso (entrar sem Google): hash do código, o nome digitado para entrar, até quando
+  // vale (ms), a série (sobe a cada código novo ou cancelado) e os erros seguidos
+  await adicionarColuna('usuarios', 'codigo_acesso', "TEXT DEFAULT ''");
+  await adicionarColuna('usuarios', 'codigo_nome', "TEXT DEFAULT ''");
+  await adicionarColuna('usuarios', 'codigo_vence', 'INTEGER DEFAULT 0');
+  await adicionarColuna('usuarios', 'codigo_serie', 'INTEGER DEFAULT 0');
+  await adicionarColuna('usuarios', 'codigo_erros', 'INTEGER DEFAULT 0');
   // Mapa (ou cômodo) onde o mestre está: a tela dos jogadores vai junto
   await adicionarColuna('campanhas', 'foco_mapa', 'INTEGER');
   // Enquadramento do banner e do fundo do menu: JSON { banner: { x, y, z }, fundo: { x, y, z } }

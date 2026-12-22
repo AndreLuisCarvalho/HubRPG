@@ -157,6 +157,27 @@ $perigo: #ff6b6b;
   code { padding: 1px 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.4); font-size: 0.95rem; letter-spacing: 0.05em; user-select: all; }
 }
 
+/* Código de acesso: criar conta, e os botões de cada uma */
+.novoCodigo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  input {
+    flex: 1 1 200px;
+    padding: 6px 10px;
+    border: 1px solid var(--borda);
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.3);
+    color: var(--texto);
+    font: inherit;
+  }
+}
+
+.codigoDeAcesso { display: grid; gap: 6px; }
+
+.botoesCodigo { display: flex; flex-wrap: wrap; gap: 6px; }
+
 /* Campanhas: uma etiqueta por campanha; o ✕ tira o jogador */
 .campanhas {
   display: flex;

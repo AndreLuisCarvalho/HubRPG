@@ -1,7 +1,10 @@
 import { Router } from 'express';
 import { db } from '../db.js';
-import { randomInt } from 'node:crypto';
-import { ehDono, exigirDono, hashDaSenha, LIMITE, novaSessao, vagasUsadas } from '../auth.js';
+import { randomBytes, randomInt } from 'node:crypto';
+import {
+  chaveDoNome, CODIGO_ERROS_MAXIMO, contaDoCodigo, ehDoGoogle, ehDono, exigirDono, hashDaSenha, LIMITE, novaSessao,
+  novoCodigo, validadeDoCodigo, vagasUsadas,
+} from '../auth.js';
 import { publicar } from '../tempoReal.js';
 import { apagarCampanha, trocarCodigo } from './campanhas.js';
 import { limparTentativas } from '../limite.js';
@@ -16,7 +19,8 @@ router.use('/contas', exigirDono);
 router.get('/contas', async (req, res) => {
   const contas = await db.all(`
     SELECT id, nome, email, foto, teste, bloqueado, aprovado, criado_em, ultimo_acesso, google_sub, pedido_senha,
-      CASE WHEN senha <> '' THEN 1 ELSE 0 END AS tem_senha
+      CASE WHEN senha <> '' THEN 1 ELSE 0 END AS tem_senha,
+      CASE WHEN codigo_acesso <> '' THEN 1 ELSE 0 END AS tem_codigo, codigo_nome, codigo_vence, codigo_erros
     FROM usuarios
     ORDER BY teste, aprovado, pedido_senha IS NULL, bloqueado, nome
   `);
@@ -28,11 +32,12 @@ router.get('/contas', async (req, res) => {
   res.json({
     limite: LIMITE,
     usadas: await vagasUsadas(),
-    contas: contas.map(({ google_sub: sub, tem_senha: temSenha, ...u }) => ({
+    contas: contas.map(({ google_sub: sub, tem_senha: temSenha, tem_codigo: temCodigo, codigo_nome: nomeDoCodigo, codigo_vence: vence, codigo_erros: erros, ...u }) => ({
       ...u,
+      codigo: temCodigo ? { nome: nomeDoCodigo, vence, travado: erros >= CODIGO_ERROS_MAXIMO } : null,
       dono: ehDono({ ...u, google_sub: sub }),
       // Como a conta entra: 'google', 'senha' (e-mail e senha) ou os dois
-      entra: [!u.teste && !String(sub).startsWith('email:') && 'Google', temSenha && 'senha'].filter(Boolean).join(' e '),
+      entra: [!u.teste && ehDoGoogle(sub) && 'Google', temSenha && 'senha', temCodigo && 'código'].filter(Boolean).join(' e '),
       campanhas: participacoes
         .filter((p) => p.usuario_id === u.id)
         .map(({ id, nome, papel }) => ({ id, nome, papel })),
@@ -111,6 +116,68 @@ router.post('/contas/:id/desbloquear', async (req, res) => {
     return res.status(400).json({ erro: `As ${LIMITE} vagas estão ocupadas. Bloqueie outra conta antes.` });
   }
   await db.run('UPDATE usuarios SET bloqueado = 0 WHERE id = ?', conta.id);
+  res.status(204).end();
+});
+
+/*
+ * Código de acesso (só o dono): para uma conta nova (POST /contas/codigo) ou para uma que já existe
+ * (POST /contas/:id/codigo), sem perder nada. O código só aparece nesta resposta: no banco fica o hash.
+ */
+async function darCodigo(res, { id, nome }) {
+  const n = String(nome ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (chaveDoNome(n).length < 2) return res.status(400).json({ erro: 'Digite o nome que a pessoa vai usar para entrar' });
+  const outro = await contaDoCodigo(n);
+  if (outro && outro.id !== id) return res.status(409).json({ erro: `Já existe um código para o nome "${outro.codigo_nome}"` });
+  if (!id) {
+    if (await vagasUsadas() >= LIMITE) return res.status(400).json({ erro: `As ${LIMITE} vagas estão ocupadas. Remova uma conta antes.` });
+    ({ lastInsertRowid: id } = await db.run(
+      'INSERT INTO usuarios (google_sub, nome, nome_proprio, aprovado) VALUES (?, ?, 1, 1)', `codigo:${randomBytes(12).toString('hex')}`, n,
+    ));
+  }
+  const codigo = novoCodigo();
+  const vence = validadeDoCodigo();
+  // Código novo: a série sobe e quem entrou com o anterior cai
+  await db.run(
+    'UPDATE usuarios SET aprovado = 1, codigo_acesso = ?, codigo_nome = ?, codigo_vence = ?, codigo_serie = codigo_serie + 1, codigo_erros = 0 WHERE id = ?',
+    hashDaSenha(codigo), n, vence, id,
+  );
+  await limparTentativas(`codigo:${chaveDoNome(n)}`);
+  res.status(201).json({ id, nome: n, codigo, vence });
+}
+
+router.post('/contas/codigo', (req, res) => darCodigo(res, { nome: req.body?.nome }));
+
+router.post('/contas/:id/codigo', async (req, res) => {
+  const conta = await buscarConta(req, res);
+  if (!conta) return;
+  // 6 números não protegem a conta que manda no site
+  if (conta.id === req.usuario.id || ehDono(conta)) return res.status(400).json({ erro: 'A conta do dono não usa código' });
+  if (conta.teste) return res.status(400).json({ erro: 'Conta de teste não usa código' });
+  const atual = await db.get('SELECT codigo_nome, bloqueado FROM usuarios WHERE id = ?', conta.id);
+  if (atual.bloqueado) return res.status(400).json({ erro: 'Desbloqueie a conta antes de gerar o código' });
+  // Código novo mantém o nome que a pessoa já usa para entrar, mesmo que ela troque o apelido
+  await darCodigo(res, { id: conta.id, nome: req.body?.nome || atual.codigo_nome || conta.nome });
+});
+
+// Mais 30 dias no mesmo código (também destrava)
+router.post('/contas/:id/codigo/renovar', async (req, res) => {
+  const conta = await buscarConta(req, res);
+  if (!conta) return;
+  const { codigo_nome: nome, codigo_acesso: hash } = await db.get('SELECT codigo_nome, codigo_acesso FROM usuarios WHERE id = ?', conta.id);
+  if (!hash) return res.status(400).json({ erro: 'Esta conta não tem código' });
+  const vence = validadeDoCodigo();
+  await db.run('UPDATE usuarios SET codigo_vence = ?, codigo_erros = 0 WHERE id = ?', vence, conta.id);
+  await limparTentativas(`codigo:${chaveDoNome(nome)}`);
+  res.json({ vence });
+});
+
+router.delete('/contas/:id/codigo', async (req, res) => {
+  const conta = await buscarConta(req, res);
+  if (!conta) return;
+  await db.run(
+    "UPDATE usuarios SET codigo_acesso = '', codigo_nome = '', codigo_vence = 0, codigo_erros = 0, codigo_serie = codigo_serie + 1 WHERE id = ?",
+    conta.id,
+  );
   res.status(204).end();
 });
 
