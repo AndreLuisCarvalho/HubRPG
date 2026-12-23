@@ -3,6 +3,7 @@ import { api } from '../../services/api';
 import ExcluirCampanha from '../../components/ExcluirCampanha/ExcluirCampanha';
 import BackupDrive from '../../backup/BackupDrive';
 import Central from './Central';
+import Atualizacoes from './Atualizacoes';
 import styles from './PainelContas.module.scss';
 
 /**
@@ -66,7 +67,7 @@ function quando(texto, comHora = false) {
 
 /** Tela de Contas (só o dono do site): vagas, aprovar contas novas, remover e tirar de campanha */
 export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendido, abaInicial = 'contas', onCentralMudou }) {
-  const [aba, setAba] = useState(abaInicial);   // 'contas' | 'campanhas' | 'central'
+  const [aba, setAba] = useState(abaInicial);   // 'contas' | 'campanhas' | 'central' | 'atualizacoes'
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
   const [confirmando, setConfirmando] = useState(null);   // id da conta a remover
@@ -227,10 +228,11 @@ export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendi
   }
 
   const abas = (
-    <div className={styles.abas} role="tablist" aria-label="Contas, campanhas ou central">
+    <div className={styles.abas} role="tablist" aria-label="Contas, campanhas, central ou atualizações">
       <button type="button" role="tab" aria-selected={aba === 'contas'} onClick={() => setAba('contas')}>Contas</button>
       <button type="button" role="tab" aria-selected={aba === 'campanhas'} onClick={() => setAba('campanhas')}>Campanhas</button>
       <button type="button" role="tab" aria-selected={aba === 'central'} onClick={() => setAba('central')}>Central</button>
+      <button type="button" role="tab" aria-selected={aba === 'atualizacoes'} onClick={() => setAba('atualizacoes')}>Atualizações</button>
     </div>
   );
 
@@ -239,6 +241,15 @@ export default function PainelContas({ meuId, onCampanhaExcluida, onPedidoAtendi
       <div className={styles.painel}>
         {abas}
         <Central onMudou={onCentralMudou} />
+      </div>
+    );
+  }
+
+  if (aba === 'atualizacoes') {
+    return (
+      <div className={styles.painel}>
+        {abas}
+        <Atualizacoes />
       </div>
     );
   }

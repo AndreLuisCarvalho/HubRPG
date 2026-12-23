@@ -371,6 +371,12 @@ async function iniciar() {
     criado_em   TEXT DEFAULT CURRENT_TIMESTAMP
   )`);
   await criarLiberacoes(db);
+  // Textos do dono do site para todas as contas
+  await db.run(`CREATE TABLE IF NOT EXISTS atualizacoes (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    texto     TEXT NOT NULL,
+    criado_em TEXT DEFAULT CURRENT_TIMESTAMP
+  )`);
   // Agentes que a conta guarda fora de campanha ("Meus personagens" no menu)
   await db.run(`CREATE TABLE IF NOT EXISTS meus_personagens (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,

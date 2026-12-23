@@ -173,7 +173,7 @@ export default function MenuCampanhas() {
         {atual && <InfoCampanha key={atual.id} campanha={atual} />}
       </PalcoMapa>
 
-      <Novidades />
+      <Novidades key={String(janela === 'contas')} />   {/* relê ao fechar Contas */}
 
       <div className={styles.cortina} />
 

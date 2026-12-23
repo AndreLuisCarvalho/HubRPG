@@ -71,7 +71,10 @@ router.get('/novidades', async (req, res) => {
      ORDER BY a.criado_em DESC, a.id DESC`,
     req.usuario.id,
   );
-  res.json({ sessoes, avisos, liberadas: await liberadasPara(req.usuario.id) });
+  const atualizacoes = await db.all(
+    "SELECT id, texto, criado_em FROM atualizacoes WHERE criado_em >= datetime('now', '-30 days') ORDER BY id DESC",
+  );
+  res.json({ sessoes, avisos, atualizacoes, liberadas: await liberadasPara(req.usuario.id) });
 });
 
 export default router;

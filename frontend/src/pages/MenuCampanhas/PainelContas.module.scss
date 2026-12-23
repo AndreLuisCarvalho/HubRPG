@@ -235,6 +235,7 @@ $perigo: #ff6b6b;
 /* Abas: Contas | Campanhas */
 .abas {
   display: flex;
+  flex-wrap: wrap;   // no celular as quatro não cabem numa linha
   border-bottom: 1px solid var(--borda);
 
   button {
@@ -271,4 +272,36 @@ $perigo: #ff6b6b;
     color: var(--texto-suave);
     cursor: pointer;
   }
+}
+
+/* Aba Atualizações */
+.novaAtualizacao {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+
+  textarea { width: 100%; resize: vertical; }
+
+  button {
+    padding: 6px 14px;
+    border: 1px solid var(--borda);
+    border-radius: 4px;
+    background: var(--superficie);
+    color: var(--texto);
+    cursor: pointer;
+
+    &:disabled { opacity: 0.5; cursor: default; }
+  }
+}
+
+.atualizacoes {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li { display: flex; gap: 8px; align-items: flex-start; }
+  p { flex: 1; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  button { border: 0; background: none; color: var(--texto-suave); cursor: pointer; }
 }
