@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db, versaoDaImagem } from '../db.js';
 import { publicar } from '../tempoReal.js';
+import { emCampanha } from '../personagensEmCampanha.js';
 import { sincronizarKit } from './dadosDaConta.js';
 
 /*
@@ -54,12 +55,13 @@ router.post('/campanhas/:campanhaId/envios', async (req, res) => {
     'SELECT * FROM meus_personagens WHERE id = ? AND usuario_id = ?', Number(req.body?.personagemId), req.usuario.id,
   );
   if (!p) return res.status(404).json({ erro: 'Personagem não encontrado' });
+  if (await emCampanha(p.id)) return res.status(409).json({ erro: 'Esse personagem já está em uma campanha' });
   const { convite: _convite, dado: _dado, ...dados } = JSON.parse(p.dados || '{}');
   await db.run(
-    `INSERT INTO envios_personagem (campanha_id, usuario_id, nome, imagem, dados) VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO envios_personagem (campanha_id, usuario_id, nome, imagem, dados, personagem_id) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (campanha_id, usuario_id) DO UPDATE SET nome = excluded.nome, imagem = excluded.imagem,
-       dados = excluded.dados, recusado = 0`,
-    req.campanhaId, req.usuario.id, p.nome, p.imagem, JSON.stringify(dados),
+       dados = excluded.dados, personagem_id = excluded.personagem_id, recusado = 0`,
+    req.campanhaId, req.usuario.id, p.nome, p.imagem, JSON.stringify(dados), p.id,
   );
   await avisar(req.campanhaId);
   res.status(201).json({ ok: true });
@@ -74,15 +76,22 @@ router.post('/campanhas/:campanhaId/envios/:envioId/aceitar', async (req, res) =
   );
   if (!membro) return naoExiste(res);
   if (await temAgente(req.campanhaId, envio.usuario_id)) return res.status(409).json({ erro: 'Esse jogador já tem um agente nesta campanha' });
+  if (await emCampanha(envio.personagem_id)) return res.status(409).json({ erro: 'Esse personagem já está em outra campanha' });
+  // Uma campanha por vez: os outros pedidos do mesmo personagem saem junto
+  const outras = await db.all(
+    'SELECT campanha_id FROM envios_personagem WHERE personagem_id = ? AND id <> ?', envio.personagem_id, envio.id,
+  );
   // Numa transação só, e a partir do pedido: dois toques em "Aceitar" não criam dois agentes
   await db.lote([
-    [`INSERT INTO fichas (campanha_id, tipo, nome, imagem, imagem_versao, dados, dono_id)
-      SELECT campanha_id, 'jogador', nome, imagem, ?, dados, usuario_id FROM envios_personagem WHERE id = ?`,
+    [`INSERT INTO fichas (campanha_id, tipo, nome, imagem, imagem_versao, dados, dono_id, personagem_id)
+      SELECT campanha_id, 'jogador', nome, imagem, ?, dados, usuario_id, personagem_id FROM envios_personagem WHERE id = ?`,
     versaoDaImagem(envio.imagem), envio.id],
+    ['DELETE FROM envios_personagem WHERE personagem_id = (SELECT personagem_id FROM envios_personagem WHERE id = ?) AND id <> ?',
+      envio.id, envio.id],
     ['DELETE FROM envios_personagem WHERE id = ?', envio.id],
   ]);
   await sincronizarKit(envio.usuario_id);
-  await avisar(req.campanhaId);
+  for (const id of [req.campanhaId, ...outras.map((o) => o.campanha_id)]) await avisar(id);
   res.status(204).end();
 });
 

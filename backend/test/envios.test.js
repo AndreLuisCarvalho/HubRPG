@@ -10,7 +10,7 @@ test('envio de personagem: o mestre aceita ou recusa e a campanha recebe uma có
   const fora = await conta('fora');
   const c = (await api('POST', '/campanhas', mestre.token, { nome: 'Mesa', sistema_id: 'ordem-paranormal' })).corpo;
   await db.run("INSERT INTO membros (campanha_id, usuario_id, papel) VALUES (?, ?, 'jogador')", c.id, ana.id);
-  const p = (await api('POST', '/meus-personagens', ana.token, { nome: 'Lia', dados: { classe: 'ocultista', nex: 5 } })).corpo;
+  let p = (await api('POST', '/meus-personagens', ana.token, { nome: 'Lia', dados: { classe: 'ocultista', nex: 5 } })).corpo;
   const base = `/campanhas/${c.id}/envios`;
 
   assert.equal((await api('POST', base, fora.token, { personagemId: p.id })).status, 403);
@@ -37,8 +37,13 @@ test('envio de personagem: o mestre aceita ou recusa e a campanha recebe uma có
   assert.equal(fichas[0].dados.nex, 5);
   assert.equal((await api('GET', '/meus-personagens', ana.token)).corpo.length, 1);
   assert.equal((await api('POST', base, ana.token, { personagemId: p.id })).status, 409);
+  const [naMesa] = (await api('GET', '/meus-personagens', ana.token)).corpo;
+  assert.equal(naMesa.campanha.nome, 'Mesa');
+  assert.equal(naMesa.campanha.fichaId, fichas[0].id);
 
   // Desistir é só de quem enviou; e um agente criado por outro caminho esconde o pedido
+  // (com outro personagem: o primeiro agora está na campanha)
+  p = (await api('POST', '/meus-personagens', ana.token, { nome: 'Rui', dados: {} })).corpo;
   const c2 = (await api('POST', '/campanhas', mestre.token, { nome: 'Outra', sistema_id: 'ordem-paranormal' })).corpo;
   await db.run("INSERT INTO membros (campanha_id, usuario_id, papel) VALUES (?, ?, 'jogador')", c2.id, ana.id);
   const base2 = `/campanhas/${c2.id}/envios`;
