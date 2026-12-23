@@ -107,7 +107,8 @@
   margin: -6px -10px 0;
   padding: 16px 10px 12px;
 
-  > * { flex: none; }
+  // Largura de leitura para o cartão, os parentes e a equipe; a rolagem continua na borda
+  > * { flex: none; width: 100%; max-width: 820px; }
 
   @include celular { overflow: visible; }
 }

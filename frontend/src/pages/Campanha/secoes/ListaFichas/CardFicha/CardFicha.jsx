@@ -5,7 +5,7 @@ import styles from './CardFicha.module.scss';
 /**
  * Cartão de uma ficha. comMenu = false: sem o menu ⋯ (jogador). ficha.basica: agente de outro jogador
  * visto por um jogador — só nome, foto e resumo, sem abrir. doDono: o agente de quem está olhando, em
- * faixa grande, com "Abrir ficha" e o menu só de editar e apagar.
+ * formato de retrato (foto alta, barras e atributos), com "Abrir ficha" e o menu só de editar e apagar.
  */
 export default function CardFicha({ ficha, sistema, destinos, onAbrir, onDuplicar, onMover, onExcluir, comMenu = true, selo, doDono = false }) {
   const [menuAberto, setMenuAberto] = useState(false);
@@ -16,6 +16,7 @@ export default function CardFicha({ ficha, sistema, destinos, onAbrir, onDuplica
   const estado = basica ? null : sistema?.estado?.(ficha.dados);
   const recursos = basica ? [] : sistema?.recursos(ficha.dados) ?? [];
   const destaques = basica ? [] : sistema?.destaques?.(ficha.dados) ?? [];
+  const atributos = doDono ? sistema?.atributos?.(ficha.dados) ?? [] : [];
   // Agente de outro jogador: só o cartão, sem abrir
   const abrivel = !basica;
 
@@ -109,7 +110,27 @@ export default function CardFicha({ ficha, sistema, destinos, onAbrir, onDuplica
         </div>}
       </header>
 
-      {recursos.length > 0 && (
+      {doDono && recursos.length > 0 && (
+        <div className={styles.barras}>
+          {recursos.map((r) => (
+            <div key={r.id} className={styles.barra} style={{ '--cor-barra': r.cor }}>
+              <span>{r.nome}</span>
+              <i aria-hidden="true"><b style={{ width: `${r.maximo > 0 ? Math.min(100, Math.max(0, (r.atual / r.maximo) * 100)) : 0}%` }} /></i>
+              <strong>{r.atual}/{r.maximo}</strong>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {atributos.length > 0 && (
+        <div className={styles.atributos}>
+          {atributos.map((a) => (
+            <div key={a.sigla} title={a.nome}><b>{a.valor}</b><span>{a.sigla}</span></div>
+          ))}
+        </div>
+      )}
+
+      {!doDono && recursos.length > 0 && (
         <div className={styles.orbes}>
           {recursos.map((r) => (
             <OrbeMini key={r.id} nome={r.nome} atual={r.atual} maximo={r.maximo} cor={r.cor} />
@@ -119,7 +140,7 @@ export default function CardFicha({ ficha, sistema, destinos, onAbrir, onDuplica
 
       {destaques.length > 0 && (
         <div className={styles.destaques}>
-          {destaques.map((d) => (
+          {(doDono ? destaques.slice(0, 2) : destaques).map((d) => (
             <div key={d.rotulo} className={styles.destaque}>
               <b title={String(d.valor)}>{d.valor}</b>
               <span>{d.rotulo}</span>
