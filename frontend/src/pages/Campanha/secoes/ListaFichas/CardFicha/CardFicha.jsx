@@ -4,9 +4,10 @@ import styles from './CardFicha.module.scss';
 
 /**
  * Cartão de uma ficha. comMenu = false: sem o menu ⋯ (jogador). ficha.basica: agente de outro jogador
- * visto por um jogador — só nome, foto e resumo, sem abrir.
+ * visto por um jogador — só nome, foto e resumo, sem abrir. doDono: o agente de quem está olhando, em
+ * faixa grande, com "Abrir ficha" e o menu só de editar e apagar.
  */
-export default function CardFicha({ ficha, sistema, destinos, onAbrir, onDuplicar, onMover, onExcluir, comMenu = true, selo }) {
+export default function CardFicha({ ficha, sistema, destinos, onAbrir, onDuplicar, onMover, onExcluir, comMenu = true, selo, doDono = false }) {
   const [menuAberto, setMenuAberto] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const menuRef = useRef(null);
@@ -43,6 +44,7 @@ export default function CardFicha({ ficha, sistema, destinos, onAbrir, onDuplica
     estado && styles[estado.id],
     menuAberto && styles.comMenu,
     basica && styles.basica,
+    doDono && styles.doDono,
   ].filter(Boolean).join(' ');
 
   return (
@@ -81,6 +83,10 @@ export default function CardFicha({ ficha, sistema, destinos, onAbrir, onDuplica
 
           {menuAberto && (
             <div className={styles.menu} role="menu">
+              {doDono ? (<>
+                <button role="menuitem" onClick={acao(onAbrir)}>Editar</button>
+                <button role="menuitem" className={styles.excluir} onClick={acao(onExcluir)}>Apagar</button>
+              </>) : (<>
               <button role="menuitem" onClick={acao(onAbrir)}>Abrir ficha</button>
               <button role="menuitem" onClick={acao(onDuplicar)}>Duplicar</button>
               {destinos.map((d) => (
@@ -97,6 +103,7 @@ export default function CardFicha({ ficha, sistema, destinos, onAbrir, onDuplica
                   Excluir
                 </button>
               )}
+              </>)}
             </div>
           )}
         </div>}
@@ -120,6 +127,9 @@ export default function CardFicha({ ficha, sistema, destinos, onAbrir, onDuplica
           ))}
         </div>
       )}
+
+      {/* O clique sobe para o cartão, que abre a ficha */}
+      {doDono && <button type="button" className={styles.abrirFicha}>Abrir ficha</button>}
     </article>
   );
 }

@@ -262,6 +262,51 @@
   &:hover { transform: none; }
 }
 
+// O agente de quem está olhando: faixa na largura toda
+.doDono {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px 24px;
+  padding: 22px;
+  border-color: color-mix(in srgb, var(--cor) 60%, transparent);
+
+  .avatar {
+    width: 96px;
+    height: 96px;
+    font-size: 2.2rem;
+  }
+
+  .nome { font-size: 1.6rem; white-space: normal; }
+  .resumo { font-size: 0.8rem; }
+
+  // Com o menu no canto, o cabeçalho não precisa da terceira coluna
+  .cabecalho { grid-template-columns: auto minmax(0, 1fr); gap: 18px; }
+  .menuArea { position: absolute; top: 12px; right: 12px; }
+  .estado { right: 16px; }
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+
+    .avatar { width: 64px; height: 64px; font-size: 1.5rem; }
+    .nome { font-size: 1.25rem; }
+    .cabecalho { padding-right: 34px; }
+  }
+}
+
+.abrirFicha {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: 8px 20px;
+  border: 1px solid var(--cor);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cor) 25%, transparent);
+  color: var(--texto);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 // Selo no canto ("Seu agente")
 .selo {
   position: absolute;

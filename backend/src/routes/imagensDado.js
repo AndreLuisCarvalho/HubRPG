@@ -62,10 +62,4 @@ router.delete('/fichas/:id/imagens-dado/:imagem', async (req, res) => {
   res.status(204).end();
 });
 
-// Apagar a ficha leva as imagens junto (segue para a rota de apagar a ficha)
-router.delete('/fichas/:id', async (req, res, next) => {
-  if (ehMestre(req)) await db.run('DELETE FROM imagens_dado WHERE ficha_id = ?', Number(req.params.id));
-  next();
-});
-
 export default router;

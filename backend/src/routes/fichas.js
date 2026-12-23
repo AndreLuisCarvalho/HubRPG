@@ -273,12 +273,24 @@ router.post('/fichas/:id/convite/recusar', async (req, res) => {
   res.status(204).end();
 });
 
-// Excluir ficha (só o mestre)
+// Excluir ficha: o mestre, qualquer uma; o jogador, só o próprio agente
 router.delete('/fichas/:id', async (req, res) => {
-  if (!ehMestre(req)) return res.status(403).json({ erro: 'Só o mestre apaga fichas' });
-  const resultado = await db.run('DELETE FROM fichas WHERE id = ?', Number(req.params.id));
-  if (resultado.changes === 0) return res.status(404).json({ erro: 'Ficha não encontrada' });
-  await db.run('DELETE FROM parentes WHERE ficha_id = ?', Number(req.params.id));
+  const id = Number(req.params.id);
+  // No meio da luta o jogador não apaga: o combate ainda conta com a ficha
+  if (!ehMestre(req) && (await fichasEmCombate(req.campanhaId)).has(id)) {
+    return res.status(409).json({ erro: 'Seu agente está em um combate. Apague depois que ele terminar.' });
+  }
+  const resultado = ehMestre(req)
+    ? await db.run('DELETE FROM fichas WHERE id = ?', id)
+    : await db.run("DELETE FROM fichas WHERE id = ? AND tipo = 'jogador' AND dono_id = ?", id, req.usuario.id);
+  if (resultado.changes === 0) {
+    return ehMestre(req)
+      ? res.status(404).json({ erro: 'Ficha não encontrada' })
+      : res.status(403).json({ erro: 'Você só pode apagar o seu próprio agente' });
+  }
+  // O que era só dela vai junto
+  await db.run('DELETE FROM parentes WHERE ficha_id = ?', id);
+  await db.run('DELETE FROM imagens_dado WHERE ficha_id = ?', id);
   res.status(204).end();
 });
 

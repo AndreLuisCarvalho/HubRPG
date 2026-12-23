@@ -153,7 +153,6 @@ app.use('/api', atualizacoesRouter);
 app.use('/api', roteiroCampanhaRouter);
 app.use('/api', musicaRouter);
 app.use('/api/campanhas', campanhasRouter);
-// Antes das fichas: apagar uma ficha leva as imagens dos dados dela junto
 app.use('/api', imagensDadoRouter);
 app.use('/api', fichasRouter);
 app.use('/api', arquivosRouter);

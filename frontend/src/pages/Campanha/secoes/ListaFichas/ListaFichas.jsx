@@ -8,6 +8,7 @@ import CardFicha from './CardFicha/CardFicha';
 import NovaFicha from './NovaFicha/NovaFicha';
 import Parentes from './Parentes/Parentes';
 import Envios from '../../Envios/Envios';
+import { confirmar } from '../../../../components/Confirmar/Confirmar';
 import styles from './ListaFichas.module.scss';
 
 const TIPOS = [
@@ -98,66 +99,92 @@ export default function ListaFichas({ campanha, tipo, titulo }) {
   const temAgente = (fichas ?? []).some(meu);
   const podeCriar = !jogador || (tipo === 'jogador' && fichas && !temAgente);
   const rotuloNovo = jogador ? 'Criar meu agente' : 'Nova ficha';
-  const lista = jogador ? [...(fichas ?? [])].sort((a, b) => meu(b) - meu(a)) : fichas;
+  // Na tela Jogadores, o jogador vê o dele em destaque e os outros como equipe
+  const emEquipe = jogador && tipo === 'jogador';
+  const equipe = (fichas ?? []).filter((f) => !meu(f));
+
+  async function apagarMeu(f) {
+    const sim = await confirmar({
+      titulo: `Apagar ${f.nome}?`,
+      texto: 'A ficha, o inventário e os parentes somem de vez.',
+      confirmar: 'Apagar',
+      perigo: true,
+    });
+    if (sim) excluir(f);
+  }
+
+  const cartaoDe = (f) => (
+    <CardFicha
+      key={f.id}
+      ficha={f}
+      sistema={sistema}
+      destinos={destinos}
+      comMenu={!jogador || meu(f)}
+      doDono={emEquipe && meu(f)}
+      selo={meu(f) ? 'Seu agente' : null}
+      onAbrir={() => abrir(f)}
+      onDuplicar={() => duplicar(f)}
+      onMover={(novoTipo) => mover(f, novoTipo)}
+      onExcluir={() => (emEquipe ? apagarMeu(f) : excluir(f))}
+    />
+  );
+
+  // Agentes: o mestre e o dono veem os parentes embaixo do cartão
+  const comParentes = (f) => {
+    if (tipo !== 'jogador' || (jogador && !meu(f))) return cartaoDe(f);
+    return (
+      <div key={f.id} className={styles.agente}>
+        {cartaoDe(f)}
+        <Parentes
+          agente={f}
+          parentes={parentes.filter((p) => p.ficha_id === f.id)}
+          mestre={!jogador}
+          onSalvar={(parente, dados) => salvarParente(f, parente, dados)}
+          onExcluir={excluirParente}
+        />
+      </div>
+    );
+  };
+
+  const cartaoNovo = podeCriar && (
+    <button className={styles.cardNovo} onClick={() => setCriando(true)}>
+      <span aria-hidden="true">+</span>
+      {rotuloNovo}
+    </button>
+  );
 
   return (
     <section className={styles.lista}>
       <header className={styles.topo}>
         <h1 className={styles.titulo}>{titulo}</h1>
-        {fichas && <span className={styles.contador}>{fichas.length}</span>}
+        {fichas && !emEquipe && <span className={styles.contador}>{fichas.length}</span>}
         {podeCriar && <button className={styles.novo} onClick={() => setCriando(true)}>+ {rotuloNovo}</button>}
       </header>
 
       {erro && <p className="erro">{erro}</p>}
-      {tipo === 'jogador' && <Envios campanha={campanha} onMudou={carregar} />}
+      {tipo === 'jogador' && <Envios key={String(temAgente)} campanha={campanha} onMudou={carregar} />}
       {!fichas && !erro && <p className={styles.aviso}>Carregando…</p>}
-      {jogador && fichas && (
-        <p className={styles.aviso}>
-          {temAgente
-            ? 'Os agentes dos outros jogadores aparecem só no básico.'
-            : 'Crie o seu agente para entrar na mesa. Você tem direito a um; para trocar, fale com o mestre.'}
-        </p>
+      {jogador && fichas && !temAgente && (
+        <p className={styles.aviso}>Crie o seu agente para entrar na mesa. Você tem direito a um.</p>
       )}
 
-      {fichas && (
-        <div className={styles.grade}>
-          {lista.map((f) => {
-            const cartao = (
-              <CardFicha
-                key={f.id}
-                ficha={f}
-                sistema={sistema}
-                destinos={destinos}
-                comMenu={!jogador}
-                selo={meu(f) ? 'Seu agente' : null}
-                onAbrir={() => abrir(f)}
-                onDuplicar={() => duplicar(f)}
-                onMover={(novoTipo) => mover(f, novoTipo)}
-                onExcluir={() => excluir(f)}
-              />
-            );
-            // Agentes: o mestre e o dono veem os parentes embaixo do cartão
-            if (tipo !== 'jogador' || (jogador && !meu(f))) return cartao;
-            return (
-              <div key={f.id} className={styles.agente}>
-                {cartao}
-                <Parentes
-                  agente={f}
-                  parentes={parentes.filter((p) => p.ficha_id === f.id)}
-                  mestre={!jogador}
-                  onSalvar={(parente, dados) => salvarParente(f, parente, dados)}
-                  onExcluir={excluirParente}
-                />
-              </div>
-            );
-          })}
-
-          {podeCriar && (
-            <button className={styles.cardNovo} onClick={() => setCriando(true)}>
-              <span aria-hidden="true">+</span>
-              {rotuloNovo}
-            </button>
+      {fichas && emEquipe && (
+        <div className={styles.mesa}>
+          {fichas.filter(meu).map(comParentes)}
+          {cartaoNovo}
+          {equipe.length > 0 && (
+            <>
+              <h2 className={styles.subtitulo}>Equipe <span className={styles.contador}>{equipe.length}</span></h2>
+              <div className={styles.equipe}>{equipe.map(cartaoDe)}</div>
+            </>
           )}
+        </div>
+      )}
+
+      {fichas && !emEquipe && (
+        <div className={styles.grade}>
+          {fichas.map(comParentes)}
+          {cartaoNovo}
         </div>
       )}
 
