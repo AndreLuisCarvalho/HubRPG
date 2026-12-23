@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db.js';
 import { ehImagemSegura, ERRO_IMAGEM } from '../imagens.js';
+import { AGENTE_DO_PERSONAGEM, campanhasDosPersonagens, emCampanha } from '../personagensEmCampanha.js';
 
 /*
  * Meus personagens: os agentes que a conta guarda fora de campanha (até LIMITE). Cada um é só de
@@ -34,9 +35,12 @@ function conferir({ nome, imagem, dados } = {}) {
   return campos;
 }
 
+const emUso = (res) => res.status(409).json({ erro: 'Esse personagem está em uma campanha: mexa na ficha de lá' });
+
 router.get('/meus-personagens', async (req, res) => {
   const linhas = await db.all('SELECT * FROM meus_personagens WHERE usuario_id = ? ORDER BY id', req.usuario.id);
-  res.json(linhas.map(formatar));
+  const campanhas = await campanhasDosPersonagens(req.usuario.id);
+  res.json(linhas.map((p) => ({ ...formatar(p), campanha: campanhas.get(p.id) ?? null })));
 });
 
 router.get('/meus-personagens/:id', async (req, res) => {
@@ -52,7 +56,8 @@ router.post('/meus-personagens', async (req, res) => {
   // O limite vai dentro do próprio INSERT: dois pedidos ao mesmo tempo não passam de LIMITE
   const r = await db.run(
     `INSERT INTO meus_personagens (usuario_id, nome, imagem, dados)
-     SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM meus_personagens WHERE usuario_id = ?) < ?`,
+     SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM meus_personagens p WHERE p.usuario_id = ?
+       AND NOT EXISTS (SELECT 1 ${AGENTE_DO_PERSONAGEM})) < ?`,
     req.usuario.id, campos.nome, campos.imagem, dados, req.usuario.id, LIMITE_PERSONAGENS,
   );
   if (!r.changes) return res.status(409).json({ erro: `Você já tem ${LIMITE_PERSONAGENS} personagens. Apague um para criar outro.` });
@@ -63,6 +68,7 @@ router.post('/meus-personagens', async (req, res) => {
 router.put('/meus-personagens/:id', async (req, res) => {
   const atual = await meu(req);
   if (!atual) return naoAchei(res);
+  if (await emCampanha(atual.id)) return emUso(res);
   const campos = conferir(req.body);
   if (campos.erro) return res.status(400).json({ erro: campos.erro });
   const dados = JSON.stringify({ ...JSON.parse(atual.dados || '{}'), ...campos.dados });
@@ -75,8 +81,11 @@ router.put('/meus-personagens/:id', async (req, res) => {
 });
 
 router.delete('/meus-personagens/:id', async (req, res) => {
-  const r = await db.run('DELETE FROM meus_personagens WHERE id = ? AND usuario_id = ?', Number(req.params.id), req.usuario.id);
-  return r.changes ? res.status(204).end() : naoAchei(res);
+  const atual = await meu(req);
+  if (!atual) return naoAchei(res);
+  if (await emCampanha(atual.id)) return emUso(res);
+  await db.run('DELETE FROM meus_personagens WHERE id = ?', atual.id);
+  return res.status(204).end();
 });
 
 export default router;

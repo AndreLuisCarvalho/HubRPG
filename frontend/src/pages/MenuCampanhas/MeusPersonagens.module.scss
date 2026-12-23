@@ -70,6 +70,11 @@
   small { color: var(--texto-suave); }
 }
 
+// Faixa na cor da campanha em que ele está
+.abrir.emCampanha {
+  border-left: 4px solid var(--cor);
+}
+
 .apagar {
   flex: 0 0 36px;
   color: var(--texto-suave);

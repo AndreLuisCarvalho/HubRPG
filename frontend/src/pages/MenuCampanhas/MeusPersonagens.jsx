@@ -43,29 +43,36 @@ export default function MeusPersonagens({ criando, onCriando }) {
     }
   }
 
+  // Só os livres contam no limite (quem está numa campanha abre a ficha de lá)
+  const livres = lista?.filter((p) => !p.campanha).length;
+  const abrir = ({ id, campanha: c }) => navigate(c ? `/campanha/${c.endereco}/fichas/${c.fichaId}` : `/personagem/${id}`);
+
   return (
     <section className={styles.bloco} data-personagens>
       <header className={styles.topo}>
         <h2>Meus personagens</h2>
-        {lista && <span>{lista.length} de {LIMITE}</span>}
+        {lista && <span>{livres} de {LIMITE}</span>}
       </header>
 
       {erro && <p className="erro">{erro}</p>}
 
       {lista?.map((p) => (
         <div key={p.id} className={styles.linha}>
-          <button type="button" className={styles.abrir} onClick={() => navigate(`/personagem/${p.id}`)}>
+          <button type="button" className={`${styles.abrir} ${p.campanha ? styles.emCampanha : ''}`}
+            style={p.campanha && { '--cor': p.campanha.cor }} onClick={() => abrir(p)}>
             <span className={styles.retrato}>{p.imagem ? <img src={p.imagem} alt="" /> : p.nome.charAt(0)}</span>
             <span className={styles.nome}>
               <b>{p.nome}</b>
-              <small>{sistema.classes.find((c) => c.id === p.dados.classe)?.nome}</small>
+              <small>{[sistema.classes.find((c) => c.id === p.dados.classe)?.nome, p.campanha?.nome].filter(Boolean).join(' · ')}</small>
             </span>
           </button>
-          <button type="button" className={styles.apagar} onClick={() => apagar(p)} title={`Apagar ${p.nome}`} aria-label={`Apagar ${p.nome}`}>✕</button>
+          {!p.campanha && (
+            <button type="button" className={styles.apagar} onClick={() => apagar(p)} title={`Apagar ${p.nome}`} aria-label={`Apagar ${p.nome}`}>✕</button>
+          )}
         </div>
       ))}
 
-      {lista && lista.length < LIMITE && (
+      {lista && livres < LIMITE && (
         <button type="button" className={styles.novo} onClick={() => onCriando(true)}>+ Novo personagem</button>
       )}
 

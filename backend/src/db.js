@@ -387,6 +387,9 @@ async function iniciar() {
     criado_em     TEXT DEFAULT CURRENT_TIMESTAMP,
     atualizado_em TEXT DEFAULT CURRENT_TIMESTAMP
   )`);
+  // De qual deles veio o pedido e o agente: é assim que o menu sabe em que campanha o personagem está
+  await adicionarColuna('envios_personagem', 'personagem_id', 'INTEGER');
+  await adicionarColuna('fichas', 'personagem_id', 'INTEGER');
 
   // O som que o mestre está tocando para todos (id de um arquivo de áudio; null = nenhum)
   await adicionarColuna('campanhas', 'som_tocando', 'INTEGER');

@@ -27,7 +27,7 @@ export default function Envios({ campanha, onMudou }) {
       let disponiveis = [];
       if (!mestre) {
         const agentes = await api.listarFichas(campanha.id, 'jogador');
-        if (!agentes.some((a) => a.dono_id === usuario.id)) disponiveis = await api.meusPersonagens();
+        if (!agentes.some((a) => a.dono_id === usuario.id)) disponiveis = (await api.meusPersonagens()).filter((p) => !p.campanha);
       }
       setEnvios(pedidos);
       setMeus(disponiveis);
