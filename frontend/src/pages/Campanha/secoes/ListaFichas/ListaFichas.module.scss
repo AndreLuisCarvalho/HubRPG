@@ -107,8 +107,9 @@
   margin: -6px -10px 0;
   padding: 16px 10px 12px;
 
-  // Largura de leitura para o cartão, os parentes e a equipe; a rolagem continua na borda
-  > * { flex: none; width: 100%; max-width: 820px; }
+  > * { flex: none; }
+  // O cartão do próprio agente se ajusta à largura daqui, que muda com o menu
+  container-type: inline-size;
 
   @include celular { overflow: visible; }
 }
@@ -122,7 +123,10 @@
 }
 
 .equipe {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
+
+  // Dividem a linha toda; com um colega só, o cartão não vira uma faixa
+  > * { flex: 1 1 260px; max-width: 460px; }
 }
