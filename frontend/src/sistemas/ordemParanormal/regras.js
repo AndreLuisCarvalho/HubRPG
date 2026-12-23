@@ -1,6 +1,6 @@
 // Como o sistema CALCULA. Funções puras: recebem dados, devolvem resultado.
 import {
-  CLASSES, CONTAGENS, CUSTO_POR_CIRCULO, ESCUDO, ESTAGIOS, GRAUS, HABILIDADES_SOBREVIVENTE, NEX,
+  ATRIBUTOS, CLASSES, CONTAGENS, CUSTO_POR_CIRCULO, ESCUDO, ESTAGIOS, GRAUS, HABILIDADES_SOBREVIVENTE, NEX,
   ORIGENS, PERICIAS, PROTECOES, RECURSOS, ELEMENTOS, TAMANHOS, TREINAMENTO_ESPECIAL,
 } from './modelo';
 import { TRILHAS } from './trilhas';
@@ -538,6 +538,11 @@ export function estado(dados) {
   if (abaixoDaMetade(san)) return { id: 'perturbado', rotulo: 'Perturbado' };
   return null;
 }
+
+// Atributos para o cartão grande do próprio agente (NPC simples e monstro não entram)
+export const atributos = (dados) => (ehNpcSimples(dados) || ehMonstro(dados)
+  ? []
+  : ATRIBUTOS.map((a) => ({ sigla: a.sigla, nome: a.nome, valor: dados.atributos?.[a.id] ?? 0 })));
 
 // Três informações de destaque para o card
 export function destaques(dados) {

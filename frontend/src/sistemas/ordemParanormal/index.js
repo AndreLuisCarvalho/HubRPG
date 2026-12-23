@@ -7,7 +7,7 @@ const FichaOrdemParanormal = lazy(() => import('./FichaOrdemParanormal/FichaOrde
 import { trilhasDaClasse } from './trilhas';
 
 // O "pacote" do sistema. Todo sistema expõe: id, nome, Ficha, fichaInicial,
-// recursos, resumo e, opcionalmente, classes, origens, estado e destaques
+// recursos, resumo e, opcionalmente, classes, origens, estado, destaques e atributos
 export default {
   id: 'ordem-paranormal',
   nome: 'Ordem Paranormal',
