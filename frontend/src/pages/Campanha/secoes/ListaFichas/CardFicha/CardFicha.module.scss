@@ -266,13 +266,15 @@
 
 // O agente de quem está olhando: foto alta à esquerda e o resto empilhado ao lado
 .doDono {
-  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, min(280px, 38%)) minmax(0, 1fr);
   grid-auto-rows: max-content;
   column-gap: 22px;
   padding: 20px;
   border-color: color-mix(in srgb, var(--cor) 60%, transparent);
 
   > * { grid-column: 2; }
+  // O selo é preso ao canto do cartão, não à coluna
+  .selo { grid-column: auto; }
 
   // A foto e o nome passam a ser itens da própria grade do cartão
   .cabecalho { display: contents; }
