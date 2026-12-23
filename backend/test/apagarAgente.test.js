@@ -22,6 +22,12 @@ test('o jogador apaga o próprio agente, e só ele', async (t) => {
   // Recusado, nada se perde
   assert.equal((await db.all('SELECT id FROM imagens_dado WHERE ficha_id = ?', daAna.id)).length, 1);
 
+  // No meio de um combate, não
+  await db.run('INSERT INTO combates (campanha_id, dados) VALUES (?, ?)',
+    c.id, JSON.stringify({ estado: 'andamento', participantes: [{ fichaId: daAna.id }] }));
+  assert.equal((await api('DELETE', `/fichas/${daAna.id}`, ana.token)).status, 409);
+  await db.run('DELETE FROM combates WHERE campanha_id = ?', c.id);
+
   assert.equal((await api('DELETE', `/fichas/${daAna.id}`, ana.token)).status, 204);
   assert.equal((await db.all('SELECT id FROM imagens_dado WHERE ficha_id = ?', daAna.id)).length, 0);
   assert.equal((await api('DELETE', `/fichas/${npc.id}`, mestre.token)).status, 204);

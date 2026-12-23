@@ -276,6 +276,10 @@ router.post('/fichas/:id/convite/recusar', async (req, res) => {
 // Excluir ficha: o mestre, qualquer uma; o jogador, só o próprio agente
 router.delete('/fichas/:id', async (req, res) => {
   const id = Number(req.params.id);
+  // No meio da luta o jogador não apaga: o combate ainda conta com a ficha
+  if (!ehMestre(req) && (await fichasEmCombate(req.campanhaId)).has(id)) {
+    return res.status(409).json({ erro: 'Seu agente está em um combate. Apague depois que ele terminar.' });
+  }
   const resultado = ehMestre(req)
     ? await db.run('DELETE FROM fichas WHERE id = ?', id)
     : await db.run("DELETE FROM fichas WHERE id = ? AND tipo = 'jogador' AND dono_id = ?", id, req.usuario.id);
